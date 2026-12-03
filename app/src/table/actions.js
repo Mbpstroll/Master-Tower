@@ -2,7 +2,7 @@
 // applyAction é pura: recebe o estado e devolve o novo (ou o mesmo, se nada mudou).
 // O mestre aplica; o jogador só pede (ver net/useSession.js e table/permissions.js).
 import { newToken, newAsset } from './state'
-import { MAX_ROLLS_KEPT } from './dice'
+import { MAX_LOG } from './dice'
 
 const mapList = (list, id, fn) => {
   let changed = false
@@ -37,10 +37,10 @@ export function applyAction(s, a) {
         ? { ...s, tokens: s.tokens.filter(t => t.id !== a.id) }
         : { ...s, assets: s.assets.filter(it => it.id !== a.id) }
     case 'roll': {
-      // só chega aqui já sorteada pelo mestre (table/dice.js resolveRoll)
+      // só chega aqui já sorteada pelo mestre (table/dice.js resolveRoll); vira uma entrada do chat
       if (!Array.isArray(a.results)) return s
-      const entry = { rid: a.rid, nick: a.nick, dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at }
-      return { ...s, rolls: [...(s.rolls || []), entry].slice(-MAX_ROLLS_KEPT) }
+      const entry = { kind: 'roll', id: a.rid || String(a.at), nick: a.nick, dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at }
+      return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
     }
     case 'setMap':
       return { ...s, map: a.map }

@@ -155,58 +155,69 @@ async def scenario_glb(browser, url):
     await ctx.close()
 
 
-async def read_result(page):
-    el = page.locator('.panel.dice .result')
+async def read_result(page, nth=-1):
+    entries = page.locator('.panel.chat .log li.entry')
+    n = await entries.count()
+    el = entries.nth(n - 1 if nth == -1 else nth)
     vals = [tuple(map(int, x.split(':'))) for x in (await el.get_attribute('data-values')).split(',')]
     return {
         'total': int(await el.get_attribute('data-total')),
         'bonus': int(await el.get_attribute('data-bonus')),
         'values': vals,
-        'who': await el.locator('.result-who').inner_text(),
+        'who': await el.locator('.who').inner_text(),
     }
 
 
 async def scenario_dice(browser, url):
-    print('\nCenário: dados')
+    print('\nCenário: dados no chat')
     ctx, host, player, code, errors = await open_pair(browser, url)
-    dice = player.locator('.panel.dice')
-    await dice.locator('[aria-label="Adicionar d6"]').click(); await dice.locator('[aria-label="Adicionar d6"]').click(); await dice.locator('[aria-label="Adicionar d20"]').click()
+    chat = player.locator('.panel.chat')
+    check('chat aberto e vazio no começo', await chat.count() == 1 and await chat.locator('li.entry').count() == 0)
+    await chat.locator('[aria-label="Adicionar d6"]').click(); await chat.locator('[aria-label="Adicionar d6"]').click(); await chat.locator('[aria-label="Adicionar d20"]').click()
     for _ in range(3):
-        await dice.locator('[aria-label="Aumentar bônus"]').click()
-    check('fórmula montada', (await dice.locator('.pool').inner_text()) == '2d6 + 1d20 + 3')
-    await dice.locator("button:has-text('Rolar')").click()
-    await host.wait_for_selector('.panel.dice .result')
-    await player.wait_for_selector('.panel.dice .result')
+        await chat.locator('[aria-label="Aumentar bônus"]').click()
+    check('fórmula montada', (await chat.locator('.pool').inner_text()) == '2d6 + 1d20 + 3')
+    await chat.locator("button:has-text('Rolar')").click()
+    await host.wait_for_selector('.panel.chat li.entry')
+    await player.wait_for_selector('.panel.chat li.entry')
     await player.wait_for_timeout(500)
     rh, rp = await read_result(host), await read_result(player)
     sides = sorted(s for s, _ in rh['values'])
-    in_range = all(1 <= v <= s for s, v in rh['values'])
     check('jogador rolou 2d6 + 1d20 com bônus 3', sides == [6, 6, 20] and rh['bonus'] == 3)
-    check('cada dado dentro do intervalo', in_range, str(rh['values']))
+    check('cada dado dentro do intervalo', all(1 <= v <= s for s, v in rh['values']), str(rh['values']))
     check('total = soma dos dados + bônus', rh['total'] == sum(v for _, v in rh['values']) + 3, str(rh['total']))
-    check('mestre e jogador veem o mesmo resultado', rh['total'] == rp['total'] and rh['values'] == rp['values'])
-    check('jogador vê "Você" e mestre vê o nome', rp['who'] == 'Você' and rh['who'] == 'Ana', f"{rp['who']} / {rh['who']}")
+    check('mestre e jogador veem a mesma rolagem no chat', rh['total'] == rp['total'] and rh['values'] == rp['values'])
+    check('jogador vê "você", mestre vê o nome', 'você' in rp['who'] and rh['who'] == 'Ana', f"{rp['who']} / {rh['who']}")
+    bk = await player.locator('.panel.chat li.entry .breakdown .chip').count()
+    check('rolagem mais nova aberta com cada dado', bk == 3, f'{bk} dados')
 
-    # mestre rola; dois rolam quase juntos
-    hd = host.locator('.panel.dice')
-    await hd.locator('[aria-label="Adicionar d4"]').click()
-    await hd.locator("button:has-text('Rolar')").click()
-    await dice.locator("button:has-text('Rolar')").click()
+    hc = host.locator('.panel.chat')
+    await hc.locator('[aria-label="Adicionar d4"]').click()
+    await hc.locator("button:has-text('Rolar')").click()
+    await chat.locator("button:has-text('Rolar')").click()
     await player.wait_for_timeout(1500)
-    hist_h = await host.locator('.panel.dice .history li').count()
-    hist_p = await player.locator('.panel.dice .history li').count()
-    check('rolagens ao mesmo tempo entram as duas no histórico', hist_h == hist_p == 2, f'mestre {hist_h} jogador {hist_p}')
-    many = 0
-    for _ in range(40):  # muitas rolagens de d20: todos os valores entre 1 e 20
-        await hd.locator("button:has-text('Limpar')").click()
-        await hd.locator('[aria-label="Adicionar d20"]').click()
-        await hd.locator("button:has-text('Rolar')").click()
-        many += 1
-    await host.wait_for_timeout(800)
-    hist = await host.locator('.panel.dice .history li').count()
-    check('histórico guarda no máximo 30', hist == 29, f'{hist} no histórico + 1 em destaque')
-    await host.screenshot(path=os.path.join(OUT, 'dados_mestre.png'))
-    await player.screenshot(path=os.path.join(OUT, 'dados_jogador.png'))
+    nh = await host.locator('.panel.chat li.entry').count(); np_ = await player.locator('.panel.chat li.entry').count()
+    check('rolagens ao mesmo tempo entram as duas no chat', nh == np_ == 3, f'mestre {nh} jogador {np_}')
+    opened = await player.locator('.panel.chat .card.open').count()
+    check('só a mais nova fica aberta', opened == 1, str(opened))
+    await player.locator('.panel.chat li.entry >> nth=0').locator('.card').click()
+    check('rolagem antiga abre com clique', await player.locator('.panel.chat .card.open').count() == 2)
+
+    # chat fechado: botão com contador de não lidas
+    await player.locator('[aria-label="Fechar chat"]').click()
+    await hc.locator("button:has-text('Rolar')").click()
+    await player.wait_for_timeout(1200)
+    badge = await player.locator('.chat-fab .badge').inner_text() if await player.locator('.chat-fab .badge').count() else '0'
+    check('chat fechado mostra rolagem não lida', badge == '1', badge)
+    await player.locator('.chat-fab').click()
+
+    for _ in range(62):  # passa do limite de 60 entradas
+        await hc.locator("button:has-text('Rolar')").click()
+    await host.wait_for_timeout(1000)
+    n = await host.locator('.panel.chat li.entry').count()
+    check('chat guarda no máximo 60 entradas', n == 60, str(n))
+    await host.screenshot(path=os.path.join(OUT, 'chat_mestre.png'))
+    await player.screenshot(path=os.path.join(OUT, 'chat_jogador.png'))
     check('sem erros de JavaScript', not errors, '; '.join(errors))
     await ctx.close()
 

@@ -4,7 +4,7 @@
 export const DICE = [4, 6, 8, 10, 12, 20]
 export const MAX_DICE = 20
 export const MAX_BONUS = 99
-export const MAX_ROLLS_KEPT = 30
+export const MAX_LOG = 60 // entradas guardadas no chat (rolagens e, no futuro, mensagens)
 
 // sorteio justo de 1..sides (sem viés de módulo)
 function rollDie(sides) {

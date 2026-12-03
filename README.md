@@ -46,7 +46,7 @@ app/src/
     local.js           transporte entre abas (teste)
   scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
   assets/              de onde vêm os arquivos (.glb, imagens, texturas)
-  ui/                  painéis e componentes da interface
+  ui/                  painéis e componentes da interface (ui/chat: chat com rolagens e caixa de dados)
   system/              regras do sistema de RPG (etapa 4)
   styles/              CSS por área
 tests/                 testes automáticos e arquivos de exemplo
@@ -58,6 +58,6 @@ tests/                 testes automáticos e arquivos de exemplo
 - **O mestre é a autoridade.** Tudo que vem de jogador passa por `table/validate.js` antes de ser aplicado.
 - **A rede fica só em `net/`.** O WebRTC do programa instalado entra como um novo transporte, sem mexer no resto.
 - **Arquivos ficam só em `assets/`.** O upload pro Claude (`claudeSource.js`) vai ser trocado pela pasta local do mestre.
-- **Dados: qualquer um rola a qualquer momento, sem trava.** O jogador pede, o mestre sorteia (`resolveRoll`) e o resultado entra no histórico da mesa (últimas 30).
+- **Dados: qualquer um rola a qualquer momento, sem trava.** O jogador pede, o mestre sorteia (`resolveRoll`) e o resultado entra no chat da mesa (`state.log`, últimas 60 entradas). O chat é um registro com tipos (`kind: 'roll'` hoje; mensagens entram como outro tipo).
 - **Nomes de mensagens da sala (`move`, `patch`, `roll`, `st`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles.
 - Nomes no código em inglês, comentários em português.

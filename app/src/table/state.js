@@ -13,7 +13,7 @@ export function defaultState() {
     v: STATE_VERSION,
     rev: 0,
     map: { kind: 'placeholder', scale: 1 },
-    rolls: [],
+    log: [], // chat: rolagens agora, mensagens no futuro ({ kind: 'roll' | 'msg', ... })
     tokens: [
       { id: 't1', name: 'Aria', color: '#b8473b', x: -2.5, z: 5.5, hp: 34, hpMax: 34, mp: 6, mpMax: 10 },
       { id: 't2', name: 'Thalos', color: '#3f6fc2', x: -0.5, z: 6.5, hp: 18, hpMax: 22, mp: 28, mpMax: 30 },

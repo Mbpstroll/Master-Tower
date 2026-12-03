@@ -13,7 +13,7 @@ import ViewPanel from '../ui/ViewPanel'
 import AddPanel from '../ui/AddPanel'
 import TokenInspector from '../ui/TokenInspector'
 import AssetInspector from '../ui/AssetInspector'
-import DicePanel from '../ui/DicePanel'
+import ChatPanel from '../ui/chat/ChatPanel'
 
 export default function Table({ rt, session }) {
   const { state, isHost, peers, code, dispatch } = session
@@ -22,6 +22,7 @@ export default function Table({ rt, session }) {
   const [showGrid, setShowGrid] = useState(true)
   const [toast, setToast] = useState(null)
   const [busy, setBusy] = useState(null)
+  const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
   const controlsRef = useRef()
   const labelRefs = useRef({})
   const toastT = useRef()
@@ -133,7 +134,7 @@ export default function Table({ rt, session }) {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${chatOpen ? 'chat-open' : ''}`}>
       <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => setSel(null)}>
         <Scene {...{ map: state.map, tokens, assets, sel, setSel, snap, showGrid, controlsRef, onError, labelRefs, onDrag, onDrop }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} />
@@ -167,7 +168,7 @@ export default function Table({ rt, session }) {
           onRemove={removeSel} onClose={() => setSel(null)} />
       )}
 
-      <DicePanel rolls={state.rolls} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} />
+      <ChatPanel log={state.log} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} open={chatOpen} setOpen={setChatOpen} />
 
       <footer className="hint">
         Arraste tokens{isHost ? ' e objetos' : ''} · botão esquerdo no vazio gira a câmera · direito move · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}
