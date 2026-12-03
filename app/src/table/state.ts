@@ -1,6 +1,6 @@
 // Formato do estado da mesa e a mesa inicial de exemplo.
 // O estado é um objeto JSON simples: o mestre guarda, salva e distribui pros jogadores.
-import type { AssetRef, TableAsset, TableState, Token, TokenKind } from './types'
+import type { AssetRef, TableAsset, TableState, Token, TokenInit, TokenKind } from './types'
 
 export const STATE_VERSION = 1
 export const MAX_PEOPLE = 10
@@ -35,9 +35,17 @@ export function defaultState(): TableState {
   }
 }
 
-export function newToken(id: string, index: number): Token {
-  return { id, kind: 'player', name: `Personagem ${index}`, color: COLORS[index % COLORS.length], x: 0.5, y: 0, z: 0.5, hp: 20, hpMax: 20, mp: 10, mpMax: 10, img: null }
+// valores que o formulário de "+ Token" já vem preenchido
+export function tokenDefaults(index: number): TokenInit {
+  return { kind: 'player', name: `Personagem ${index}`, color: COLORS[index % COLORS.length], hpMax: 20, mpMax: 10, img: null }
 }
+
+export function newToken(id: string, init: TokenInit): Token {
+  const hpMax = clampInt(init.hpMax, 1, 9999), mpMax = clampInt(init.mpMax, 1, 9999)
+  return { ...init, id, name: init.name.trim().slice(0, 40) || 'Sem nome', hpMax, mpMax, hp: hpMax, mp: mpMax, x: 0.5, y: 0, z: 0.5 }
+}
+
+const clampInt = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo)))
 
 // mesa salva antes do B-01: token sem tipo conta como jogador
 export function normalizeState(s: TableState): TableState {

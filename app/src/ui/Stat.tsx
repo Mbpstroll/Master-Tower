@@ -7,10 +7,17 @@ interface Props {
   onCur: (v: number) => void
   onMax: (v: number) => void
   disabled?: boolean
+  readOnly?: boolean // só pra olhar: número em texto, sem botões (inimigo visto pelo jogador)
 }
 
-export default function Stat({ label, kind, cur, max, onCur, onMax, disabled }: Props) {
+export default function Stat({ label, kind, cur, max, onCur, onMax, disabled, readOnly }: Props) {
   const pct = Math.max(0, Math.min(100, (cur / max) * 100))
+  if (readOnly) return (
+    <div className="stat">
+      <div className="stat-head"><span>{label}</span><span className="stat-value">{cur} / {max}</span></div>
+      <div className={`meter ${kind}`}><i style={{ width: `${pct}%` }} /></div>
+    </div>
+  )
   return (
     <div className="stat">
       <div className="stat-head">

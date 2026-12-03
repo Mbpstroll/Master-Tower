@@ -80,6 +80,8 @@ export interface TableState {
 
 // ---- ações (toda mudança na mesa) ----
 export type TokenPatch = Partial<Pick<Token, 'kind' | 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
+// configuração escolhida no formulário de "+ Token" (vida e mana começam cheias)
+export type TokenInit = Pick<Token, 'kind' | 'name' | 'color' | 'hpMax' | 'mpMax' | 'img'>
 export type AssetPatch = Partial<Pick<TableAsset, 'name' | 'rot' | 'scale'>>
 
 // pedido de rolagem: o nick é preenchido pelo dispatch
@@ -100,7 +102,7 @@ export interface ResolvedRoll extends RollRequest {
 export type Action =
   | { type: 'moveToken'; id: string; pos: Pos }
   | { type: 'patchToken'; id: string; patch: TokenPatch }
-  | { type: 'addToken'; id: string }
+  | { type: 'addToken'; id: string; init: TokenInit }
   | { type: 'moveAsset'; id: string; pos: Pos }
   | { type: 'patchAsset'; id: string; patch: AssetPatch }
   | { type: 'addAsset'; id: string; kind: TableAsset['kind']; name: string; src?: AssetRef }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import Scene, { type ControlsRef, type GroundFn, type Selection } from '../scene/Scene'
 import type { LabelRefs } from '../scene/Labels'
-import { newId } from '../table/state'
+import { newId, tokenDefaults } from '../table/state'
 import { uploadGlb, uploadMapImage, uploadPortrait } from '../assets/claudeSource'
 import { useLivePositions } from './useLivePositions'
 import TokenLabels from '../ui/TokenLabels'
@@ -12,18 +12,22 @@ import PeopleList from '../ui/PeopleList'
 import MapPanel from '../ui/MapPanel'
 import ViewPanel from '../ui/ViewPanel'
 import AddPanel from '../ui/AddPanel'
+import NewTokenForm from '../ui/NewTokenForm'
 import TokenInspector from '../ui/TokenInspector'
 import AssetInspector from '../ui/AssetInspector'
 import ChatPanel from '../ui/chat/ChatPanel'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
-import type { AssetRef, Pos, PropKind, TableAsset } from '../table/types'
+import type { AssetRef, Pos, PropKind, TableAsset, TokenInit } from '../table/types'
 
 const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.code : undefined)
 
 export default function Table({ rt, session }: { rt: Runtime; session: Session }) {
   const { state, isHost, peers, code, dispatch } = session
   const [sel, setSel] = useState<Selection>(null)
+  const [newTok, setNewTok] = useState(false) // formulário de "+ Token" aberto
+  // selecionar um token ou objeto na mesa fecha o formulário
+  const pick = useCallback((s: Selection) => { setSel(s); if (s) setNewTok(false) }, [])
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
@@ -109,9 +113,17 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     const src = await upload('Enviando imagem…', () => uploadMapImage(rt, f))
     if (src) dispatch({ type: 'setMap', map: { kind: 'image', src, name: f.name.slice(0, 60), scale: 1 } })
   }
-  const addToken = () => {
+  // "+ Token" abre o formulário; o token só entra na mesa no "Adicionar"
+  const openNewToken = () => { setSel(null); setNewTok(true) }
+  const addToken = async (init: TokenInit, image: File | null) => {
+    let img: string | null = null
+    if (image) {
+      img = await upload('Enviando imagem…', () => uploadPortrait(rt, image))
+      if (!img) return // falhou: o formulário continua aberto
+    }
     const id = newId('t')
-    dispatch({ type: 'addToken', id })
+    dispatch({ type: 'addToken', id, init: { ...init, img } })
+    setNewTok(false)
     setSel({ type: 'token', id })
   }
   const addAsset = (kind: TableAsset['kind'], name: string, src?: AssetRef) => {
@@ -142,7 +154,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''}`}>
       <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => setSel(null)}>
-        <Scene {...{ map: state.map, tokens, assets, sel, setSel, snap, showGrid, controlsRef, onError, labelRefs, onDrag, onDrop }}
+        <Scene {...{ map: state.map, tokens, assets, sel, setSel: pick, snap, showGrid, controlsRef, onError, labelRefs, onDrag, onDrop }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} />
       </Canvas>
 
@@ -160,11 +172,15 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <PeopleList peers={peers} isHost={isHost} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} />
-        {isHost && <AddPanel busy={busy} onAddToken={addToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
+        {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>
 
-      {token && (
+      {newTok && isHost && state && (
+        <NewTokenForm defaults={tokenDefaults(state.tokens.length + 1)} canUpload={!!rt.assets} busy={busy}
+          onAdd={addToken} onCancel={() => setNewTok(false)} />
+      )}
+      {token && !newTok && (
         <TokenInspector token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
           patch={p => dispatch({ type: 'patchToken', id: token.id, patch: p })}
           onPortrait={onPortrait} onRemove={removeSel} onClose={() => setSel(null)} />

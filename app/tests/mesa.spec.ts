@@ -49,6 +49,7 @@ test('mesa básica (mestre + jogador)', async ({ browser }) => {
   check('vida editada pelo jogador chega no mestre', (await tagText(host, 'Kira'))[1] === '20/26')
 
   await host.click('text=+ Token')
+  await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
   await player.waitForTimeout(1500)
   check('token novo do mestre aparece pro jogador', (await player.locator('.tag').count()) === 7)
 
@@ -86,11 +87,12 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   await player.mouse.click(x + 52, y + 100)
   await player.waitForTimeout(400)
   const ins = player.locator('.panel.right')
-  const lockedInputs = await ins.locator('input:disabled').count()
-  const lockedBtns = await ins.locator('.steps .btn:disabled').count()
-  check('jogador vê o inimigo só pra leitura',
-    lockedInputs === 5 && lockedBtns === 8 && (await ins.locator('.kind-switch').count()) === 0 && (await ins.locator('.swatches').count()) === 0,
-    `${lockedInputs} campos e ${lockedBtns} botões travados`)
+  const values = await ins.locator('.stat-value').allInnerTexts()
+  check('jogador vê o inimigo só pra leitura (sem botões nem texto explicativo)',
+    (await ins.locator('.steps').count()) === 0 && (await ins.locator('.stat-num input').count()) === 0 &&
+    values.join(' | ') === '25 / 26 | 12 / 12' && !(await ins.innerText()).includes('só o mestre') &&
+    (await ins.locator('.kind-switch').count()) === 0 && (await ins.locator('.swatches').count()) === 0,
+    values.join(' | '))
   await ins.locator('[aria-label="Fechar"]').click()
 
   // jogador ainda move o inimigo
@@ -120,6 +122,35 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   const goblin = await tagText(host, 'Goblin')
   check('mestre ignora edição forjada de inimigo', goblin[0] === 'Goblin' && goblin[1] === '7/12', goblin.join(' | '))
   check('mestre aceita a mesma edição em token de jogador', (await tagText(host, 'Aria'))[1] === '1/34')
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('novo token pelo formulário', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const form = host.locator('.new-token')
+  await host.click('text=+ Token')
+  check('"+ Token" abre o formulário sem colocar nada na mesa', (await form.count()) === 1 && (await host.locator('.tag').count()) === 6)
+  await form.getByRole('button', { name: 'Cancelar' }).click()
+  await player.waitForTimeout(1000)
+  check('cancelar fecha sem criar token', (await form.count()) === 0 && (await host.locator('.tag').count()) === 6 && (await player.locator('.tag').count()) === 6)
+
+  await host.click('text=+ Token')
+  await form.getByRole('button', { name: 'Inimigo' }).click()
+  await form.getByLabel('Nome do token').fill('Orc')
+  await form.getByLabel('Vida máxima').fill('45')
+  await form.getByLabel('Mana máxima').fill('3')
+  await form.locator('input[type=file]').setInputFiles(path.join(FIXTURES, 'retrato.png'))
+  await host.waitForTimeout(300)
+  check('imagem escolhida aparece como prévia', (await form.locator('img').count()) === 1)
+  await host.screenshot({ path: path.join(OUT, 'novo_token_form.png') })
+  await form.getByRole('button', { name: 'Adicionar' }).click()
+  await player.waitForTimeout(1500)
+  const orc = await tagText(player, 'Orc')
+  check('token entra com o tipo, a vida e a mana escolhidos',
+    (await player.locator('.tag.enemy', { hasText: 'Orc' }).count()) === 1 && orc[1] === '45/45' && orc[2] === '3/3' && (await form.count()) === 0, orc.join(' | '))
+  const img = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.tokens?.find((t: { name: string }) => t.name === 'Orc')?.img)
+  check('imagem enviada só no Adicionar e ligada ao token', typeof img === 'string' && img.startsWith('blob:'))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

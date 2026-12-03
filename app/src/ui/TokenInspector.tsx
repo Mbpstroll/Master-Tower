@@ -32,10 +32,9 @@ export default function TokenInspector({ token, isHost, canUpload, busy, patch, 
           <button className={`btn sm ${enemy ? 'on enemy' : ''}`} aria-pressed={enemy} onClick={() => patch({ kind: 'enemy' })}>Inimigo</button>
         </div>
       )}
-      {locked && <p className="locked-note">Inimigo: só o mestre edita. Você pode mover.</p>}
-      <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} disabled={locked}
+      <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} readOnly={locked}
         onCur={v => patch({ hp: v })} onMax={v => patch({ hpMax: v, hp: Math.min(token.hp, v) })} />
-      <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} disabled={locked}
+      <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} readOnly={locked}
         onCur={v => patch({ mp: v })} onMax={v => patch({ mpMax: v, mp: Math.min(token.mp, v) })} />
       {canUpload && !locked && (
         <>

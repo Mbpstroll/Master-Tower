@@ -22,7 +22,7 @@ export function applyAction(s: TableState, a: Action): TableState {
       return tokens === s.tokens ? s : { ...s, tokens }
     }
     case 'addToken':
-      return { ...s, tokens: [...s.tokens, newToken(a.id, s.tokens.length + 1)] }
+      return { ...s, tokens: [...s.tokens, newToken(a.id, a.init)] }
     case 'moveAsset': {
       const assets = mapList(s.assets, a.id, it => ({ ...it, ...a.pos }))
       return assets === s.assets ? s : { ...s, assets }
