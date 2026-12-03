@@ -75,31 +75,33 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   check('Goblin e Chefe Goblin começam como inimigos (borda + ícone)',
     (await enemyTag(player, 'Goblin')) === 2 && (await player.locator('.tag.enemy').count()) === 2 && (await player.locator('.tag-enemy-icon').count()) === 2)
 
-  // mestre transforma a Kira em inimiga pelo painel do token
+  // painel do mestre não tem mais troca de tipo (o tipo só se escolhe ao criar)
   let [x, y] = await tagPos(host, 'Kira')
   await host.mouse.click(x + 52, y + 100)
-  await host.locator('.panel.right .kind-switch').getByText('Inimigo').click()
-  await player.waitForTimeout(1500)
-  check('mestre troca o tipo e o jogador vê', (await enemyTag(player, 'Kira')) === 1 && (await enemyTag(host, 'Kira')) === 1)
+  await host.waitForTimeout(300)
+  check('painel do token do mestre sem troca de tipo', (await host.locator('.panel.right').count()) === 1 && (await host.locator('.panel.right .kind-switch').count()) === 0)
+  await host.locator('.panel.right [aria-label="Fechar"]').click()
 
-  // jogador abre a Kira (agora inimiga): tudo só pra leitura, sem troca de tipo
-  ;[x, y] = await tagPos(player, 'Kira')
+  // jogador abre o Goblin (inimigo): tudo só pra leitura
+  await player.locator('[aria-label="Fechar chat"]').click()
+  await player.waitForTimeout(300)
+  ;[x, y] = await tagPos(player, 'Goblin')
   await player.mouse.click(x + 52, y + 100)
   await player.waitForTimeout(400)
   const ins = player.locator('.panel.right')
   const values = await ins.locator('.stat-value').allInnerTexts()
   check('jogador vê o inimigo só pra leitura (sem botões nem texto explicativo)',
     (await ins.locator('.steps').count()) === 0 && (await ins.locator('.stat-num input').count()) === 0 &&
-    values.join(' | ') === '25 / 26 | 12 / 12' && !(await ins.innerText()).includes('só o mestre') &&
+    values.join(' | ') === '7 / 12 | 0 / 4' && !(await ins.innerText()).includes('só o mestre') &&
     (await ins.locator('.kind-switch').count()) === 0 && (await ins.locator('.swatches').count()) === 0,
     values.join(' | '))
   await ins.locator('[aria-label="Fechar"]').click()
 
   // jogador ainda move o inimigo
-  const before = await tagPos(host, 'Kira')
-  await dragToken(player, 'Kira')
+  const before = await tagPos(host, 'Goblin')
+  await dragToken(player, 'Goblin', { dx: -15, dy: 12 })
   await player.waitForTimeout(1500)
-  const after = await tagPos(host, 'Kira')
+  const after = await tagPos(host, 'Goblin')
   check('jogador move o inimigo', !samePoint(before, after), `${before} -> ${after}`)
 
   // jogador abre um token de jogador: continua editável

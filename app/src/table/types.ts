@@ -16,6 +16,7 @@ export interface AssetRef {
 }
 
 // jogador: qualquer um edita; inimigo: só o mestre edita (todos podem mover). Ver table/permissions.ts
+// O tipo é escolhido só ao criar (formulário de "+ Token") e não muda mais: TokenPatch não tem kind.
 export type TokenKind = 'player' | 'enemy'
 
 export interface Token extends Pos {
@@ -79,7 +80,7 @@ export interface TableState {
 }
 
 // ---- ações (toda mudança na mesa) ----
-export type TokenPatch = Partial<Pick<Token, 'kind' | 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
+export type TokenPatch = Partial<Pick<Token, 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
 // configuração escolhida no formulário de "+ Token" (vida e mana começam cheias)
 export type TokenInit = Pick<Token, 'kind' | 'name' | 'color' | 'hpMax' | 'mpMax' | 'img'>
 export type AssetPatch = Partial<Pick<TableAsset, 'name' | 'rot' | 'scale'>>

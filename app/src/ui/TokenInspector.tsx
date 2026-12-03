@@ -15,7 +15,7 @@ interface Props {
   onClose: () => void
 }
 
-// Painel do token selecionado: tipo (só o mestre), nome, vida, mana, imagem e cor.
+// Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
 // Inimigo aberto por um jogador: tudo só pra leitura.
 export default function TokenInspector({ token, isHost, canUpload, busy, patch, onPortrait, onRemove, onClose }: Props) {
   const enemy = isEnemy(token)
@@ -26,12 +26,6 @@ export default function TokenInspector({ token, isHost, canUpload, busy, patch, 
         <input className="name" value={token.name} disabled={locked} onChange={e => patch({ name: e.target.value.slice(0, 40) })} aria-label="Nome" />
         <button className="x" onClick={onClose} aria-label="Fechar">×</button>
       </div>
-      {isHost && (
-        <div className="kind-switch" role="group" aria-label="Tipo do token">
-          <button className={`btn sm ${!enemy ? 'on' : ''}`} aria-pressed={!enemy} onClick={() => patch({ kind: 'player' })}>Jogador</button>
-          <button className={`btn sm ${enemy ? 'on enemy' : ''}`} aria-pressed={enemy} onClick={() => patch({ kind: 'enemy' })}>Inimigo</button>
-        </div>
-      )}
       <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} readOnly={locked}
         onCur={v => patch({ hp: v })} onMax={v => patch({ hpMax: v, hp: Math.min(token.hp, v) })} />
       <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} readOnly={locked}

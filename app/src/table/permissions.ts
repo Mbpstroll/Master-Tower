@@ -1,6 +1,6 @@
 // Quem pode fazer o quê. O mestre faz tudo.
 // Jogador: move qualquer token, edita token de jogador e rola dados.
-// Inimigo: o jogador só move; vida, mana, nome, imagem, cor e tipo são só do mestre (B-01).
+// Inimigo: o jogador só move; vida, mana, nome, imagem e cor são só do mestre (B-01). O tipo não muda depois de criado.
 // Adicionar e retirar tokens e objetos: só o mestre.
 import type { Action, ActionType, PlayerAction, Role, TableState, Token } from './types'
 
