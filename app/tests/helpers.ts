@@ -40,6 +40,24 @@ export async function dragToken(page: Page, name: string, { dx = 15, dy = -12, s
   if (release) await page.mouse.up()
 }
 
+// arrasta o token "name" até a base do token "target"
+export async function dragOnto(page: Page, name: string, target: string, steps = 12) {
+  const [x0, y0] = await tagPos(page, name), [x1, y1] = await tagPos(page, target)
+  const from = [x0 + 52, y0 + 100], to = [x1 + 52, y1 + 100]
+  await page.mouse.move(from[0], from[1])
+  await page.mouse.down()
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps)
+    await page.waitForTimeout(40)
+  }
+  await page.mouse.up()
+}
+
+// estado salvo da mesa (modo local), lido do localStorage da aba
+export async function savedTokens(page: Page): Promise<{ id: string; name: string; x: number; z: number }[]> {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.tokens ?? [])
+}
+
 export interface Pair {
   ctx: BrowserContext
   host: Page

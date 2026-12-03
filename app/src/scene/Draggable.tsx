@@ -20,34 +20,39 @@ interface Props extends DragProps {
 }
 
 // Wrapper que deixa qualquer coisa arrastável sobre o mapa, com snap na grade ao soltar.
+// Clique (soltar sem arrastar) seleciona e abre o painel; arrastar só move, sem abrir painel.
 // Durante o arrasto só avisa onDrag (pré-visualização); ao soltar chama onDrop com a posição final.
+const CLICK_TOLERANCE_PX = 5 // tremida do mouse menor que isso ainda conta como clique
 export default function Draggable({ item, mapRef, snap, canDrag, onSelect, onDrag, onDrop, setDragging, children }: Props) {
-  const drag = useRef<{ moved: boolean; last: Pos | null } | null>(null)
+  const drag = useRef<{ moved: boolean; last: Pos | null; sx: number; sy: number; captured: boolean } | null>(null)
   const down = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-    onSelect()
+    drag.current = { moved: false, last: null, sx: e.nativeEvent.clientX, sy: e.nativeEvent.clientY, captured: canDrag }
     if (!canDrag) return
-    drag.current = { moved: false, last: null }
     ;(e.target as Element).setPointerCapture(e.pointerId)
     setDragging(true)
   }
   const move = (e: ThreeEvent<PointerEvent>) => {
-    if (!drag.current) return
+    const d = drag.current
+    if (!d || !d.captured) return
     e.stopPropagation()
+    if (!d.moved && Math.hypot(e.nativeEvent.clientX - d.sx, e.nativeEvent.clientY - d.sy) < CLICK_TOLERANCE_PX) return
     const p = pointOnMap(e, mapRef)
     if (!p) return
-    drag.current.moved = true
-    drag.current.last = { x: p.x, y: p.y, z: p.z }
-    onDrag(drag.current.last)
+    d.moved = true
+    d.last = { x: p.x, y: p.y, z: p.z }
+    onDrag(d.last)
   }
   const up = (e: ThreeEvent<PointerEvent>) => {
     if (!drag.current) return
     e.stopPropagation()
-    const { moved, last } = drag.current
+    const { moved, last, captured } = drag.current
     drag.current = null
-    ;(e.target as Element).releasePointerCapture(e.pointerId)
-    setDragging(false)
-    if (!moved || !last) { onDrag(null); return }
+    if (captured) {
+      ;(e.target as Element).releasePointerCapture(e.pointerId)
+      setDragging(false)
+    }
+    if (!moved || !last) { onDrag(null); onSelect(); return } // foi um clique
     let pos = last
     if (snap) {
       const x = Math.floor(last.x) + 0.5, z = Math.floor(last.z) + 0.5

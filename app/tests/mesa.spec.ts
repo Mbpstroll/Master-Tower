@@ -2,7 +2,7 @@
 // Rodar com `npm test` em app/. Prints de cada cenário ficam em tests/output/.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, tagPos, tagText } from './helpers'
+import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, savedTokens, tagPos, tagText } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -153,6 +153,53 @@ test('novo token pelo formulário', async ({ browser }) => {
     (await player.locator('.tag.enemy', { hasText: 'Orc' }).count()) === 1 && orc[1] === '45/45' && orc[2] === '3/3' && (await form.count()) === 0, orc.join(' | '))
   const img = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.tokens?.find((t: { name: string }) => t.name === 'Orc')?.img)
   check('imagem enviada só no Adicionar e ligada ao token', typeof img === 'string' && img.startsWith('blob:'))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('clique abre o painel, arrasto não; tokens não se empilham', async ({ browser }) => {
+  const { ctx, host, player, code, errors } = await openPair(browser)
+  const panel = player.locator('.panel.right')
+  await dragToken(player, 'Aria')
+  await player.waitForTimeout(600)
+  check('arrastar o token não abre o painel', (await panel.count()) === 0)
+  const [x, y] = await tagPos(player, 'Kira')
+  await player.mouse.click(x + 52, y + 100)
+  await player.waitForTimeout(400)
+  check('clicar sem arrastar abre o painel', (await panel.count()) === 1 && (await panel.locator('input.name').inputValue()) === 'Kira')
+  await panel.locator('[aria-label="Fechar"]').click()
+
+  // três tokens novos seguidos: cada um num quadrado livre
+  for (let i = 0; i < 3; i++) {
+    await host.click('text=+ Token')
+    await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+    await host.waitForTimeout(400)
+  }
+  await host.waitForTimeout(800)
+  const spots = (await savedTokens(host)).map(t => `${t.x},${t.z}`)
+  check('tokens criados em lugares diferentes', spots.length === 9 && new Set(spots).size === 9, spots.slice(6).join(' | '))
+
+  // soltar em cima de outro token: vai pro quadrado livre mais perto
+  await dragOnto(player, 'Thalos', 'Bram')
+  await player.waitForTimeout(1500)
+  const tk = await savedTokens(host)
+  const th = tk.find(t => t.name === 'Thalos')!, br = tk.find(t => t.name === 'Bram')!
+  const gap = Math.max(Math.abs(th.x - br.x), Math.abs(th.z - br.z))
+  check('soltar em cima de outro token manda pro lado', gap >= 0.9 && gap <= 1.5, `Thalos ${th.x},${th.z} Bram ${br.x},${br.z}`)
+
+  // dois pedidos pro mesmo quadrado ao mesmo tempo (de jogadores diferentes): o mestre não empilha
+  await player.evaluate(room => {
+    const bc = new BroadcastChannel('mesa-rpg-local')
+    for (const [from, id] of [['pjogadorA', 't1'], ['pjogadorB', 't3']]) {
+      bc.postMessage({ room, from, t: 'ev', msg: { topic: 'move', data: { id, x: -6.5, y: 0, z: 2.5 }, peer: from, by: from, kind: 'viewer', guest: false } })
+    }
+    bc.close()
+  }, 'mesa-' + code)
+  await host.waitForTimeout(1500)
+  const after = await savedTokens(host)
+  const a = after.find(t => t.id === 't1')!, k = after.find(t => t.id === 't3')!
+  check('dois movimentos pro mesmo quadrado não empilham', !(a.x === k.x && a.z === k.z) && a.x === -6.5 && a.z === 2.5, `Aria ${a.x},${a.z} Kira ${k.x},${k.z}`)
+  await player.screenshot({ path: path.join(OUT, 'sem_empilhar.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

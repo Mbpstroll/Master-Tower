@@ -3,6 +3,7 @@
 // O mestre aplica; o jogador só pede (ver net/useSession.ts e table/permissions.ts).
 import { newToken, newAsset } from './state'
 import { MAX_LOG } from './dice'
+import { nearestFree } from './grid'
 import type { Action, RollLogEntry, TableState } from './types'
 
 const mapList = <T extends { id: string }>(list: T[], id: string, fn: (it: T) => T): T[] => {
@@ -14,15 +15,20 @@ const mapList = <T extends { id: string }>(list: T[], id: string, fn: (it: T) =>
 export function applyAction(s: TableState, a: Action): TableState {
   switch (a.type) {
     case 'moveToken': {
-      const tokens = mapList(s.tokens, a.id, t => ({ ...t, ...a.pos }))
+      // nunca em cima de outro token: se o lugar estiver ocupado, vai pro livre mais perto
+      const spot = nearestFree(s.tokens, a.pos.x, a.pos.z, a.id)
+      const tokens = mapList(s.tokens, a.id, t => ({ ...t, ...a.pos, ...spot }))
       return tokens === s.tokens ? s : { ...s, tokens }
     }
     case 'patchToken': {
       const tokens = mapList(s.tokens, a.id, t => ({ ...t, ...a.patch }))
       return tokens === s.tokens ? s : { ...s, tokens }
     }
-    case 'addToken':
-      return { ...s, tokens: [...s.tokens, newToken(a.id, a.init)] }
+    case 'addToken': {
+      // nasce no quadrado livre mais perto do centro
+      const spot = nearestFree(s.tokens, 0.5, 0.5)
+      return { ...s, tokens: [...s.tokens, { ...newToken(a.id, a.init), ...spot }] }
+    }
     case 'moveAsset': {
       const assets = mapList(s.assets, a.id, it => ({ ...it, ...a.pos }))
       return assets === s.assets ? s : { ...s, assets }

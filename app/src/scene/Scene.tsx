@@ -8,6 +8,7 @@ import Asset from './Asset'
 import Token from './Token'
 import Labels, { type LabelRefs } from './Labels'
 import { groundAt } from './ground'
+import { nearestFree } from '../table/grid'
 import type { MapState, Pos, TableAsset, Token as TokenData } from '../table/types'
 
 // item selecionado na mesa
@@ -41,6 +42,11 @@ export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid
   }, [onSettle])
   useEffect(() => { if (map.kind === 'glb') resettle() }, [map.scale, map.kind, resettle])
   const [dragging, setDragging] = useState(false)
+  // soltou em cima de outro token: vai pro quadrado livre mais perto (já com a altura do chão lá)
+  const freeSpot = (id: string, pos: Pos): Pos => {
+    const p = nearestFree(tokens, pos.x, pos.z, id)
+    return p.x === pos.x && p.z === pos.z ? pos : { ...p, y: groundAt(mapRef, p.x, p.z) }
+  }
   const common = { mapRef, snap, setDragging }
   return (
     <>
@@ -65,7 +71,7 @@ export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid
         <Token key={t.id} t={t} selected={sel?.id === t.id} {...common}
           canDrag
           onSelect={() => setSel({ type: 'token', id: t.id })}
-          onDrag={pos => onDrag('t', t.id, pos)} onDrop={pos => onDrop('t', t.id, pos)} />
+          onDrag={pos => onDrag('t', t.id, pos)} onDrop={pos => onDrop('t', t.id, freeSpot(t.id, pos))} />
       ))}
       <Labels tokens={tokens} labelRefs={labelRefs} />
       <OrbitControls ref={controlsRef} makeDefault enabled={!dragging} enableDamping
