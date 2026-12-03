@@ -9,15 +9,15 @@
 .entry .you-tag { color: var(--gold); }
 .entry .when { font-size: 11px; color: var(--dim); text-align: right; margin-top: 3px; opacity: 0.8; }
 
-.card { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: stretch; text-align: left; font: inherit; color: var(--ink); background: #0f0c0a; border: 1px solid rgba(233, 220, 195, 0.18); border-radius: 9px; padding: 0; cursor: pointer; overflow: hidden; }
-.card:hover { border-color: rgba(233, 220, 195, 0.32); }
-.card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.entry.mine .card { border-color: rgba(242, 193, 78, 0.45); }
-.card-main { padding: 9px 12px; display: grid; gap: 6px; align-content: center; }
-.card-title { font-weight: 700; font-size: 14px; }
-.card-total { display: grid; place-items: center; min-width: 58px; padding: 0 12px; border-left: 1px solid rgba(233, 220, 195, 0.18); font: 700 24px/1 'Alegreya SC', Georgia, serif; font-variant-numeric: tabular-nums; }
-.card.open .card-total { font-size: 30px; color: var(--gold); }
-.entry:last-child .card { animation: pop .3s ease-out; }
+.roll-card { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: stretch; text-align: left; font: inherit; color: var(--ink); background: #0f0c0a; border: 1px solid rgba(233, 220, 195, 0.18); border-radius: 9px; padding: 0; cursor: pointer; overflow: hidden; }
+.roll-card:hover { border-color: rgba(233, 220, 195, 0.32); }
+.roll-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.entry.mine .roll-card { border-color: rgba(242, 193, 78, 0.45); }
+.roll-card-main { padding: 9px 12px; display: grid; gap: 6px; align-content: center; }
+.roll-card-title { font-weight: 700; font-size: 14px; }
+.roll-card-total { display: grid; place-items: center; min-width: 58px; padding: 0 12px; border-left: 1px solid rgba(233, 220, 195, 0.18); font: 700 24px/1 'Alegreya SC', Georgia, serif; font-variant-numeric: tabular-nums; }
+.roll-card.open .roll-card-total { font-size: 30px; color: var(--gold); }
+.entry:last-child .roll-card { animation: pop .3s ease-out; }
 
 .breakdown { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .bk { display: inline-flex; align-items: center; gap: 4px; }
@@ -55,4 +55,4 @@
   .panel.chat { left: 12px; right: 12px; width: auto; top: auto; height: 55%; bottom: 12px; }
   .app.chat-open .panel.right { right: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .entry:last-child .card { animation: none; } .die { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .entry:last-child .roll-card { animation: none; } .die { transition: none; } }

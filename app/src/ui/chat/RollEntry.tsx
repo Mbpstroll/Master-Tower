@@ -17,9 +17,9 @@ export default function RollEntry({ e, mine, open, onToggle, now }: Props) {
   return (
     <li className={`entry roll ${mine ? 'mine' : ''}`} data-total={e.total} data-values={values} data-bonus={e.bonus}>
       <div className="who">{e.nick}{mine && <span className="you-tag"> · você</span>}</div>
-      <button className={`card ${open ? 'open' : ''}`} onClick={onToggle} aria-expanded={open}>
-        <span className="card-main">
-          <span className="card-title">{formula(e.dice, e.bonus)}</span>
+      <button className={`roll-card ${open ? 'open' : ''}`} onClick={onToggle} aria-expanded={open}>
+        <span className="roll-card-main">
+          <span className="roll-card-title">{formula(e.dice, e.bonus)}</span>
           {open && (
             <span className="breakdown">
               {e.results.map((r, i) => (
@@ -32,7 +32,7 @@ export default function RollEntry({ e, mine, open, onToggle, now }: Props) {
             </span>
           )}
         </span>
-        <span className="card-total">{e.total}</span>
+        <span className="roll-card-total">{e.total}</span>
       </button>
       <div className="when">{timeAgo(e.at, now)}</div>
     </li>

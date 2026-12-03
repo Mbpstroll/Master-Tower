@@ -9,6 +9,20 @@ test.afterAll(() => {
   console.log(`\n${results.length - failed}/${results.length} verificações passaram`)
 })
 
+test('tela de entrada', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('./')
+  await page.waitForSelector('.lobby .card h1')
+  const card = await page.locator('.lobby .card').boundingBox()
+  const h1 = await page.locator('.lobby .card h1').boundingBox()
+  const intro = await page.locator('.lobby .card > p.muted').first().boundingBox()
+  check('caixa de entrada com a largura dela (até 420px)', !!card && card.width <= 421, `${Math.round(card?.width ?? 0)}px`)
+  check('título em cima do texto (uma coluna só)', !!h1 && !!intro && intro.y >= h1.y + h1.height - 1 && Math.abs(intro.x - h1.x) < 2)
+  await page.screenshot({ path: path.join(OUT, 'entrada.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+})
+
 test('mesa básica (mestre + jogador)', async ({ browser }) => {
   const { ctx, host, player, code, errors } = await openPair(browser)
   check('as duas abas veem 6 tokens', (await host.locator('.tag').count()) === 6 && (await player.locator('.tag').count()) === 6)
@@ -105,10 +119,10 @@ test('dados no chat', async ({ browser }) => {
   await player.waitForTimeout(1500)
   const nh = await host.locator('.panel.chat li.entry').count(), np = await player.locator('.panel.chat li.entry').count()
   check('rolagens ao mesmo tempo entram as duas no chat', nh === 3 && np === 3, `mestre ${nh} jogador ${np}`)
-  const opened = await player.locator('.panel.chat .card.open').count()
+  const opened = await player.locator('.panel.chat .roll-card.open').count()
   check('só a mais nova fica aberta', opened === 1, String(opened))
-  await player.locator('.panel.chat li.entry').nth(0).locator('.card').click()
-  check('rolagem antiga abre com clique', (await player.locator('.panel.chat .card.open').count()) === 2)
+  await player.locator('.panel.chat li.entry').nth(0).locator('.roll-card').click()
+  check('rolagem antiga abre com clique', (await player.locator('.panel.chat .roll-card.open').count()) === 2)
 
   // chat fechado: botão com contador de não lidas
   await player.locator('[aria-label="Fechar chat"]').click()
