@@ -1,0 +1,129 @@
+// Testes da mesa (modo local: mestre e jogador em abas do mesmo navegador).
+// Rodar com `npm test` em app/. Prints de cada cenário ficam em tests/output/.
+import { test } from '@playwright/test'
+import path from 'node:path'
+import { check, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, tagPos, tagText } from './helpers'
+
+test.afterAll(() => {
+  const failed = results.filter(r => !r.ok).length
+  console.log(`\n${results.length - failed}/${results.length} verificações passaram`)
+})
+
+test('mesa básica (mestre + jogador)', async ({ browser }) => {
+  const { ctx, host, player, code, errors } = await openPair(browser)
+  check('as duas abas veem 6 tokens', (await host.locator('.tag').count()) === 6 && (await player.locator('.tag').count()) === 6)
+  const names = await player.locator('.people li').allInnerTexts()
+  check('lista de pessoas mostra mestre e jogador', names.length === 2 && names.some(n => n.includes('Mestre')) && names.some(n => n.includes('Ana')))
+
+  const before = await tagPos(host, 'Aria')
+  await dragToken(player, 'Aria', { release: false })
+  await player.waitForTimeout(400)
+  const mid = await tagPos(host, 'Aria')
+  check('mestre vê o arrasto ao vivo', !samePoint(mid, before), `${before} -> ${mid}`)
+  await player.mouse.up()
+  await player.waitForTimeout(1500)
+  const a = await tagPos(host, 'Aria'), b = await tagPos(player, 'Aria')
+  check('posição final igual nas duas telas', samePoint(a, b), `mestre ${a} jogador ${b}`)
+  await player.waitForTimeout(3500)
+  check('token do jogador não volta depois de soltar', samePoint(await tagPos(player, 'Aria'), b))
+
+  const [x, y] = await tagPos(player, 'Kira')
+  await player.mouse.click(x + 52, y + 100)
+  await player.waitForTimeout(400)
+  await player.locator('.panel.right .stat').nth(0).locator('text=-5').click()
+  await player.waitForTimeout(1500)
+  check('vida editada pelo jogador chega no mestre', (await tagText(host, 'Kira'))[1] === '20/26')
+
+  await host.click('text=+ Token')
+  await player.waitForTimeout(1500)
+  check('token novo do mestre aparece pro jogador', (await player.locator('.tag').count()) === 7)
+
+  const vh = await host.locator('.ver').innerText(), vp = await player.locator('.ver').innerText()
+  check('mesma versão nas duas abas e sem laço de gravação', vh === vp && vh === 'v3', `mestre ${vh} jogador ${vp}`)
+  await host.screenshot({ path: path.join(OUT, 'basico_mestre.png') })
+  await player.screenshot({ path: path.join(OUT, 'basico_jogador.png') })
+
+  await host.reload()
+  await host.waitForTimeout(500)
+  await host.locator('input.code').nth(1).fill(code)
+  await host.click('text=Retomar mesa')
+  await host.waitForSelector('.tag')
+  await host.waitForTimeout(1500)
+  check('mestre retoma a mesa salva', (await host.locator('.tag').count()) === 7 && (await tagText(host, 'Kira'))[1] === '20/26')
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('banco sem aviso em tempo real (como pode acontecer no Claude)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser, { slowDb: true })
+  await dragToken(player, 'Aria')
+  await player.waitForTimeout(5000)
+  const a = await tagPos(host, 'Aria'), b = await tagPos(player, 'Aria')
+  check('movimento do jogador se mantém sem o banco', samePoint(a, b), `mestre ${a} jogador ${b}`)
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('mapa .glb enviado pelo mestre', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  await host.locator('input[type=file]').nth(0).setInputFiles(path.join(FIXTURES, 'teste_mapa.glb'))
+  await host.waitForTimeout(3500)
+  await player.screenshot({ path: path.join(OUT, 'glb_jogador.png') })
+  const kind = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.map?.kind)
+  check('mapa .glb salvo na mesa', kind === 'glb', String(kind))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('dados no chat', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const chat = player.locator('.panel.chat')
+  check('chat aberto e vazio no começo', (await chat.count()) === 1 && (await chat.locator('li.entry').count()) === 0)
+  await chat.locator('[aria-label="Adicionar d6"]').click()
+  await chat.locator('[aria-label="Adicionar d6"]').click()
+  await chat.locator('[aria-label="Adicionar d20"]').click()
+  for (let i = 0; i < 3; i++) await chat.locator('[aria-label="Aumentar bônus"]').click()
+  check('fórmula montada', (await chat.locator('.pool').innerText()) === '2d6 + 1d20 + 3')
+  await chat.locator("button:has-text('Rolar')").click()
+  await host.waitForSelector('.panel.chat li.entry')
+  await player.waitForSelector('.panel.chat li.entry')
+  await player.waitForTimeout(500)
+  const rh = await readResult(host), rp = await readResult(player)
+  const sides = rh.values.map(([s]) => s).sort((p, q) => p - q)
+  check('jogador rolou 2d6 + 1d20 com bônus 3', JSON.stringify(sides) === '[6,6,20]' && rh.bonus === 3)
+  check('cada dado dentro do intervalo', rh.values.every(([s, v]) => v >= 1 && v <= s), JSON.stringify(rh.values))
+  check('total = soma dos dados + bônus', rh.total === rh.values.reduce((t, [, v]) => t + v, 0) + 3, String(rh.total))
+  check('mestre e jogador veem a mesma rolagem no chat', rh.total === rp.total && JSON.stringify(rh.values) === JSON.stringify(rp.values))
+  check('jogador vê "você", mestre vê o nome', rp.who.includes('você') && rh.who === 'Ana', `${rp.who} / ${rh.who}`)
+  const bk = await player.locator('.panel.chat li.entry .breakdown .chip').count()
+  check('rolagem mais nova aberta com cada dado', bk === 3, `${bk} dados`)
+
+  const hc = host.locator('.panel.chat')
+  await hc.locator('[aria-label="Adicionar d4"]').click()
+  await hc.locator("button:has-text('Rolar')").click()
+  await chat.locator("button:has-text('Rolar')").click()
+  await player.waitForTimeout(1500)
+  const nh = await host.locator('.panel.chat li.entry').count(), np = await player.locator('.panel.chat li.entry').count()
+  check('rolagens ao mesmo tempo entram as duas no chat', nh === 3 && np === 3, `mestre ${nh} jogador ${np}`)
+  const opened = await player.locator('.panel.chat .card.open').count()
+  check('só a mais nova fica aberta', opened === 1, String(opened))
+  await player.locator('.panel.chat li.entry').nth(0).locator('.card').click()
+  check('rolagem antiga abre com clique', (await player.locator('.panel.chat .card.open').count()) === 2)
+
+  // chat fechado: botão com contador de não lidas
+  await player.locator('[aria-label="Fechar chat"]').click()
+  await hc.locator("button:has-text('Rolar')").click()
+  await player.waitForTimeout(1200)
+  const badge = (await player.locator('.chat-fab .badge').count()) ? await player.locator('.chat-fab .badge').innerText() : '0'
+  check('chat fechado mostra rolagem não lida', badge === '1', badge)
+  await player.locator('.chat-fab').click()
+
+  for (let i = 0; i < 62; i++) await hc.locator("button:has-text('Rolar')").click() // passa do limite de 60 entradas
+  await host.waitForTimeout(1000)
+  const n = await host.locator('.panel.chat li.entry').count()
+  check('chat guarda no máximo 60 entradas', n === 60, String(n))
+  await host.screenshot({ path: path.join(OUT, 'chat_mestre.png') })
+  await player.screenshot({ path: path.join(OUT, 'chat_jogador.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})

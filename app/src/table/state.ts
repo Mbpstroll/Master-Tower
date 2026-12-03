@@ -1,0 +1,44 @@
+// Formato do estado da mesa e a mesa inicial de exemplo.
+// O estado é um objeto JSON simples: o mestre guarda, salva e distribui pros jogadores.
+import type { AssetRef, TableAsset, TableState, Token } from './types'
+
+export const STATE_VERSION = 1
+export const MAX_PEOPLE = 10
+export const COLORS = ['#b8473b', '#3f6fc2', '#3d8a5a', '#c9a03a', '#7d4bb0', '#6b7a3a', '#2f2a26', '#d07a3a']
+
+let uid = 0
+export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(uid++).toString(36)}`
+
+export function defaultState(): TableState {
+  const tokens: Omit<Token, 'y' | 'img'>[] = [
+    { id: 't1', name: 'Aria', color: '#b8473b', x: -2.5, z: 5.5, hp: 34, hpMax: 34, mp: 6, mpMax: 10 },
+    { id: 't2', name: 'Thalos', color: '#3f6fc2', x: -0.5, z: 6.5, hp: 18, hpMax: 22, mp: 28, mpMax: 30 },
+    { id: 't3', name: 'Kira', color: '#3d8a5a', x: 1.5, z: 5.5, hp: 25, hpMax: 26, mp: 12, mpMax: 12 },
+    { id: 't4', name: 'Bram', color: '#c9a03a', x: 3.5, z: 6.5, hp: 30, hpMax: 30, mp: 20, mpMax: 24 },
+    { id: 't5', name: 'Goblin', color: '#6b7a3a', x: 7.5, z: -5.5, hp: 7, hpMax: 12, mp: 0, mpMax: 4 },
+    { id: 't6', name: 'Chefe Goblin', color: '#2f2a26', x: 9.5, z: -7.5, hp: 28, hpMax: 28, mp: 8, mpMax: 8 },
+  ]
+  const assets: (Omit<TableAsset, 'y' | 'rot' | 'scale'> & { rot?: number })[] = [
+    { id: 'a1', kind: 'barrel', name: 'Barril', x: -10.5, z: -10.5 },
+    { id: 'a2', kind: 'barrel', name: 'Barril', x: -9.5, z: -10.5 },
+    { id: 'a3', kind: 'crate', name: 'Caixa', x: -10.5, z: -9.5 },
+    { id: 'a4', kind: 'table', name: 'Mesa', x: -3, z: 2 },
+    { id: 'a5', kind: 'chest', name: 'Baú', x: 9.5, z: -9.5, rot: Math.PI },
+  ]
+  return {
+    v: STATE_VERSION,
+    rev: 0,
+    map: { kind: 'placeholder', scale: 1 },
+    log: [], // chat: rolagens agora, mensagens no futuro
+    tokens: tokens.map(t => ({ ...t, y: 0, img: null })),
+    assets: assets.map(a => ({ y: 0, rot: 0, scale: 1, ...a })),
+  }
+}
+
+export function newToken(id: string, index: number): Token {
+  return { id, name: `Personagem ${index}`, color: COLORS[index % COLORS.length], x: 0.5, y: 0, z: 0.5, hp: 20, hpMax: 20, mp: 10, mpMax: 10, img: null }
+}
+
+export function newAsset(id: string, kind: TableAsset['kind'], name: string, src?: AssetRef): TableAsset {
+  return { id, kind, name, src, x: 1.5, y: 0, z: 1.5, rot: 0, scale: 1 }
+}

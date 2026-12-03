@@ -1,0 +1,94 @@
+// Ajudantes dos testes: abrir mestre + jogador, ler etiquetas, arrastar tokens e registrar verificações.
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+
+export const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url))
+export const OUT = fileURLToPath(new URL('./output/', import.meta.url))
+
+// Cada verificação vira uma linha no terminal ("OK" ou "FALHOU") e um expect.soft:
+// uma falha não para o cenário, as outras verificações continuam rodando.
+export const results: { name: string; ok: boolean }[] = []
+export function check(name: string, ok: boolean, detail = '') {
+  results.push({ name, ok })
+  console.log(`  ${ok ? 'OK    ' : 'FALHOU'} ${name}${detail ? `  (${detail})` : ''}`)
+  expect.soft(ok, `${name}${detail ? ` (${detail})` : ''}`).toBe(true)
+}
+
+type Point = [number, number]
+
+export async function tagPos(page: Page, name: string): Promise<Point> {
+  const b = await page.locator('.tag', { hasText: name }).first().boundingBox()
+  if (!b) throw new Error(`etiqueta ${name} não encontrada`)
+  return [Math.round(b.x), Math.round(b.y)]
+}
+
+export async function tagText(page: Page, name: string): Promise<string[]> {
+  return (await page.locator('.tag', { hasText: name }).first().innerText()).split('\n')
+}
+
+export const samePoint = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1]
+
+export async function dragToken(page: Page, name: string, { dx = 15, dy = -12, steps = 12, release = true } = {}) {
+  let [x, y] = await tagPos(page, name)
+  x += 52; y += 100 // do topo da etiqueta até a base do token
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 0; i < steps; i++) {
+    await page.mouse.move(x + i * dx, y + i * dy)
+    await page.waitForTimeout(40)
+  }
+  if (release) await page.mouse.up()
+}
+
+export interface Pair {
+  ctx: BrowserContext
+  host: Page
+  player: Page
+  code: string
+  errors: string[]
+}
+
+// Mestre cria a mesa numa aba, jogador entra com o código em outra
+export async function openPair(browser: Browser, { slowDb = false } = {}): Promise<Pair> {
+  const ctx = await browser.newContext()
+  const host = await ctx.newPage(), player = await ctx.newPage()
+  const errors: string[] = []
+  for (const [n, pg] of [['mestre', host], ['jogador', player]] as const) pg.on('pageerror', e => errors.push(`${n}: ${e.message}`))
+  await host.goto('./')
+  await host.evaluate(() => localStorage.clear())
+  if (slowDb) await host.evaluate(() => localStorage.setItem('mesa-test-nosnap', '1'))
+  await host.waitForTimeout(300)
+  await host.fill('.field input', 'Mestre')
+  await host.click('text=Criar mesa nova')
+  await host.waitForSelector('.code-pill b')
+  await host.waitForTimeout(1500)
+  const code = await host.locator('.code-pill b').innerText()
+  await player.goto('./#' + code)
+  await player.waitForTimeout(300)
+  await player.fill('.field input', 'Ana')
+  await player.click("button:has-text('Entrar')")
+  await player.waitForSelector('.tag')
+  await player.waitForTimeout(1500)
+  return { ctx, host, player, code, errors }
+}
+
+export interface RollRead {
+  total: number
+  bonus: number
+  values: [number, number][] // [lados, valor]
+  who: string
+}
+
+// lê uma rolagem do chat pelos atributos data-* (última, ou a de índice nth)
+export async function readResult(page: Page, nth = -1): Promise<RollRead> {
+  const entries = page.locator('.panel.chat .log li.entry')
+  const n = await entries.count()
+  const el = entries.nth(nth === -1 ? n - 1 : nth)
+  const values = ((await el.getAttribute('data-values')) ?? '').split(',').map(x => x.split(':').map(Number) as [number, number])
+  return {
+    total: Number(await el.getAttribute('data-total')),
+    bonus: Number(await el.getAttribute('data-bonus')),
+    values,
+    who: await el.locator('.who').innerText(),
+  }
+}

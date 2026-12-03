@@ -1,0 +1,113 @@
+// Tipos centrais da mesa: estado, token, objeto, mapa, chat e ações.
+// O estado é JSON simples (vai pela rede e pro banco), então aqui só entram dados, nada de classes.
+
+export type Role = 'mestre' | 'jogador'
+
+export interface Pos {
+  x: number
+  y: number
+  z: number
+}
+
+// Referência a um arquivo (ver assets/src.ts): id do arquivo e como ele foi guardado
+export interface AssetRef {
+  id: string
+  enc: 'raw' | 'b64'
+}
+
+export interface Token extends Pos {
+  id: string
+  name: string
+  color: string
+  hp: number
+  hpMax: number
+  mp: number
+  mpMax: number
+  img: string | null // id do retrato (ver assets/src.ts) ou null
+}
+
+export type PropKind = 'barrel' | 'crate' | 'table' | 'chest'
+
+// Objeto na mesa: um prop pronto ou um .glb enviado pelo mestre
+export interface TableAsset extends Pos {
+  id: string
+  kind: PropKind | 'glb'
+  name: string
+  src?: AssetRef // só pra kind 'glb'
+  rot: number
+  scale: number
+}
+
+export type MapState =
+  | { kind: 'placeholder'; scale: number; name?: string }
+  | { kind: 'glb'; src: AssetRef; name: string; scale: number }
+  | { kind: 'image'; src: AssetRef; name: string; scale: number }
+
+// ---- dados e chat ----
+export type DieSides = 4 | 6 | 8 | 10 | 12 | 20
+
+export interface DieResult {
+  s: DieSides // lados
+  v: number // valor tirado
+}
+
+export interface RollLogEntry {
+  kind: 'roll'
+  id: string
+  nick: string
+  dice: DieSides[]
+  bonus: number
+  results: DieResult[]
+  total: number
+  at: number
+}
+
+// Chat: hoje só rolagens; mensagens de texto (B-22) entram como outro kind nesta união
+export type LogEntry = RollLogEntry
+
+export interface TableState {
+  v: number // versão do formato (STATE_VERSION)
+  rev: number // número da mudança, sobe a cada ação aplicada pelo mestre
+  map: MapState
+  log: LogEntry[]
+  tokens: Token[]
+  assets: TableAsset[]
+}
+
+// ---- ações (toda mudança na mesa) ----
+export type TokenPatch = Partial<Pick<Token, 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
+export type AssetPatch = Partial<Pick<TableAsset, 'name' | 'rot' | 'scale'>>
+
+// pedido de rolagem: o nick é preenchido pelo dispatch
+export interface RollRequest {
+  type: 'roll'
+  rid: string
+  nick?: string
+  dice: DieSides[]
+  bonus: number
+}
+// rolagem já sorteada pelo mestre (table/dice.ts resolveRoll)
+export interface ResolvedRoll extends RollRequest {
+  results: DieResult[]
+  total: number
+  at: number
+}
+
+export type Action =
+  | { type: 'moveToken'; id: string; pos: Pos }
+  | { type: 'patchToken'; id: string; patch: TokenPatch }
+  | { type: 'addToken'; id: string }
+  | { type: 'moveAsset'; id: string; pos: Pos }
+  | { type: 'patchAsset'; id: string; patch: AssetPatch }
+  | { type: 'addAsset'; id: string; kind: TableAsset['kind']; name: string; src?: AssetRef }
+  | { type: 'remove'; kind: 'token' | 'asset'; id: string }
+  | RollRequest
+  | ResolvedRoll
+  | { type: 'setMap'; map: MapState }
+  | { type: 'setMapScale'; scale: number }
+  | { type: 'settle'; heights: Record<string, number> }
+
+export type ActionType = Action['type']
+
+// ações que um jogador pode pedir (o resto é só do mestre)
+export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' }> | RollRequest

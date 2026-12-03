@@ -1,0 +1,65 @@
+// Ações da mesa. Toda mudança no estado passa por aqui, como { type, ...dados }.
+// applyAction é pura: recebe o estado e devolve o novo (ou o mesmo, se nada mudou).
+// O mestre aplica; o jogador só pede (ver net/useSession.ts e table/permissions.ts).
+import { newToken, newAsset } from './state'
+import { MAX_LOG } from './dice'
+import type { Action, RollLogEntry, TableState } from './types'
+
+const mapList = <T extends { id: string }>(list: T[], id: string, fn: (it: T) => T): T[] => {
+  let changed = false
+  const out = list.map(it => { if (it.id !== id) return it; changed = true; return fn(it) })
+  return changed ? out : list
+}
+
+export function applyAction(s: TableState, a: Action): TableState {
+  switch (a.type) {
+    case 'moveToken': {
+      const tokens = mapList(s.tokens, a.id, t => ({ ...t, ...a.pos }))
+      return tokens === s.tokens ? s : { ...s, tokens }
+    }
+    case 'patchToken': {
+      const tokens = mapList(s.tokens, a.id, t => ({ ...t, ...a.patch }))
+      return tokens === s.tokens ? s : { ...s, tokens }
+    }
+    case 'addToken':
+      return { ...s, tokens: [...s.tokens, newToken(a.id, s.tokens.length + 1)] }
+    case 'moveAsset': {
+      const assets = mapList(s.assets, a.id, it => ({ ...it, ...a.pos }))
+      return assets === s.assets ? s : { ...s, assets }
+    }
+    case 'patchAsset': {
+      const assets = mapList(s.assets, a.id, it => ({ ...it, ...a.patch }))
+      return assets === s.assets ? s : { ...s, assets }
+    }
+    case 'addAsset':
+      return { ...s, assets: [...s.assets, newAsset(a.id, a.kind, a.name, a.src)] }
+    case 'remove':
+      return a.kind === 'token'
+        ? { ...s, tokens: s.tokens.filter(t => t.id !== a.id) }
+        : { ...s, assets: s.assets.filter(it => it.id !== a.id) }
+    case 'roll': {
+      // só chega aqui já sorteada pelo mestre (table/dice.ts resolveRoll); vira uma entrada do chat
+      if (!('results' in a) || !Array.isArray(a.results)) return s
+      const entry: RollLogEntry = { kind: 'roll', id: a.rid || String(a.at), nick: a.nick ?? 'Sem nome', dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at }
+      return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
+    }
+    case 'setMap':
+      return { ...s, map: a.map }
+    case 'setMapScale':
+      return { ...s, map: { ...s.map, scale: a.scale } }
+    case 'settle': {
+      // reassenta tokens e objetos na altura do chão (a.heights: { id: y })
+      let changed = false
+      const fix = <T extends { id: string; y: number }>(it: T): T => {
+        const y = a.heights[it.id]
+        if (y === undefined || Math.abs(y - (it.y || 0)) < 1e-4) return it
+        changed = true
+        return { ...it, y }
+      }
+      const tokens = s.tokens.map(fix), assets = s.assets.map(fix)
+      return changed ? { ...s, tokens, assets } : s
+    }
+    default:
+      return s
+  }
+}

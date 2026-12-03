@@ -1,0 +1,66 @@
+import { useRef, type ReactNode } from 'react'
+import type { ThreeEvent } from '@react-three/fiber'
+import { groundAt, pointOnMap, type MapRef } from './ground'
+import type { Pos } from '../table/types'
+
+// o que Scene passa pra todo item arrastável (token ou objeto)
+export interface DragProps {
+  mapRef: MapRef
+  snap: boolean
+  canDrag: boolean
+  setDragging: (v: boolean) => void
+  onSelect: () => void
+  onDrag: (pos: Pos | null) => void // pré-visualização (null = cancelou)
+  onDrop: (pos: Pos) => void // posição final
+}
+
+interface Props extends DragProps {
+  item: Pos & { rot?: number }
+  children: ReactNode
+}
+
+// Wrapper que deixa qualquer coisa arrastável sobre o mapa, com snap na grade ao soltar.
+// Durante o arrasto só avisa onDrag (pré-visualização); ao soltar chama onDrop com a posição final.
+export default function Draggable({ item, mapRef, snap, canDrag, onSelect, onDrag, onDrop, setDragging, children }: Props) {
+  const drag = useRef<{ moved: boolean; last: Pos | null } | null>(null)
+  const down = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation()
+    onSelect()
+    if (!canDrag) return
+    drag.current = { moved: false, last: null }
+    ;(e.target as Element).setPointerCapture(e.pointerId)
+    setDragging(true)
+  }
+  const move = (e: ThreeEvent<PointerEvent>) => {
+    if (!drag.current) return
+    e.stopPropagation()
+    const p = pointOnMap(e, mapRef)
+    if (!p) return
+    drag.current.moved = true
+    drag.current.last = { x: p.x, y: p.y, z: p.z }
+    onDrag(drag.current.last)
+  }
+  const up = (e: ThreeEvent<PointerEvent>) => {
+    if (!drag.current) return
+    e.stopPropagation()
+    const { moved, last } = drag.current
+    drag.current = null
+    ;(e.target as Element).releasePointerCapture(e.pointerId)
+    setDragging(false)
+    if (!moved || !last) { onDrag(null); return }
+    let pos = last
+    if (snap) {
+      const x = Math.floor(last.x) + 0.5, z = Math.floor(last.z) + 0.5
+      pos = { x, z, y: groundAt(mapRef, x, z) }
+    }
+    onDrop(pos)
+  }
+  return (
+    <group position={[item.x, item.y, item.z]} rotation={[0, item.rot || 0, 0]}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up}
+      onPointerOver={e => { e.stopPropagation(); document.body.style.cursor = canDrag ? 'grab' : 'pointer' }}
+      onPointerOut={() => { document.body.style.cursor = '' }}>
+      {children}
+    </group>
+  )
+}

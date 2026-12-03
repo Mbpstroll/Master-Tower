@@ -1,0 +1,102 @@
+// Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
+// e das mensagens que passam pela sala entre mestre e jogadores.
+import type { Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
+
+// ---- presença (o que cada pessoa anuncia sobre si) ----
+export interface DragPresence extends Pos {
+  k: 't' | 'a' // token ou objeto
+  id: string
+}
+export interface Presence {
+  nick?: string
+  role?: Role
+  joinedAt?: number
+  drag?: DragPresence | null // arrasto ao vivo, só visual
+}
+
+export interface Peer {
+  peer: string
+  by: string
+  isMe: boolean
+  sameTab: boolean
+  kind: string
+  guest: boolean
+  presence: Presence
+  updatedAt: number
+}
+export interface PeersChange {
+  peers: Peer[]
+  joined: Peer[]
+  left: Peer[]
+  updated: Peer[]
+}
+
+export interface RoomMessage {
+  topic: string
+  data: unknown // vem da rede: sempre conferir antes de usar
+  peer: string
+  by: string
+  kind: string
+  guest: boolean
+  isMe: boolean
+  sameTab: boolean
+}
+
+export interface Room {
+  name: string
+  emit(topic: string, data: unknown): Promise<void>
+  on(topic: string, fn: (msg: RoomMessage) => void): () => void
+  presence(patch: Partial<Record<keyof Presence, unknown>>): Promise<void>
+  peers(): Peer[]
+  onPeers(fn: (ch: PeersChange) => void): () => void
+  connected(): boolean
+  onConnection(fn: (connected: boolean) => void): () => void
+  leave(): Promise<void>
+}
+
+// ---- banco (só pra salvar e retomar a mesa) ----
+export interface DocSnapshot<T> {
+  id: string
+  exists: boolean
+  data(): T | undefined
+  metadata: { fromCache: boolean; hasPendingWrites: boolean }
+}
+export interface DocRef<T> {
+  path: string
+  get(): Promise<DocSnapshot<T>>
+  set(data: T): Promise<void>
+  onSnapshot(fn: (snap: DocSnapshot<T>) => void, onError?: (e: unknown) => void): () => void
+}
+export interface Db {
+  doc<T>(path: string): DocRef<T>
+}
+
+export interface UserApi {
+  canEdit(): Promise<boolean>
+  isOwner(): Promise<boolean>
+  me(): Promise<{ name?: string } | null>
+  id(): Promise<string>
+}
+export interface AssetsApi {
+  upload(blob: Blob, opts?: { type?: string }): Promise<{ id: string; url?: string }>
+}
+
+export interface Runtime {
+  mode: 'claude' | 'local'
+  room: { join(name: string): Promise<Room> } | null
+  db: Db | null
+  user: UserApi | null
+  assets: AssetsApi | null
+}
+
+// ---- mensagens da sala (nomes fixos: a página publicada depende deles) ----
+export interface WireMessages {
+  move: { id: string } & Pos // jogador -> mestre: mover token
+  patch: { id: string; patch: TokenPatch } // jogador -> mestre: editar token
+  roll: { rid: string; nick: string; dice: DieSides[]; bonus: number } // jogador -> mestre: pedido de rolagem
+  st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
+}
+export type PlayerTopic = 'move' | 'patch' | 'roll'
+
+// o que fica salvo no banco em 'mesas/<código>'
+export type SavedTable = TableState
