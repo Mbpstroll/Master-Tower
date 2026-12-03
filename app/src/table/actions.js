@@ -1,0 +1,57 @@
+// Ações da mesa. Toda mudança no estado passa por aqui, como { type, ...dados }.
+// applyAction é pura: recebe o estado e devolve o novo (ou o mesmo, se nada mudou).
+// O mestre aplica; o jogador só pede (ver net/useSession.js e table/permissions.js).
+import { newToken, newAsset } from './state'
+
+const mapList = (list, id, fn) => {
+  let changed = false
+  const out = list.map(it => { if (it.id !== id) return it; changed = true; return fn(it) })
+  return changed ? out : list
+}
+
+export function applyAction(s, a) {
+  switch (a.type) {
+    case 'moveToken': {
+      const tokens = mapList(s.tokens, a.id, t => ({ ...t, ...a.pos }))
+      return tokens === s.tokens ? s : { ...s, tokens }
+    }
+    case 'patchToken': {
+      const tokens = mapList(s.tokens, a.id, t => ({ ...t, ...a.patch }))
+      return tokens === s.tokens ? s : { ...s, tokens }
+    }
+    case 'addToken':
+      return { ...s, tokens: [...s.tokens, newToken(a.id, s.tokens.length + 1)] }
+    case 'moveAsset': {
+      const assets = mapList(s.assets, a.id, it => ({ ...it, ...a.pos }))
+      return assets === s.assets ? s : { ...s, assets }
+    }
+    case 'patchAsset': {
+      const assets = mapList(s.assets, a.id, it => ({ ...it, ...a.patch }))
+      return assets === s.assets ? s : { ...s, assets }
+    }
+    case 'addAsset':
+      return { ...s, assets: [...s.assets, newAsset(a.id, a.kind, a.name, a.src)] }
+    case 'remove':
+      return a.kind === 'token'
+        ? { ...s, tokens: s.tokens.filter(t => t.id !== a.id) }
+        : { ...s, assets: s.assets.filter(it => it.id !== a.id) }
+    case 'setMap':
+      return { ...s, map: a.map }
+    case 'setMapScale':
+      return { ...s, map: { ...s.map, scale: a.scale } }
+    case 'settle': {
+      // reassenta tokens e objetos na altura do chão (a.heights: { id: y })
+      let changed = false
+      const fix = it => {
+        const y = a.heights[it.id]
+        if (y === undefined || Math.abs(y - (it.y || 0)) < 1e-4) return it
+        changed = true
+        return { ...it, y }
+      }
+      const tokens = s.tokens.map(fix), assets = s.assets.map(fix)
+      return changed ? { ...s, tokens, assets } : s
+    }
+    default:
+      return s
+  }
+}

@@ -1,0 +1,29 @@
+/*
+VOICE: mesa de jogo à luz de tocha, ferramenta de mestre, sem enfeite
+IDEA: um tabuleiro de masmorra com painéis de couro escuro nas bordas
+PICTURE: a própria cena 3D ocupa a tela inteira
+COLOUR and TYPE: carvão quente, pergaminho, ouro de tocha; Alegreya SC nos títulos, Alegreya Sans no resto
+LAYOUT: cena full-bleed, painel da cena à esquerda, inspetor à direita, dica no rodapé
+*/
+:root {
+  color-scheme: dark;
+  --bg: #120f0d;
+  --panel: rgba(27, 22, 18, 0.93);
+  --line: rgba(233, 220, 195, 0.14);
+  --ink: #efe6d6;
+  --dim: #b5a68e;
+  --gold: #f2c14e;
+  --hp: #d0473f;
+  --mp: #3f86d8;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body, #root { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 'Alegreya Sans', system-ui, sans-serif; overflow: hidden; }
+.app { position: fixed; inset: 0; }
+canvas { touch-action: none; }
+
+h1, h2, h3 { font-family: 'Alegreya SC', Georgia, serif; font-weight: 700; margin: 0; }
+h1 { font-size: 24px; line-height: 1.05; }
+h2 { font-size: 17px; color: var(--gold); margin-bottom: 10px; }
+h3 { font-size: 15px; color: var(--dim); margin: 16px 0 8px; font-weight: 500; }
+

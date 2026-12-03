@@ -1,0 +1,10 @@
+/* Telas estreitas (celular) */
+@media (max-width: 760px) {
+  .top h1 { font-size: 20px; }
+  .pill:not(.code-pill) { display: none; }
+  .left { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 38%; }
+  .right { top: 54px; right: 12px; left: 12px; width: auto; max-height: 45%; }
+  .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .meter i, .btn { transition: none; } }
+

@@ -1,0 +1,16 @@
+/* etiquetas sobre os tokens */
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.labels .tag { position: absolute; top: 0; left: 0; margin-top: -8px; will-change: transform; }
+.tag.sel { border-color: var(--gold); }
+.tag { width: 104px; padding: 4px 6px 5px; background: rgba(18, 14, 11, 0.86); border: 1px solid rgba(233, 220, 195, 0.18); border-radius: 9px; user-select: none; }
+.tag-name { font: 700 13px/1.1 'Alegreya SC', Georgia, serif; text-align: center; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag .bar { position: relative; height: 12px; border-radius: 3px; background: rgba(0, 0, 0, 0.55); overflow: hidden; }
+.tag .bar + .bar { margin-top: 3px; }
+.tag .bar i { position: absolute; inset: 0 auto 0 0; }
+.tag .hp i { background: var(--hp); }
+.tag .mp i { background: var(--mp); }
+.tag .bar span { position: relative; display: block; text-align: center; font: 700 10px/12px 'Alegreya Sans', sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
+.tag.down { opacity: 0.55; }
+.tag.down .tag-name { text-decoration: line-through; }
+
+.labels { z-index: 1; }
