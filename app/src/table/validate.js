@@ -1,6 +1,7 @@
 // Limpeza do que chega dos jogadores. Tudo que vem pela rede é não confiável:
 // o mestre só aplica valores que passarem por aqui.
 import { isAssetId } from '../assets/src'
+import { DICE, MAX_DICE, MAX_BONUS } from './dice'
 
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined)
 const int = (v, lo, hi) => { const n = num(v, lo, hi); return n === undefined ? undefined : Math.round(n) }
@@ -23,7 +24,18 @@ export function cleanPos(d) {
 }
 
 // Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida)
+export function cleanRoll(a) {
+  if (!Array.isArray(a.dice) || a.dice.length < 1 || a.dice.length > MAX_DICE) return null
+  if (!a.dice.every(s => DICE.includes(s))) return null
+  const bonus = int(a.bonus ?? 0, -MAX_BONUS, MAX_BONUS)
+  if (bonus === undefined) return null
+  const rid = typeof a.rid === 'string' ? a.rid.slice(0, 24) : ''
+  const nick = typeof a.nick === 'string' && a.nick.trim() ? a.nick.trim().slice(0, 30) : 'Sem nome'
+  return { type: 'roll', rid, nick, dice: [...a.dice], bonus }
+}
+
 export function cleanAction(a) {
+  if (a?.type === 'roll') return cleanRoll(a)
   if (!a || typeof a !== 'object' || typeof a.id !== 'string' || a.id.length > 64) return null
   if (a.type === 'moveToken') { const pos = cleanPos(a.pos); return pos ? { type: 'moveToken', id: a.id, pos } : null }
   if (a.type === 'patchToken') { const patch = cleanTokenPatch(a.patch); return Object.keys(patch).length ? { type: 'patchToken', id: a.id, patch } : null }

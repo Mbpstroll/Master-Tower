@@ -155,6 +155,62 @@ async def scenario_glb(browser, url):
     await ctx.close()
 
 
+async def read_result(page):
+    el = page.locator('.panel.dice .result')
+    vals = [tuple(map(int, x.split(':'))) for x in (await el.get_attribute('data-values')).split(',')]
+    return {
+        'total': int(await el.get_attribute('data-total')),
+        'bonus': int(await el.get_attribute('data-bonus')),
+        'values': vals,
+        'who': await el.locator('.result-who').inner_text(),
+    }
+
+
+async def scenario_dice(browser, url):
+    print('\nCenário: dados')
+    ctx, host, player, code, errors = await open_pair(browser, url)
+    dice = player.locator('.panel.dice')
+    await dice.locator('[aria-label="Adicionar d6"]').click(); await dice.locator('[aria-label="Adicionar d6"]').click(); await dice.locator('[aria-label="Adicionar d20"]').click()
+    for _ in range(3):
+        await dice.locator('[aria-label="Aumentar bônus"]').click()
+    check('fórmula montada', (await dice.locator('.pool').inner_text()) == '2d6 + 1d20 + 3')
+    await dice.locator("button:has-text('Rolar')").click()
+    await host.wait_for_selector('.panel.dice .result')
+    await player.wait_for_selector('.panel.dice .result')
+    await player.wait_for_timeout(500)
+    rh, rp = await read_result(host), await read_result(player)
+    sides = sorted(s for s, _ in rh['values'])
+    in_range = all(1 <= v <= s for s, v in rh['values'])
+    check('jogador rolou 2d6 + 1d20 com bônus 3', sides == [6, 6, 20] and rh['bonus'] == 3)
+    check('cada dado dentro do intervalo', in_range, str(rh['values']))
+    check('total = soma dos dados + bônus', rh['total'] == sum(v for _, v in rh['values']) + 3, str(rh['total']))
+    check('mestre e jogador veem o mesmo resultado', rh['total'] == rp['total'] and rh['values'] == rp['values'])
+    check('jogador vê "Você" e mestre vê o nome', rp['who'] == 'Você' and rh['who'] == 'Ana', f"{rp['who']} / {rh['who']}")
+
+    # mestre rola; dois rolam quase juntos
+    hd = host.locator('.panel.dice')
+    await hd.locator('[aria-label="Adicionar d4"]').click()
+    await hd.locator("button:has-text('Rolar')").click()
+    await dice.locator("button:has-text('Rolar')").click()
+    await player.wait_for_timeout(1500)
+    hist_h = await host.locator('.panel.dice .history li').count()
+    hist_p = await player.locator('.panel.dice .history li').count()
+    check('rolagens ao mesmo tempo entram as duas no histórico', hist_h == hist_p == 2, f'mestre {hist_h} jogador {hist_p}')
+    many = 0
+    for _ in range(40):  # muitas rolagens de d20: todos os valores entre 1 e 20
+        await hd.locator("button:has-text('Limpar')").click()
+        await hd.locator('[aria-label="Adicionar d20"]').click()
+        await hd.locator("button:has-text('Rolar')").click()
+        many += 1
+    await host.wait_for_timeout(800)
+    hist = await host.locator('.panel.dice .history li').count()
+    check('histórico guarda no máximo 30', hist == 29, f'{hist} no histórico + 1 em destaque')
+    await host.screenshot(path=os.path.join(OUT, 'dados_mestre.png'))
+    await player.screenshot(path=os.path.join(OUT, 'dados_jogador.png'))
+    check('sem erros de JavaScript', not errors, '; '.join(errors))
+    await ctx.close()
+
+
 async def main():
     if not os.path.isdir(DIST):
         print('Rode `npm run build` em app/ antes dos testes.')
@@ -163,7 +219,7 @@ async def main():
     httpd, url = serve()
     async with async_playwright() as p:
         browser = await p.chromium.launch(args=ARGS)
-        for sc in (scenario_basic, scenario_slow_db, scenario_glb):
+        for sc in (scenario_basic, scenario_slow_db, scenario_glb, scenario_dice):
             try:
                 await sc(browser, url)
             except Exception as e:  # um cenário quebrado não para os outros

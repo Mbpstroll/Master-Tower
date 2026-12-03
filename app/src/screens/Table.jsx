@@ -13,6 +13,7 @@ import ViewPanel from '../ui/ViewPanel'
 import AddPanel from '../ui/AddPanel'
 import TokenInspector from '../ui/TokenInspector'
 import AssetInspector from '../ui/AssetInspector'
+import DicePanel from '../ui/DicePanel'
 
 export default function Table({ rt, session }) {
   const { state, isHost, peers, code, dispatch } = session
@@ -165,6 +166,8 @@ export default function Table({ rt, session }) {
         <AssetInspector asset={asset} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}
           onRemove={removeSel} onClose={() => setSel(null)} />
       )}
+
+      <DicePanel rolls={state.rolls} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} />
 
       <footer className="hint">
         Arraste tokens{isHost ? ' e objetos' : ''} · botão esquerdo no vazio gira a câmera · direito move · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}

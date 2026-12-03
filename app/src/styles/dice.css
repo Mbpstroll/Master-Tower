@@ -1,0 +1,49 @@
+/* Painel de dados (canto inferior direito) */
+.panel.dice { top: auto; bottom: 16px; right: 16px; width: 288px; max-height: calc(100% - 96px); padding: 12px 14px 14px; }
+.panel.dice.closed { padding-bottom: 12px; }
+.dice-head { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 2px 0; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+.dice-head h2 { margin: 0; }
+.dice-peek { flex: 1; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dice-peek b { color: var(--ink); }
+.chev { margin-left: auto; color: var(--dim); }
+
+.dice-buttons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0 10px; }
+.die { position: relative; font: 700 14px 'Alegreya Sans', sans-serif; color: #fff; border: 0; border-radius: 9px; min-height: 42px; cursor: pointer; transition: transform .1s, filter .15s; }
+.die:hover { filter: brightness(1.15); }
+.die:active { transform: scale(0.94); }
+.die:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.d4 { background: #2f8a4c; } .d6 { background: #2a8fa8; } .d8 { background: #7a46b8; }
+.d10 { background: #b8407e; } .d12 { background: #c0423a; } .d20 { background: #d07a1e; }
+.die-n { position: absolute; top: -6px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: #1b1612; font-size: 11px; line-height: 18px; }
+
+.bonus { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--dim); }
+.bonus span { flex: 1; }
+.bonus .btn.sm { flex: 0 0 34px; }
+.bonus input { width: 56px; font: 500 16px 'Alegreya Sans', sans-serif; color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; text-align: center; }
+
+.pool { margin: 10px 0; min-height: 20px; font-size: 14px; color: var(--ink); }
+.panel.dice .row { margin-bottom: 0; }
+.panel.dice .note { margin: 8px 0 0; }
+
+.result { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; animation: pop .35s ease-out; }
+.result.mine { border-color: rgba(242, 193, 78, 0.6); }
+.result-who { font-size: 13px; color: var(--dim); }
+.result-total { grid-row: span 2; font: 700 38px/1 'Alegreya SC', Georgia, serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+.result-detail { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+@keyframes pop { from { transform: scale(0.92); opacity: 0.4; } to { transform: none; opacity: 1; } }
+
+.panel.dice h3 { margin: 12px 0 6px; }
+.history { list-style: none; margin: 0; padding: 0; max-height: 120px; overflow-y: auto; display: grid; gap: 4px; }
+.history li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; font-size: 13px; }
+.h-who { color: var(--dim); max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-f { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-total { font-variant-numeric: tabular-nums; }
+
+/* o inspetor do token divide a coluna da direita com os dados */
+.panel.right { max-height: calc(100% - 60px - 16px - 380px); }
+@media (max-height: 820px) { .panel.right { max-height: calc(100% - 140px); } }
+@media (max-width: 1180px) { .hint { display: none; } }
+@media (max-width: 760px) {
+  .panel.dice { left: 12px; right: 12px; width: auto; bottom: calc(38% + 24px); }
+}
+@media (prefers-reduced-motion: reduce) { .result { animation: none; } .die { transition: none; } }

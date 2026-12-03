@@ -21,7 +21,7 @@ cd app && npm run build && cd ..
 python3 tests/run.py
 ```
 
-Simula mestre e jogador em duas abas e confere arrasto ao vivo, posição final, edição de vida, token novo, retomada da mesa, banco lento e mapa .glb. Os prints ficam em `tests/output/`. Precisa de Python 3 com Playwright.
+Simula mestre e jogador em duas abas e confere arrasto ao vivo, posição final, edição de vida, token novo, retomada da mesa, banco lento, mapa .glb e dados (fórmula, intervalo de cada dado, total com bônus, rolagens simultâneas e limite do histórico). Os prints ficam em `tests/output/`. Precisa de Python 3 com Playwright.
 
 ## Publicar a versão de teste
 
@@ -38,6 +38,7 @@ app/src/
     actions.js         todas as mudanças possíveis (applyAction)
     validate.js        limpeza do que chega dos jogadores
     permissions.js     quem pode fazer o quê
+    dice.js            dados: sorteio (só o mestre), fórmula, limites
   net/                 rede trocável
     useSession.js      entrar, sair, sincronizar; dispatch(ação)
     runtime.js         escolhe o transporte
@@ -57,5 +58,6 @@ tests/                 testes automáticos e arquivos de exemplo
 - **O mestre é a autoridade.** Tudo que vem de jogador passa por `table/validate.js` antes de ser aplicado.
 - **A rede fica só em `net/`.** O WebRTC do programa instalado entra como um novo transporte, sem mexer no resto.
 - **Arquivos ficam só em `assets/`.** O upload pro Claude (`claudeSource.js`) vai ser trocado pela pasta local do mestre.
-- **Nomes de mensagens da sala (`move`, `patch`, `st`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles.
+- **Dados: qualquer um rola a qualquer momento, sem trava.** O jogador pede, o mestre sorteia (`resolveRoll`) e o resultado entra no histórico da mesa (últimas 30).
+- **Nomes de mensagens da sala (`move`, `patch`, `roll`, `st`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles.
 - Nomes no código em inglês, comentários em português.

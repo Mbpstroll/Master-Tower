@@ -6,6 +6,7 @@
 // Mensagens na sala (nomes fixos, a página publicada depende deles):
 //   'move'  jogador -> mestre  { id, x, y, z }        pedido pra mover token
 //   'patch' jogador -> mestre  { id, patch }          pedido pra editar token
+//   'roll'  jogador -> mestre  { rid, nick, dice, bonus }  pedido de rolagem (o mestre sorteia)
 //   'st'    mestre -> todos    { rev, i, n, part }    estado em pedaços (limite de 4 KB por mensagem)
 // Presença: { nick, role, joinedAt, drag } (drag = arrasto ao vivo, só visual)
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -13,12 +14,23 @@ import { defaultState, MAX_PEOPLE, STATE_VERSION } from '../table/state'
 import { applyAction } from '../table/actions'
 import { cleanAction } from '../table/validate'
 import { canDo } from '../table/permissions'
+import { resolveRoll } from '../table/dice'
 
 const CHUNK = 1000
 
 // formato das ações na rede <-> formato interno
-const toWire = a => a.type === 'moveToken' ? ['move', { id: a.id, ...a.pos }] : a.type === 'patchToken' ? ['patch', { id: a.id, patch: a.patch }] : null
-const fromWire = (topic, d) => topic === 'move' ? { type: 'moveToken', id: d?.id, pos: d } : { type: 'patchToken', id: d?.id, patch: d?.patch }
+const toWire = a => {
+  if (a.type === 'moveToken') return ['move', { id: a.id, ...a.pos }]
+  if (a.type === 'patchToken') return ['patch', { id: a.id, patch: a.patch }]
+  if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick, dice: a.dice, bonus: a.bonus }]
+  return null
+}
+const fromWire = (topic, d) => {
+  if (topic === 'move') return { type: 'moveToken', id: d?.id, pos: d }
+  if (topic === 'patch') return { type: 'patchToken', id: d?.id, patch: d?.patch }
+  return { ...(d && typeof d === 'object' ? d : {}), type: 'roll' }
+}
+const PLAYER_TOPICS = ['move', 'patch', 'roll']
 
 export function useSession(rt) {
   const [phase, setPhase] = useState('lobby') // lobby | joining | table | full
@@ -35,6 +47,7 @@ export function useSession(rt) {
   const docRef = useRef(null)
   const stateRef = useRef(null)
   const roleRef = useRef(null)
+  const nickRef = useRef('')
   const cleanup = useRef([])
   const saver = useRef({ busy: false, dirty: false, timer: null })
   const caster = useRef({ timer: null, last: 0 })
@@ -73,6 +86,7 @@ export function useSession(rt) {
 
   // ---- mestre: aplica uma ação; cada mudança real ganha um número de versão ----
   const hostApply = useCallback(action => {
+    if (action.type === 'roll' && !action.results) action = resolveRoll(action)
     const cur = stateRef.current
     const next = applyAction(cur, action)
     if (next === cur) return
@@ -107,9 +121,15 @@ export function useSession(rt) {
     // reenvio lento de segurança, caso alguma mensagem se perca
     const keep = setInterval(() => { if (room.peers().length > 1) broadcast() }, 5000)
     cleanup.current.push(() => clearInterval(keep))
-    for (const topic of ['move', 'patch']) {
+    for (const topic of PLAYER_TOPICS) {
       cleanup.current.push(room.on(topic, msg => {
+        if (msg.isMe && msg.sameTab) return // a minha própria mensagem (o mestre aplica direto)
         const action = cleanAction(fromWire(topic, msg.data))
+        // nome de quem rolou: o da presença de quem mandou, se existir
+        if (action?.type === 'roll') {
+          const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
+          if (typeof who === 'string' && who.trim()) action.nick = who.trim().slice(0, 30)
+        }
         if (action && canDo('jogador', action, stateRef.current, msg)) hostApply(action)
       }))
     }
@@ -160,7 +180,8 @@ export function useSession(rt) {
       if (!rt.room || !rt.db) throw new Error('Esta visualização não tem acesso à sala em tempo real. Abra a página logado no Claude.')
       const room = await rt.room.join('mesa-' + theCode)
       roomRef.current = room
-      await room.presence({ nick: (nick || 'Sem nome').slice(0, 30), role: asRole, joinedAt: Date.now() })
+      nickRef.current = (nick || 'Sem nome').slice(0, 30)
+      await room.presence({ nick: nickRef.current, role: asRole, joinedAt: Date.now() })
       cleanup.current.push(room.onPeers(ch => setPeers(ch.peers)))
       cleanup.current.push(room.onConnection(c => setConnected(c)))
       docRef.current = rt.db.doc('mesas/' + theCode)
@@ -180,6 +201,7 @@ export function useSession(rt) {
 
   // ---- a porta única pra mudar a mesa: o mestre aplica, o jogador pede ----
   const dispatch = useCallback(action => {
+    if (action.type === 'roll') action = { ...action, nick: nickRef.current }
     const r = roleRef.current
     if (!r || !canDo(r, action, stateRef.current)) return
     if (r === 'mestre') { hostApply(action); return }
