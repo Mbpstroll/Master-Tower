@@ -11,7 +11,7 @@
 // Presença: { nick, role, joinedAt, drag } (drag = arrasto ao vivo, só visual)
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
-import { defaultState, MAX_PEOPLE, STATE_VERSION } from '../table/state'
+import { defaultState, MAX_PEOPLE, normalizeState, STATE_VERSION } from '../table/state'
 import { applyAction } from '../table/actions'
 import { cleanAction } from '../table/validate'
 import { canDo } from '../table/permissions'
@@ -139,7 +139,7 @@ export function useSession(rt: Runtime) {
   const startHost = useCallback(async (room: Room, doc: DocRef<TableState>) => {
     const snap = await doc.get()
     const loaded = snap.exists ? snap.data() : undefined
-    const s: TableState = loaded && loaded.v === STATE_VERSION ? JSON.parse(JSON.stringify(loaded)) : defaultState()
+    const s: TableState = loaded && loaded.v === STATE_VERSION ? normalizeState(JSON.parse(JSON.stringify(loaded))) : defaultState()
     s.rev = s.rev || 0
     stateRef.current = s
     setState(s); setRev(s.rev)
@@ -158,7 +158,7 @@ export function useSession(rt: Runtime) {
           const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
           if (typeof who === 'string' && who.trim()) action.nick = who.trim().slice(0, 30)
         }
-        if (canDo('jogador', action)) hostApply(action)
+        if (canDo('jogador', action, stateRef.current)) hostApply(action)
       }))
     }
   }, [scheduleSave, scheduleCast, broadcast, hostApply])
@@ -238,7 +238,7 @@ export function useSession(rt: Runtime) {
   const dispatch = useCallback((action: Action) => {
     if (action.type === 'roll') action = { ...action, nick: nickRef.current }
     const r = roleRef.current
-    if (!r || !canDo(r, action)) return
+    if (!r || !canDo(r, action, stateRef.current)) return
     if (r === 'mestre') { hostApply(action); return }
     const wire = toWire(action)
     if (wire) roomRef.current?.emit(wire[0], wire[1]).catch(() => {})

@@ -1,6 +1,6 @@
 // Formato do estado da mesa e a mesa inicial de exemplo.
 // O estado é um objeto JSON simples: o mestre guarda, salva e distribui pros jogadores.
-import type { AssetRef, TableAsset, TableState, Token } from './types'
+import type { AssetRef, TableAsset, TableState, Token, TokenKind } from './types'
 
 export const STATE_VERSION = 1
 export const MAX_PEOPLE = 10
@@ -10,13 +10,13 @@ let uid = 0
 export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(uid++).toString(36)}`
 
 export function defaultState(): TableState {
-  const tokens: Omit<Token, 'y' | 'img'>[] = [
+  const tokens: (Omit<Token, 'y' | 'img' | 'kind'> & { kind?: TokenKind })[] = [
     { id: 't1', name: 'Aria', color: '#b8473b', x: -2.5, z: 5.5, hp: 34, hpMax: 34, mp: 6, mpMax: 10 },
     { id: 't2', name: 'Thalos', color: '#3f6fc2', x: -0.5, z: 6.5, hp: 18, hpMax: 22, mp: 28, mpMax: 30 },
     { id: 't3', name: 'Kira', color: '#3d8a5a', x: 1.5, z: 5.5, hp: 25, hpMax: 26, mp: 12, mpMax: 12 },
     { id: 't4', name: 'Bram', color: '#c9a03a', x: 3.5, z: 6.5, hp: 30, hpMax: 30, mp: 20, mpMax: 24 },
-    { id: 't5', name: 'Goblin', color: '#6b7a3a', x: 7.5, z: -5.5, hp: 7, hpMax: 12, mp: 0, mpMax: 4 },
-    { id: 't6', name: 'Chefe Goblin', color: '#2f2a26', x: 9.5, z: -7.5, hp: 28, hpMax: 28, mp: 8, mpMax: 8 },
+    { id: 't5', kind: 'enemy', name: 'Goblin', color: '#6b7a3a', x: 7.5, z: -5.5, hp: 7, hpMax: 12, mp: 0, mpMax: 4 },
+    { id: 't6', kind: 'enemy', name: 'Chefe Goblin', color: '#2f2a26', x: 9.5, z: -7.5, hp: 28, hpMax: 28, mp: 8, mpMax: 8 },
   ]
   const assets: (Omit<TableAsset, 'y' | 'rot' | 'scale'> & { rot?: number })[] = [
     { id: 'a1', kind: 'barrel', name: 'Barril', x: -10.5, z: -10.5 },
@@ -30,13 +30,18 @@ export function defaultState(): TableState {
     rev: 0,
     map: { kind: 'placeholder', scale: 1 },
     log: [], // chat: rolagens agora, mensagens no futuro
-    tokens: tokens.map(t => ({ ...t, y: 0, img: null })),
+    tokens: tokens.map(t => ({ kind: 'player', ...t, y: 0, img: null })),
     assets: assets.map(a => ({ y: 0, rot: 0, scale: 1, ...a })),
   }
 }
 
 export function newToken(id: string, index: number): Token {
-  return { id, name: `Personagem ${index}`, color: COLORS[index % COLORS.length], x: 0.5, y: 0, z: 0.5, hp: 20, hpMax: 20, mp: 10, mpMax: 10, img: null }
+  return { id, kind: 'player', name: `Personagem ${index}`, color: COLORS[index % COLORS.length], x: 0.5, y: 0, z: 0.5, hp: 20, hpMax: 20, mp: 10, mpMax: 10, img: null }
+}
+
+// mesa salva antes do B-01: token sem tipo conta como jogador
+export function normalizeState(s: TableState): TableState {
+  return { ...s, tokens: s.tokens.map(t => (t.kind === 'player' || t.kind === 'enemy' ? t : { ...t, kind: 'player' })) }
 }
 
 export function newAsset(id: string, kind: TableAsset['kind'], name: string, src?: AssetRef): TableAsset {

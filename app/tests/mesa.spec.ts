@@ -68,6 +68,62 @@ test('mesa básica (mestre + jogador)', async ({ browser }) => {
   await ctx.close()
 })
 
+test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
+  const { ctx, host, player, code, errors } = await openPair(browser)
+  const enemyTag = (pg: typeof host, name: string) => pg.locator('.tag.enemy', { hasText: name }).count()
+  check('Goblin e Chefe Goblin começam como inimigos (borda + ícone)',
+    (await enemyTag(player, 'Goblin')) === 2 && (await player.locator('.tag.enemy').count()) === 2 && (await player.locator('.tag-enemy-icon').count()) === 2)
+
+  // mestre transforma a Kira em inimiga pelo painel do token
+  let [x, y] = await tagPos(host, 'Kira')
+  await host.mouse.click(x + 52, y + 100)
+  await host.locator('.panel.right .kind-switch').getByText('Inimigo').click()
+  await player.waitForTimeout(1500)
+  check('mestre troca o tipo e o jogador vê', (await enemyTag(player, 'Kira')) === 1 && (await enemyTag(host, 'Kira')) === 1)
+
+  // jogador abre a Kira (agora inimiga): tudo só pra leitura, sem troca de tipo
+  ;[x, y] = await tagPos(player, 'Kira')
+  await player.mouse.click(x + 52, y + 100)
+  await player.waitForTimeout(400)
+  const ins = player.locator('.panel.right')
+  const lockedInputs = await ins.locator('input:disabled').count()
+  const lockedBtns = await ins.locator('.steps .btn:disabled').count()
+  check('jogador vê o inimigo só pra leitura',
+    lockedInputs === 5 && lockedBtns === 8 && (await ins.locator('.kind-switch').count()) === 0 && (await ins.locator('.swatches').count()) === 0,
+    `${lockedInputs} campos e ${lockedBtns} botões travados`)
+  await ins.locator('[aria-label="Fechar"]').click()
+
+  // jogador ainda move o inimigo
+  const before = await tagPos(host, 'Kira')
+  await dragToken(player, 'Kira')
+  await player.waitForTimeout(1500)
+  const after = await tagPos(host, 'Kira')
+  check('jogador move o inimigo', !samePoint(before, after), `${before} -> ${after}`)
+
+  // jogador abre um token de jogador: continua editável
+  ;[x, y] = await tagPos(player, 'Thalos')
+  await player.mouse.click(x + 52, y + 100)
+  await player.waitForTimeout(400)
+  check('token de jogador continua editável pro jogador', (await ins.locator('input:disabled').count()) === 0 && (await ins.locator('.swatches').count()) === 1)
+  await player.screenshot({ path: path.join(OUT, 'tipos_jogador.png') })
+  await host.screenshot({ path: path.join(OUT, 'tipos_mestre.png') })
+
+  // pedido forjado (fora da interface): o mestre ignora edição de inimigo e aceita a de jogador
+  await player.evaluate(room => {
+    const bc = new BroadcastChannel('mesa-rpg-local')
+    const send = (data: unknown) => bc.postMessage({ room, from: 'pforjado', t: 'ev', msg: { topic: 'patch', data, peer: 'pforjado', by: 'pforjado', kind: 'viewer', guest: false } })
+    send({ id: 't5', patch: { hp: 1, name: 'Hackeado' } })
+    send({ id: 't1', patch: { hp: 1 } })
+    bc.close()
+  }, 'mesa-' + code)
+  await host.waitForTimeout(1500)
+  const goblin = await tagText(host, 'Goblin')
+  check('mestre ignora edição forjada de inimigo', goblin[0] === 'Goblin' && goblin[1] === '7/12', goblin.join(' | '))
+  check('mestre aceita a mesma edição em token de jogador', (await tagText(host, 'Aria'))[1] === '1/34')
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('banco sem aviso em tempo real (como pode acontecer no Claude)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser, { slowDb: true })
   await dragToken(player, 'Aria')

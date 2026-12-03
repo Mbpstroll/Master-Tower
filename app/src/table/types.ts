@@ -15,8 +15,12 @@ export interface AssetRef {
   enc: 'raw' | 'b64'
 }
 
+// jogador: qualquer um edita; inimigo: só o mestre edita (todos podem mover). Ver table/permissions.ts
+export type TokenKind = 'player' | 'enemy'
+
 export interface Token extends Pos {
   id: string
+  kind: TokenKind
   name: string
   color: string
   hp: number
@@ -75,7 +79,7 @@ export interface TableState {
 }
 
 // ---- ações (toda mudança na mesa) ----
-export type TokenPatch = Partial<Pick<Token, 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
+export type TokenPatch = Partial<Pick<Token, 'kind' | 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
 export type AssetPatch = Partial<Pick<TableAsset, 'name' | 'rot' | 'scale'>>
 
 // pedido de rolagem: o nick é preenchido pelo dispatch

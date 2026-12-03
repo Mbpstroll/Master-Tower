@@ -1,10 +1,22 @@
-// Quem pode fazer o quê. Hoje: o mestre faz tudo; o jogador move e edita tokens e rola dados.
-// Os tipos de token (B-01) entram aqui, sem mexer no resto do app.
-import type { Action, ActionType, PlayerAction, Role } from './types'
+// Quem pode fazer o quê. O mestre faz tudo.
+// Jogador: move qualquer token, edita token de jogador e rola dados.
+// Inimigo: o jogador só move; vida, mana, nome, imagem, cor e tipo são só do mestre (B-01).
+// Adicionar e retirar tokens e objetos: só o mestre.
+import type { Action, ActionType, PlayerAction, Role, TableState, Token } from './types'
 
 const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll'])
 
-export function canDo(role: Role, action: Action): boolean {
+export const isEnemy = (t: Pick<Token, 'kind'> | undefined | null) => t?.kind === 'enemy'
+
+// o jogador pode editar este token? (a interface usa pra travar os campos)
+export const canEditToken = (role: Role, t: Token) => role === 'mestre' || !isEnemy(t)
+
+export function canDo(role: Role, action: Action, state: TableState | null): boolean {
   if (role === 'mestre') return true
-  return PLAYER_ACTIONS.has(action.type)
+  if (!PLAYER_ACTIONS.has(action.type)) return false
+  if (action.type === 'patchToken') {
+    const t = state?.tokens.find(it => it.id === action.id)
+    if (!t || isEnemy(t)) return false
+  }
+  return true
 }

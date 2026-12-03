@@ -14,3 +14,9 @@
 .tag.down .tag-name { text-decoration: line-through; }
 
 .labels { z-index: 1; }
+
+/* inimigo (B-01): borda vermelha + ícone acima */
+.tag.enemy { border: 2px solid var(--hp); padding: 3px 5px 4px; }
+.tag.enemy.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--hp); }
+.tag-enemy-icon { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--hp); color: #fff; border: 2px solid #1b1210; }
+.tag.enemy .tag-name { margin-top: 5px; }
