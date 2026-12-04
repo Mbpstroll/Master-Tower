@@ -9,6 +9,8 @@
 .tag .bar i { position: absolute; inset: 0 auto 0 0; }
 .tag .hp i { background: var(--hp); }
 .tag .mp i { background: var(--mp); }
+.tag .extra { height: 10px; } /* barras extras da ficha (cor vem da ficha) */
+.tag .extra span { font-size: 9px; line-height: 10px; }
 .tag .bar span { position: relative; display: block; text-align: center; font: 700 10px/12px 'Alegreya Sans', sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
 .tag.down { opacity: 0.55; }
 .tag.down .tag-name { text-decoration: line-through; }

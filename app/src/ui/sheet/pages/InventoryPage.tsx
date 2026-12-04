@@ -1,15 +1,23 @@
 // Página "Inventário": até 20 itens (arrastar pela alça pra reordenar) e a bolsa de dinheiro.
+// Os itens aparecem em lista ou em blocos. A escolha é de quem está olhando (fica no navegador, não vai pela rede).
+import { useState } from 'react'
 import TextField from '../fields/TextField'
 import NumField from '../fields/NumField'
 import RemoveButton from '../fields/RemoveButton'
 import Section from '../fields/Section'
-import SortableList from '../fields/SortableList'
+import SortableList, { type SortLayout } from '../fields/SortableList'
+import { store } from '../../storage'
 import { isLockedList } from '../../../sheet/ops'
 import { LEN, MAX_ITEMS, NUM, QTY } from '../../../sheet/limits'
 import type { SheetItem } from '../../../sheet/types'
 import type { PageProps } from '../types'
 
+const VIEW_KEY = 'mesa-inv-view'
+const VIEWS: { id: SortLayout; label: string }[] = [{ id: 'list', label: 'Lista' }, { id: 'grid', label: 'Blocos' }]
+
 export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
+  const [view, setView] = useState<SortLayout>(() => (store.get(VIEW_KEY) === 'grid' ? 'grid' : 'list'))
+  const pickView = (v: SortLayout) => { setView(v); store.set(VIEW_KEY, v) }
   const lockedCoins = isLockedList(sys, 'coins')
   const setItem = (id: string, patch: Partial<Omit<SheetItem, 'id'>>) => op({ op: 'patch', list: 'items', id, patch })
   return (
@@ -31,9 +39,14 @@ export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
         </div>
       </Section>
 
-      <Section title="Itens" count={sheet.items.length} max={MAX_ITEMS.items} onAdd={() => add('items')} addLabel="Item">
+      <Section title="Itens" count={sheet.items.length} max={MAX_ITEMS.items} onAdd={() => add('items')} addLabel="Item"
+        tools={
+          <div className="sheet-seg" role="radiogroup" aria-label="Mostrar itens em">
+            {VIEWS.map(v => <button key={v.id} role="radio" aria-checked={view === v.id} className={view === v.id ? 'on' : ''} onClick={() => pickView(v.id)}>{v.label}</button>)}
+          </div>
+        }>
         {!sheet.items.length && <p className="sheet-empty">Inventário vazio.</p>}
-        <SortableList items={sheet.items} label={it => it.name}
+        <SortableList items={sheet.items} label={it => it.name} layout={view}
           onMove={(id, to) => op({ op: 'move', list: 'items', id, to })}
           render={(it, handle) => (
             <div className="sheet-item" data-name={it.name}>
@@ -44,7 +57,7 @@ export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
                   <label className="qty">Qtd<NumField value={it.qty} min={QTY.min} max={QTY.max} label={`Quantidade de ${it.name}`} onCommit={v => setItem(it.id, { qty: v })} /></label>
                   <RemoveButton label={it.name} onRemove={() => op({ op: 'remove', list: 'items', id: it.id })} />
                 </div>
-                <TextField multiline rows={1} className="item-desc" value={it.desc} max={LEN.desc} label={`Descrição de ${it.name}`} placeholder="Descrição" onCommit={v => setItem(it.id, { desc: v })} />
+                <TextField multiline rows={view === 'grid' ? 3 : 1} className="item-desc" value={it.desc} max={LEN.desc} label={`Descrição de ${it.name}`} placeholder="Descrição" onCommit={v => setItem(it.id, { desc: v })} />
               </div>
             </div>
           )} />

@@ -18,6 +18,7 @@ import AssetInspector from '../ui/AssetInspector'
 import ChatPanel from '../ui/chat/ChatPanel'
 import SheetWindow from '../ui/sheet/SheetWindow'
 import { getSystem } from '../system'
+import { newSheet } from '../sheet/create'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
 import type { AssetRef, Pos, PropKind, TableAsset, TokenInit } from '../table/types'
@@ -158,6 +159,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     )
   }
 
+  // ficha que ainda não foi mexida: as barras extras são as do modelo do sistema
+  const blankSheet = newSheet(getSystem(state.system))
+
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''}`}>
       <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => setSel(null)}>
@@ -165,7 +169,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} />
       </Canvas>
 
-      <TokenLabels tokens={tokens} sel={sel} labelRefs={labelRefs} />
+      <TokenLabels tokens={tokens} sel={sel} labelRefs={labelRefs}
+        extraBars={t => (t.kind === 'player' ? (state.sheets?.[t.id] ?? blankSheet).bars : [])} />
 
       <header className="top">
         <h1>Mesa de RPG</h1>

@@ -1,7 +1,8 @@
-// Etiquetas HTML (nome + vida + mana) sobre os tokens. A posição na tela é atualizada
+// Etiquetas HTML (nome + vida + mana + barras extras da ficha) sobre os tokens. A posição na tela é atualizada
 // a cada frame por scene/Labels.tsx, usando os elementos guardados em labelRefs.
 import { isEnemy } from '../table/permissions'
 import type { Token } from '../table/types'
+import type { SheetBar } from '../sheet/types'
 
 // ícone de inimigo (duas espadas cruzadas) que fica acima da etiqueta
 const EnemyIcon = () => (
@@ -14,7 +15,14 @@ const EnemyIcon = () => (
 import type { LabelRefs } from '../scene/Labels'
 import type { Selection } from '../scene/Scene'
 
-export default function TokenLabels({ tokens, sel, labelRefs }: { tokens: Token[]; sel: Selection; labelRefs: LabelRefs }) {
+interface Props {
+  tokens: Token[]
+  sel: Selection
+  labelRefs: LabelRefs
+  extraBars: (t: Token) => SheetBar[] // barras extras da ficha (Proteção, Sanidade...); inimigo não tem
+}
+
+export default function TokenLabels({ tokens, sel, labelRefs, extraBars }: Props) {
   return (
     <div className="labels" aria-hidden="true">
       {tokens.map(t => {
@@ -26,6 +34,12 @@ export default function TokenLabels({ tokens, sel, labelRefs }: { tokens: Token[
             <div className="tag-name">{t.name}</div>
             <div className="bar hp"><i style={{ width: `${hp * 100}%` }} /><span>{t.hp}/{t.hpMax}</span></div>
             <div className="bar mp"><i style={{ width: `${mp * 100}%` }} /><span>{t.mp}/{t.mpMax}</span></div>
+            {extraBars(t).map(b => (
+              <div key={b.id} className="bar extra" data-name={b.name}>
+                <i style={{ width: `${Math.max(0, Math.min(1, b.cur / Math.max(1, b.max))) * 100}%`, background: b.color }} />
+                <span>{b.cur}/{b.max}</span>
+              </div>
+            ))}
           </div>
         )
       })}

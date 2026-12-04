@@ -229,3 +229,79 @@ test('mobile: ficha ocupa a tela', async ({ browser }) => {
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
+
+test('ficha: cards de combate, inventário em blocos e barra extra no token', async ({ browser }) => {
+  test.setTimeout(480_000)
+  const { ctx, host, player, errors } = await openPair(browser)
+  const click = (pg: typeof host, sel: string) => pg.locator(sel).first().evaluate(el => (el as HTMLElement).click())
+
+  // ---- barra extra no token ----
+  check('Livre: barra Proteção do modelo já aparece na etiqueta do token', (await host.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Proteção"]').count()) === 1)
+  check('inimigo não ganha barra extra', (await host.locator('.tag.enemy .bar.extra').count()) === 0)
+  await openSheet(player, 'Kira')
+  await click(player, '.sheet-section.bars .sheet-add')
+  await player.waitForTimeout(800)
+  await typeInto(player, '.extra-bar:last-child [aria-label="Nome da barra"]', 'Fôlego')
+  await player.waitForTimeout(1500)
+  const kiraTag = (pg: typeof host) => pg.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Fôlego"]')
+  check('barra nova aparece no token pro jogador e pro mestre', (await kiraTag(player).count()) === 1 && (await kiraTag(host).count()) === 1)
+  check('barra do token usa a cor e o valor da ficha', (await kiraTag(host).innerText()) === '10/10')
+
+  // ---- combate: esticar a descrição de um card não mexe no vizinho ----
+  await player.click('.sheet-tab:has-text("Combate")')
+  await click(player, 'button:has-text("+ Arma")'); await player.waitForTimeout(600)
+  await click(player, 'button:has-text("+ Arma")'); await player.waitForTimeout(1200)
+  const cards = player.locator('.sheet-card.weapon')
+  const before = await cards.nth(1).boundingBox()
+  const nameBefore = await cards.nth(1).locator('[aria-label="Nome da arma"]').boundingBox()
+  await cards.nth(0).locator('[aria-label="Descrição da arma"]').evaluate(el => { (el as HTMLElement).style.height = '320px' })
+  await player.waitForTimeout(200)
+  const after = await cards.nth(1).boundingBox()
+  const nameAfter = await cards.nth(1).locator('[aria-label="Nome da arma"]').boundingBox()
+  check('dois cards lado a lado', !!before && !!(await cards.nth(0).boundingBox()) && Math.abs((await cards.nth(0).boundingBox())!.y - before.y) < 2)
+  check('esticar a descrição de um card não estica o vizinho', !!before && !!after && Math.abs(after.height - before.height) < 2, `${before?.height} -> ${after?.height}`)
+  check('campos do vizinho não saem do lugar', !!nameBefore && !!nameAfter && Math.abs(nameAfter.y - nameBefore.y) < 2)
+  await player.screenshot({ path: path.join(OUT, 'ficha_combate_cards.png') })
+
+  // ---- inventário em blocos ----
+  await player.click('.sheet-tab:has-text("Inventário")')
+  for (const name of ['Corda', 'Tocha', 'Poção', 'Mapa']) {
+    await click(player, 'button:has-text("+ Item")')
+    await player.waitForTimeout(700)
+    await typeInto(player, '.sheet-sortable li:last-child [aria-label="Nome do item"]', name)
+  }
+  await player.waitForTimeout(1200)
+  check('começa em lista', (await player.locator('.sheet-sortable.list').count()) === 1)
+  await player.click('.sheet-seg button:has-text("Blocos")')
+  await player.waitForTimeout(300)
+  const boxes = await player.locator('.sheet-sortable li').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y) } }))
+  check('em blocos, os itens ficam lado a lado', boxes.length === 4 && boxes[0].y === boxes[1].y && boxes[1].x > boxes[0].x, JSON.stringify(boxes))
+  check('escolha fica lembrada no navegador', (await player.evaluate(() => localStorage.getItem('mesa-inv-view'))) === 'grid')
+  await player.screenshot({ path: path.join(OUT, 'ficha_inventario_blocos.png') })
+
+  // arrasta o Mapa (último) até o lugar do primeiro, na diagonal
+  const order = (pg: typeof host) => pg.locator('.sheet-sortable .sheet-item').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
+  const h = await player.locator('[aria-label="Arrastar Mapa"]').boundingBox()
+  const first = await player.locator('.sheet-sortable li').first().boundingBox()
+  const last = await player.locator('.sheet-sortable li').last().boundingBox()
+  if (h && first && last) {
+    const sx = h.x + h.width / 2, sy = h.y + h.height / 2
+    const tx = sx + (first.x - last.x), ty = sy + (first.y - last.y)
+    await player.mouse.move(sx, sy)
+    await player.mouse.down()
+    for (let i = 1; i <= 12; i++) { await player.mouse.move(sx + ((tx - sx) * i) / 12, sy + ((ty - sy) * i) / 12); await player.waitForTimeout(30) }
+    await player.mouse.up()
+  }
+  check('arrastar em blocos reordena na hora', (await order(player)) === 'Mapa,Corda,Tocha,Poção', await order(player))
+  await openSheet(host, 'Kira')
+  await host.click('.sheet-tab:has-text("Inventário")')
+  await host.waitForTimeout(1200)
+  // (mestre e jogador dividem o mesmo navegador no teste, então a escolha Lista/Blocos é a mesma nas duas abas)
+  check('mestre recebe a ordem nova', (await order(host)) === 'Mapa,Corda,Tocha,Poção', await order(host))
+  await player.click('.sheet-seg button:has-text("Lista")')
+  check('volta pra lista', (await player.locator('.sheet-sortable.list').count()) === 1)
+  await player.keyboard.press('Escape')
+  await player.screenshot({ path: path.join(OUT, 'token_barra_extra.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})

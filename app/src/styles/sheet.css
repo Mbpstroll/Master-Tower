@@ -69,8 +69,9 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .sheet-color { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; flex: none; align-self: center; }
 
 /* armas e habilidades */
-.sheet-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; }
-.sheet-card.weapon, .sheet-card.skill { display: grid; gap: 8px; }
+.sheet-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; align-items: start; }
+/* cada card só com a própria altura: esticar a descrição de um não mexe no vizinho */
+.sheet-card.weapon, .sheet-card.skill { display: grid; gap: 8px; align-content: start; }
 .sheet-card-head { display: flex; gap: 6px; align-items: center; }
 .sheet-input.card-title { font: 700 17px 'Alegreya Sans', sans-serif; }
 .sheet-fields { display: grid; gap: 8px; }
@@ -106,6 +107,22 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .sheet-item-row .item-name { flex: 1; font-weight: 500; }
 .sheet-item .qty { width: 70px; flex: none; }
 .sheet-input.item-desc { min-height: 32px; font-size: 14px; }
+
+/* itens em blocos (grade) */
+.sheet-sortable.grid { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px; align-items: start; }
+.sheet-sortable.grid .sheet-item { height: 100%; }
+.sheet-sortable.grid .sheet-item-row { flex-wrap: wrap; align-items: flex-end; }
+.sheet-sortable.grid .item-name { flex-basis: 100%; }
+.sheet-sortable.grid .sheet-item .qty { flex: 1; width: auto; }
+
+/* Lista / Blocos */
+.sheet-tools { margin-left: auto; }
+.sheet-tools + .sheet-add { margin-left: 0; }
+.sheet-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.sheet-seg button { font: 500 13px 'Alegreya Sans', sans-serif; color: var(--dim); background: none; border: 0; padding: 6px 12px; cursor: pointer; }
+.sheet-seg button + button { border-left: 1px solid var(--line); }
+.sheet-seg button.on { color: #1b1612; background: var(--gold); }
+.sheet-seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 
 .sheet-input.notes { min-height: 360px; font-size: 16px; }
 
