@@ -1,4 +1,5 @@
 import Stat from './Stat'
+import type { SheetBar } from '../sheet/types'
 import FileButton from './FileButton'
 import { COLORS } from '../table/state'
 import { isEnemy } from '../table/permissions'
@@ -10,6 +11,8 @@ interface Props {
   canUpload: boolean
   busy: string | null
   patch: (p: TokenPatch) => void
+  extraBars: SheetBar[] // barras extras da ficha (ficam acima da vida); inimigo não tem
+  patchBar: (id: string, p: { cur?: number; max?: number }) => void
   onPortrait: (f: File) => void
   onOpenSheet: () => void
   onRemove: () => void
@@ -18,7 +21,7 @@ interface Props {
 
 // Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
 // Inimigo aberto por um jogador: tudo só pra leitura. Token de jogador tem o botão da ficha (B-02).
-export default function TokenInspector({ token, isHost, canUpload, busy, patch, onPortrait, onOpenSheet, onRemove, onClose }: Props) {
+export default function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose }: Props) {
   const enemy = isEnemy(token)
   const locked = enemy && !isHost
   return (
@@ -28,6 +31,10 @@ export default function TokenInspector({ token, isHost, canUpload, busy, patch, 
         <button className="x" onClick={onClose} aria-label="Fechar">×</button>
       </div>
       {!enemy && <button className="btn primary wide open-sheet" onClick={onOpenSheet}>Abrir ficha</button>}
+      {extraBars.map(b => (
+        <Stat key={b.id} label={b.name} kind="extra" color={b.color} cur={b.cur} max={b.max} readOnly={locked}
+          onCur={v => patchBar(b.id, { cur: Math.min(v, b.max) })} onMax={v => patchBar(b.id, { max: v, cur: Math.min(b.cur, v) })} />
+      ))}
       <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} readOnly={locked}
         onCur={v => patch({ hp: v })} onMax={v => patch({ hpMax: v, hp: Math.min(token.hp, v) })} />
       <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} readOnly={locked}

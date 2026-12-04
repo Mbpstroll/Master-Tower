@@ -26,6 +26,11 @@ export async function tagText(page: Page, name: string): Promise<string[]> {
   return (await page.locator('.tag', { hasText: name }).first().innerText()).split('\n')
 }
 
+// texto da barra de vida na etiqueta do token (as barras extras da ficha vêm antes dela)
+export async function hpText(page: Page, name: string): Promise<string> {
+  return page.locator('.tag', { hasText: name }).first().locator('.bar.hp').innerText()
+}
+
 export const samePoint = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1]
 
 export async function dragToken(page: Page, name: string, { dx = 15, dy = -12, steps = 12, release = true } = {}) {

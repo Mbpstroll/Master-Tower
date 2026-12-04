@@ -34,9 +34,10 @@ export default function CharacterPage({ token, sheet, sys, op, add, patchToken }
 
       <Section title="Barras" count={sheet.bars.length} max={MAX_ITEMS.bars} onAdd={() => add('bars')} addLabel="Barra" className="bars">
         <div className="sheet-bars">
+          {/* barras extras ficam acima da vida (pedido do Miguel), igual na etiqueta do token */}
+          {sheet.bars.map(b => <ExtraBar key={b.id} bar={b} op={op} />)}
           <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} onCur={v => patchToken({ hp: v })} onMax={v => patchToken({ hpMax: v, hp: Math.min(token.hp, v) })} />
           <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} onCur={v => patchToken({ mp: v })} onMax={v => patchToken({ mpMax: v, mp: Math.min(token.mp, v) })} />
-          {sheet.bars.map(b => <ExtraBar key={b.id} bar={b} op={op} />)}
         </div>
       </Section>
 
@@ -74,7 +75,7 @@ function NumberCard({ item, list, locked, op, mod }: { item: SheetAttr | SheetNu
   )
 }
 
-// barra extra (Proteção, Sanidade...): nome, atual/máximo, cor e tirar
+// barra extra (Proteção, Sanidade...): nome, atual/máximo, cor e tirar (sem botões de somar: digita o número)
 function ExtraBar({ bar, op }: { bar: SheetBar; op: PageProps['op'] }) {
   const set = (patch: Partial<Omit<SheetBar, 'id'>>) => op({ op: 'patch', list: 'bars', id: bar.id, patch })
   const pct = Math.max(0, Math.min(100, (bar.cur / Math.max(1, bar.max)) * 100))
@@ -88,15 +89,10 @@ function ExtraBar({ bar, op }: { bar: SheetBar; op: PageProps['op'] }) {
           /
           <NumField value={bar.max} min={1} max={NUM.max} label={`${bar.name} máximo`} onCommit={v => set({ max: v })} />
         </span>
-      </div>
-      <div className="meter"><i style={{ width: `${pct}%`, background: bar.color }} /></div>
-      <div className="steps">
-        {[-5, -1, 1, 5].map(d => (
-          <button key={d} className="btn sm" onClick={() => set({ cur: Math.max(0, Math.min(bar.max, bar.cur + d)) })}>{d > 0 ? `+${d}` : d}</button>
-        ))}
         <button className="sheet-color" style={{ background: bar.color }} onClick={() => set({ color: nextColor })} aria-label="Trocar cor da barra" title="Trocar cor" />
         <RemoveButton label={bar.name} onRemove={() => op({ op: 'remove', list: 'bars', id: bar.id })} />
       </div>
+      <div className="meter"><i style={{ width: `${pct}%`, background: bar.color }} /></div>
     </div>
   )
 }

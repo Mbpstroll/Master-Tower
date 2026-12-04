@@ -2,7 +2,7 @@
 // Rodar com `npm test` em app/. Prints de cada cenário ficam em tests/output/.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, savedTokens, tagPos, tagText } from './helpers'
+import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, savedTokens, tagPos, tagText, hpText } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -45,9 +45,9 @@ test('mesa básica (mestre + jogador)', async ({ browser }) => {
   const [x, y] = await tagPos(player, 'Kira')
   await player.mouse.click(x + 52, y + 100)
   await player.waitForTimeout(400)
-  await player.locator('.panel.right .stat').nth(0).locator('text=-5').click()
+  await player.locator('.panel.right [aria-label="Vida atual"]').fill('20') // sem botões -5/+5 desde 04/12: digita o número
   await player.waitForTimeout(1500)
-  check('vida editada pelo jogador chega no mestre', (await tagText(host, 'Kira'))[1] === '20/26')
+  check('vida editada pelo jogador chega no mestre', (await hpText(host, 'Kira')) === '20/26')
 
   await host.click('text=+ Token')
   await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
@@ -65,7 +65,7 @@ test('mesa básica (mestre + jogador)', async ({ browser }) => {
   await host.click('text=Retomar mesa')
   await host.waitForSelector('.tag')
   await host.waitForTimeout(1500)
-  check('mestre retoma a mesa salva', (await host.locator('.tag').count()) === 7 && (await tagText(host, 'Kira'))[1] === '20/26')
+  check('mestre retoma a mesa salva', (await host.locator('.tag').count()) === 7 && (await hpText(host, 'Kira')) === '20/26')
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
@@ -124,7 +124,7 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   await host.waitForTimeout(1500)
   const goblin = await tagText(host, 'Goblin')
   check('mestre ignora edição forjada de inimigo', goblin[0] === 'Goblin' && goblin[1] === '7/12', goblin.join(' | '))
-  check('mestre aceita a mesma edição em token de jogador', (await tagText(host, 'Aria'))[1] === '1/34')
+  check('mestre aceita a mesma edição em token de jogador', (await hpText(host, 'Aria')) === '1/34')
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

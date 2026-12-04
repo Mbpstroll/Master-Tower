@@ -64,7 +64,8 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .sheet-bars { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 18px; }
 .sheet-bars .stat + .stat { margin-top: 0; }
 .extra-bar .stat-head { gap: 8px; }
-.extra-bar .bar-name { font-weight: 500; min-height: 30px; padding: 2px 6px; }
+.extra-bar .bar-name { flex: 1; font-weight: 500; min-height: 30px; padding: 2px 6px; }
+.extra-bar .stat-head { align-items: center; }
 .extra-bar .stat-num .sheet-input { width: 56px; min-height: 30px; padding: 2px 4px; }
 .sheet-color { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; flex: none; align-self: center; }
 

@@ -1,7 +1,8 @@
-// Barra editável de vida/mana: atual / máximo, com botões -5 -1 +1 +5
+// Barra editável (vida, mana ou barra extra da ficha): atual / máximo, digitando os números
 interface Props {
   label: string
-  kind: 'hp' | 'mp'
+  kind: 'hp' | 'mp' | 'extra'
+  color?: string // cor da barra extra (vida e mana usam a cor do tema)
   cur: number
   max: number
   onCur: (v: number) => void
@@ -10,16 +11,17 @@ interface Props {
   readOnly?: boolean // só pra olhar: número em texto, sem botões (inimigo visto pelo jogador)
 }
 
-export default function Stat({ label, kind, cur, max, onCur, onMax, disabled, readOnly }: Props) {
-  const pct = Math.max(0, Math.min(100, (cur / max) * 100))
+export default function Stat({ label, kind, color, cur, max, onCur, onMax, disabled, readOnly }: Props) {
+  const pct = Math.max(0, Math.min(100, (cur / Math.max(1, max)) * 100))
+  const fill = { width: `${pct}%`, ...(color ? { background: color } : {}) }
   if (readOnly) return (
     <div className="stat">
       <div className="stat-head"><span>{label}</span><span className="stat-value">{cur} / {max}</span></div>
-      <div className={`meter ${kind}`}><i style={{ width: `${pct}%` }} /></div>
+      <div className={`meter ${kind}`}><i style={fill} /></div>
     </div>
   )
   return (
-    <div className="stat">
+    <div className="stat" data-name={label}>
       <div className="stat-head">
         <span>{label}</span>
         <span className="stat-num">
@@ -28,12 +30,7 @@ export default function Stat({ label, kind, cur, max, onCur, onMax, disabled, re
           <input type="number" value={max} min={1} disabled={disabled} onChange={e => onMax(Math.max(1, +e.target.value || 1))} aria-label={`${label} máximo`} />
         </span>
       </div>
-      <div className={`meter ${kind}`}><i style={{ width: `${pct}%` }} /></div>
-      <div className="steps">
-        {[-5, -1, 1, 5].map(d => (
-          <button key={d} className="btn sm" disabled={disabled} onClick={() => onCur(Math.max(0, Math.min(max, cur + d)))}>{d > 0 ? `+${d}` : d}</button>
-        ))}
-      </div>
+      <div className={`meter ${kind}`}><i style={fill} /></div>
     </div>
   )
 }

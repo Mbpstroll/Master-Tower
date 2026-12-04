@@ -196,6 +196,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {token && !newTok && (
         <TokenInspector token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
           patch={p => dispatch({ type: 'patchToken', id: token.id, patch: p })}
+          extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : []}
+          patchBar={(id, p) => dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'patch', list: 'bars', id, patch: p } })}
           onPortrait={onPortrait} onOpenSheet={() => setSheetFor(token.id)} onRemove={removeSel} onClose={() => setSel(null)} />
       )}
       {asset && isHost && (
