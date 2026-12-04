@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import { isAssetId } from '../assets/src'
 import { MAX_DICE, MAX_BONUS, isDieSides } from './dice'
+import { SheetOpSchema } from '../sheet/validate'
 import type { DieSides, PlayerAction, TokenPatch } from './types'
 
 const clamp = (lo: number, hi: number) => z.number().transform(n => Math.max(lo, Math.min(hi, n)))
@@ -43,7 +44,9 @@ const RollSchema = z.object({
   bonus: z.number().nullish().transform(v => Math.round(Math.max(-MAX_BONUS, Math.min(MAX_BONUS, v ?? 0)))),
 })
 
-export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema])
+const SheetSchema = z.object({ type: z.literal('sheet'), tokenId: Id, op: SheetOpSchema })
+
+export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema])
 
 // Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida)
 export function cleanAction(a: unknown): PlayerAction | null {

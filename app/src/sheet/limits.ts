@@ -1,0 +1,40 @@
+// Limites da ficha. Seguram o tamanho do estado da mesa, que vai inteiro pela rede.
+import type { ListKey } from './types'
+
+export const MAX_ITEMS: Record<ListKey, number> = {
+  attrs: 16,
+  nums: 16,
+  bars: 4,
+  weapons: 12,
+  skills: 20,
+  items: 20, // pedido do Miguel
+  coins: 6,
+}
+
+export const LEN = {
+  name: 40, // nomes e campos curtos
+  short: 60, // custo, recarga, usos, tipo de dano, alinhamento
+  formula: 40, // dados de ataque e dano
+  title: 80,
+  desc: 300, // arma e item
+  skillDesc: 500,
+  notes: 4000,
+} as const
+
+export const NUM = { min: -9999, max: 99999 } as const
+export const LEVEL = { min: 0, max: 99 } as const
+export const QTY = { min: 0, max: 9999 } as const
+
+// listas que vêm fixas do modelo nos sistemas prontos (no Livre, o jogador mexe)
+export const TEMPLATE_LISTS: ReadonlySet<ListKey> = new Set<ListKey>(['attrs', 'nums', 'coins'])
+
+// nome da lista pra mostrar na tela
+export const LIST_LABEL: Record<ListKey, string> = {
+  attrs: 'Atributos',
+  nums: 'Outros números',
+  bars: 'Barras',
+  weapons: 'Armas',
+  skills: 'Habilidades e magias',
+  items: 'Inventário',
+  coins: 'Bolsa',
+}

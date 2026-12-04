@@ -2,7 +2,7 @@
 // Qualquer pessoa pode pedir uma rolagem a qualquer momento: não existe trava nem vez.
 import type { DieSides, ResolvedRoll, RollRequest } from './types'
 
-export const DICE: readonly DieSides[] = [4, 6, 8, 10, 12, 20]
+export const DICE: readonly DieSides[] = [4, 6, 8, 10, 12, 20, 100] // d100 pro Call of Cthulhu
 export const MAX_DICE = 20
 export const MAX_BONUS = 99
 export const MAX_LOG = 60 // entradas guardadas no chat (rolagens e, no futuro, mensagens)

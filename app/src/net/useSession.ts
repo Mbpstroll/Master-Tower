@@ -7,6 +7,7 @@
 //   'move'  jogador -> mestre  { id, x, y, z }        pedido pra mover token
 //   'patch' jogador -> mestre  { id, patch }          pedido pra editar token
 //   'roll'  jogador -> mestre  { rid, nick, dice, bonus }  pedido de rolagem (o mestre sorteia)
+//   'sheet' jogador -> mestre  { tokenId, op }        pedido de mudança na ficha (src/sheet)
 //   'st'    mestre -> todos    { rev, i, n, part }    estado em pedaços (limite de 4 KB por mensagem)
 // Presença: { nick, role, joinedAt, drag } (drag = arrasto ao vivo, só visual)
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -17,6 +18,7 @@ import { cleanAction } from '../table/validate'
 import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
 import type { Action, Role, TableState } from '../table/types'
+import type { SystemId } from '../system'
 import type { DocRef, DragPresence, Peer, PlayerTopic, Room, Runtime, WireMessages } from './types'
 
 const CHUNK = 1000
@@ -28,6 +30,7 @@ const toWire = (a: Action): Wire | null => {
   if (a.type === 'moveToken') return ['move', { id: a.id, ...a.pos }]
   if (a.type === 'patchToken') return ['patch', { id: a.id, patch: a.patch }]
   if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus }]
+  if (a.type === 'sheet') return ['sheet', { tokenId: a.tokenId, op: a.op }]
   return null
 }
 // o que chega vem sem garantia nenhuma: só monta o formato e deixa o cleanAction (Zod) conferir
@@ -35,15 +38,16 @@ const fromWire = (topic: PlayerTopic, d: unknown): unknown => {
   const o = d && typeof d === 'object' ? (d as Record<string, unknown>) : {}
   if (topic === 'move') return { type: 'moveToken', id: o.id, pos: o }
   if (topic === 'patch') return { type: 'patchToken', id: o.id, patch: o.patch }
+  if (topic === 'sheet') return { type: 'sheet', tokenId: o.tokenId, op: o.op }
   return { ...o, type: 'roll' }
 }
-const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll']
+const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet']
 
 // pedaço do estado que o mestre manda (conferido na chegada)
 const StateChunkSchema = z.object({
   rev: z.number(),
   i: z.number().int().min(0),
-  n: z.number().int().min(1).max(200),
+  n: z.number().int().min(1).max(1000), // com as fichas o estado cresce (até ~1 MB)
   part: z.string(),
 })
 
@@ -136,10 +140,11 @@ export function useSession(rt: Runtime) {
   }, [flush])
 
   // ---- entrar como mestre: carrega a mesa salva (ou cria), escuta pedidos dos jogadores ----
-  const startHost = useCallback(async (room: Room, doc: DocRef<TableState>) => {
+  // system: sistema escolhido na tela de entrada (só vale pra mesa nova; mesa retomada mantém o dela)
+  const startHost = useCallback(async (room: Room, doc: DocRef<TableState>, system?: SystemId) => {
     const snap = await doc.get()
     const loaded = snap.exists ? snap.data() : undefined
-    const s: TableState = loaded && loaded.v === STATE_VERSION ? normalizeState(JSON.parse(JSON.stringify(loaded))) : defaultState()
+    const s: TableState = loaded && loaded.v === STATE_VERSION ? normalizeState(JSON.parse(JSON.stringify(loaded))) : defaultState(system)
     s.rev = s.rev || 0
     stateRef.current = s
     setState(s); setRev(s.rev)
@@ -207,7 +212,7 @@ export function useSession(rt: Runtime) {
     cleanup.current.push(() => clearTimeout(t2))
   }, [leave])
 
-  const start = useCallback(async (asRole: Role, theCode: string, nick: string) => {
+  const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId) => {
     setPhase('joining'); setError(null)
     try {
       if (!rt.room || !rt.db) throw new Error('Esta visualização não tem acesso à sala em tempo real. Abra a página logado no Claude.')
@@ -219,7 +224,7 @@ export function useSession(rt: Runtime) {
       cleanup.current.push(room.onConnection(c => setConnected(c)))
       const doc = rt.db.doc<TableState>('mesas/' + theCode)
       docRef.current = doc
-      if (asRole === 'mestre') await startHost(room, doc)
+      if (asRole === 'mestre') await startHost(room, doc, system)
       else startPlayer(room, doc)
       roleRef.current = asRole
       setRole(asRole); setCode(theCode); setPhase('table')

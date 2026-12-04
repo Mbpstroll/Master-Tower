@@ -1,10 +1,11 @@
 // Quem pode fazer o quê. O mestre faz tudo.
 // Jogador: move qualquer token, edita token de jogador e rola dados.
 // Inimigo: o jogador só move; vida, mana, nome, imagem e cor são só do mestre (B-01). O tipo não muda depois de criado.
+// Ficha (B-02): qualquer jogador edita a ficha de qualquer token de jogador (não existe dono; o mestre combina na conversa).
 // Adicionar e retirar tokens e objetos: só o mestre.
 import type { Action, ActionType, PlayerAction, Role, TableState, Token } from './types'
 
-const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll'])
+const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll', 'sheet'])
 
 export const isEnemy = (t: Pick<Token, 'kind'> | undefined | null) => t?.kind === 'enemy'
 
@@ -16,6 +17,10 @@ export function canDo(role: Role, action: Action, state: TableState | null): boo
   if (!PLAYER_ACTIONS.has(action.type)) return false
   if (action.type === 'patchToken') {
     const t = state?.tokens.find(it => it.id === action.id)
+    if (!t || isEnemy(t)) return false
+  }
+  if (action.type === 'sheet') {
+    const t = state?.tokens.find(it => it.id === action.tokenId)
     if (!t || isEnemy(t)) return false
   }
   return true

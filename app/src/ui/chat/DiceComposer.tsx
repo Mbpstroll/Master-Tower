@@ -1,4 +1,4 @@
-// "Caixa de envio" do chat: monta a rolagem (d4 a d20 + bônus) e pede ao mestre.
+// "Caixa de envio" do chat: monta a rolagem (d4 a d100 + bônus) e pede ao mestre.
 // Quando as mensagens de texto existirem, o campo de digitar entra aqui também.
 import { useState } from 'react'
 import { DICE, MAX_DICE, MAX_BONUS, formula } from '../../table/dice'

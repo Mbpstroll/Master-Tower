@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { MAX_PEOPLE } from '../table/state'
 import { newCode } from '../net/runtime'
 import { store } from '../ui/storage'
+import { DEFAULT_SYSTEM, SYSTEMS, isSystemId, type SystemId } from '../system'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
 import type { Role } from '../table/types'
@@ -21,10 +22,13 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
   const hashCode = /^#[a-z0-9]{6}$/.test(location.hash) ? location.hash.slice(1) : ''
   const [joinCode, setJoinCode] = useState(hashCode)
   const [hostCode, setHostCode] = useState(() => store.get('mesa-last-host') || '')
+  // sistema da mesa nova (lembra o último escolhido)
+  const [system, setSystem] = useState<SystemId>(() => { const v = store.get('mesa-last-system'); return isSystemId(v) ? v : DEFAULT_SYSTEM })
   const busy = session.phase === 'joining'
-  const go = (role: Role, code: string) => {
+  const go = (role: Role, code: string, sys?: SystemId) => {
     if (role === 'mestre') store.set('mesa-last-host', code)
-    session.start(role, code, nick.trim())
+    if (sys) store.set('mesa-last-system', sys)
+    session.start(role, code, nick.trim(), sys)
   }
   return (
     <div className="lobby">
@@ -50,7 +54,15 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
         {canHost && (
           <section>
             <h2>Sou o mestre</h2>
-            <button className="btn primary wide" disabled={busy} onClick={() => go('mestre', newCode())}>Criar mesa nova</button>
+            <p className="lobby-label">Sistema da mesa nova</p>
+            <div className="system-pick" role="radiogroup" aria-label="Sistema da mesa">
+              {SYSTEMS.map(sys => (
+                <button key={sys.id} role="radio" aria-checked={system === sys.id} className={`system-opt ${system === sys.id ? 'on' : ''}`} onClick={() => setSystem(sys.id)}>
+                  <b>{sys.name}</b><span>{sys.blurb}</span>
+                </button>
+              ))}
+            </div>
+            <button className="btn primary wide" disabled={busy} onClick={() => go('mestre', newCode(), system)}>Criar mesa nova</button>
             <form className="row" onSubmit={e => { e.preventDefault(); if (hostCode.length === 6) go('mestre', hostCode) }}>
               <input className="code" value={hostCode} onChange={e => setHostCode(cleanCode(e.target.value))} placeholder="código" aria-label="Código da mesa pra retomar" />
               <button className="btn" disabled={busy || hostCode.length !== 6}>Retomar mesa</button>

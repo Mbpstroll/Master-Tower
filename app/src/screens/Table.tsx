@@ -16,6 +16,8 @@ import NewTokenForm from '../ui/NewTokenForm'
 import TokenInspector from '../ui/TokenInspector'
 import AssetInspector from '../ui/AssetInspector'
 import ChatPanel from '../ui/chat/ChatPanel'
+import SheetWindow from '../ui/sheet/SheetWindow'
+import { getSystem } from '../system'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
 import type { AssetRef, Pos, PropKind, TableAsset, TokenInit } from '../table/types'
@@ -26,6 +28,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const { state, isHost, peers, code, dispatch } = session
   const [sel, setSel] = useState<Selection>(null)
   const [newTok, setNewTok] = useState(false) // formulário de "+ Token" aberto
+  const [sheetFor, setSheetFor] = useState<string | null>(null) // id do token com a ficha aberta
   // selecionar um token ou objeto na mesa fecha o formulário
   const pick = useCallback((s: Selection) => { setSel(s); if (s) setNewTok(false) }, [])
   const [snap, setSnap] = useState(true)
@@ -70,6 +73,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   const token = sel?.type === 'token' ? state?.tokens.find(t => t.id === sel.id) : null
   const asset = sel?.type === 'asset' ? state?.assets.find(a => a.id === sel.id) : null
+  // a ficha fecha sozinha se o token sumir
+  const sheetToken = sheetFor ? state?.tokens.find(t => t.id === sheetFor && t.kind === 'player') : null
 
   const removeSel = useCallback(() => {
     if (!sel || !isHost) return
@@ -80,6 +85,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return
+      // ficha aberta: Esc fecha a ficha e as teclas da mesa ficam paradas
+      if (sheetFor) { if (e.key === 'Escape') setSheetFor(null); return }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel && isHost) removeSel()
       if (e.key === 'Escape') setSel(null)
       if (asset && isHost && (e.key === 'q' || e.key === 'e')) dispatch({ type: 'patchAsset', id: asset.id, patch: { rot: (asset.rot || 0) + (e.key === 'q' ? 1 : -1) * Math.PI / 4 } })
@@ -165,6 +172,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <span className="pill code-pill">Código <b>{code}</b>
           <button className="mini" onClick={() => navigator.clipboard?.writeText(code ?? '').then(() => say('Código copiado.'), () => say(`O código é ${code}`))}>Copiar</button>
         </span>
+        <span className="pill system-pill">{getSystem(state.system).short}</span>
         <span className={`pill ${session.connected ? '' : 'off'}`}>{session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : 'Reconectando…'} <span className="ver">v{session.rev}</span></span>
       </header>
 
@@ -183,7 +191,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {token && !newTok && (
         <TokenInspector token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
           patch={p => dispatch({ type: 'patchToken', id: token.id, patch: p })}
-          onPortrait={onPortrait} onRemove={removeSel} onClose={() => setSel(null)} />
+          onPortrait={onPortrait} onOpenSheet={() => setSheetFor(token.id)} onRemove={removeSel} onClose={() => setSel(null)} />
       )}
       {asset && isHost && (
         <AssetInspector asset={asset} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}
@@ -191,6 +199,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       )}
 
       <ChatPanel log={state.log} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} open={chatOpen} setOpen={setChatOpen} />
+
+      {sheetToken && <SheetWindow token={sheetToken} state={state} dispatch={dispatch} onClose={() => setSheetFor(null)} />}
 
       <footer className="hint">
         Arraste tokens{isHost ? ' e objetos' : ''} · botão esquerdo no vazio gira a câmera · direito move · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}

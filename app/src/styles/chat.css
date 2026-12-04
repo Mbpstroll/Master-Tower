@@ -28,13 +28,13 @@
 .composer { border-top: 1px solid var(--line); padding: 12px; display: grid; gap: 10px; background: rgba(0, 0, 0, 0.18); }
 .composer .row { margin: 0; }
 .composer .note { margin: 0; }
-.dice-buttons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.dice-buttons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .die { position: relative; font: 700 13px 'Alegreya Sans', sans-serif; color: #fff; border: 0; border-radius: 8px; min-height: 38px; cursor: pointer; transition: transform .1s, filter .15s; }
 .die:hover { filter: brightness(1.15); }
 .die:active { transform: scale(0.94); }
 .die:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .d4 { background: #2f8a4c; } .d6 { background: #2a8fa8; } .d8 { background: #7a46b8; }
-.d10 { background: #b8407e; } .d12 { background: #c0423a; } .d20 { background: #d07a1e; }
+.d10 { background: #b8407e; } .d12 { background: #c0423a; } .d20 { background: #d07a1e; } .d100 { background: #5d6470; }
 .die-n { position: absolute; top: -6px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: #1b1612; font-size: 11px; line-height: 18px; }
 .composer-row { display: flex; align-items: center; gap: 8px; }
 .pool { flex: 1; font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -11,13 +11,14 @@ interface Props {
   busy: string | null
   patch: (p: TokenPatch) => void
   onPortrait: (f: File) => void
+  onOpenSheet: () => void
   onRemove: () => void
   onClose: () => void
 }
 
 // Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
-// Inimigo aberto por um jogador: tudo só pra leitura.
-export default function TokenInspector({ token, isHost, canUpload, busy, patch, onPortrait, onRemove, onClose }: Props) {
+// Inimigo aberto por um jogador: tudo só pra leitura. Token de jogador tem o botão da ficha (B-02).
+export default function TokenInspector({ token, isHost, canUpload, busy, patch, onPortrait, onOpenSheet, onRemove, onClose }: Props) {
   const enemy = isEnemy(token)
   const locked = enemy && !isHost
   return (
@@ -26,6 +27,7 @@ export default function TokenInspector({ token, isHost, canUpload, busy, patch, 
         <input className="name" value={token.name} disabled={locked} onChange={e => patch({ name: e.target.value.slice(0, 40) })} aria-label="Nome" />
         <button className="x" onClick={onClose} aria-label="Fechar">×</button>
       </div>
+      {!enemy && <button className="btn primary wide open-sheet" onClick={onOpenSheet}>Abrir ficha</button>}
       <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} readOnly={locked}
         onCur={v => patch({ hp: v })} onMax={v => patch({ hpMax: v, hp: Math.min(token.hp, v) })} />
       <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} readOnly={locked}

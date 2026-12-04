@@ -22,7 +22,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright (`tests/mesa.spec.ts`). Eles simulam mestre e jogador em duas abas e conferem 28 pontos: arrasto ao vivo, posição final, edição de vida, token novo, retomada da mesa, banco lento, mapa .glb e dados (fórmula, intervalo de cada dado, total com bônus, rolagens simultâneas e limite do histórico). Os prints ficam em `tests/output/`. Leva uns 4 minutos.
+`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens, mapa, dados e chat) e `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 20 minutos (a cena 3D roda por software).
 
 Só os tipos: `npm run typecheck`. Etapa não fecha com erro de tipo.
 
@@ -52,8 +52,12 @@ app/
       local.ts           transporte entre abas (teste)
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
     assets/              de onde vêm os arquivos (.glb, imagens, texturas)
-    ui/                  painéis e componentes da interface (ui/chat: chat com rolagens e caixa de dados)
-    system/              regras do sistema de RPG (etapa 4)
+    ui/                  painéis e componentes da interface
+      chat/              chat com rolagens e caixa de dados
+      sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
+                         fields/ (campos reaproveitáveis: texto, número, lista arrastável, liga/desliga, tirar)
+    system/              sistemas de RPG (D&D 5e, Call of Cthulhu, Livre): o modelo de ficha de cada um
+    sheet/               a ficha sem tela: formato (types.ts), limites, ficha nova, mudanças (ops.ts) e conferência (Zod)
     styles/              CSS por área
   tests/                 testes em Playwright (mesa.spec.ts, helpers.ts) e arquivos de exemplo (fixtures/)
   tsconfig.json          TypeScript do app (modo estrito em tudo)
@@ -68,6 +72,7 @@ app/
 - **A rede fica só em `net/`.** O WebRTC do programa instalado entra como um novo transporte, sem mexer no resto.
 - **Arquivos ficam só em `assets/`.** O upload pro Claude (`claudeSource.ts`) vai ser trocado pela pasta local do mestre.
 - **Dados: qualquer um rola a qualquer momento, sem trava.** O jogador pede, o mestre sorteia (`resolveRoll`) e o resultado entra no chat da mesa (`state.log`, últimas 60 entradas). O chat é um registro com tipos (`kind: 'roll'` hoje; mensagens entram como outro tipo).
-- **Nomes de mensagens da sala (`move`, `patch`, `roll`, `st`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles.
+- **Ficha: toda mudança é a ação `{ type: 'sheet', tokenId, op }`.** As mudanças possíveis ficam em `sheet/ops.ts` (texto, número, adicionar, editar, tirar, mover). Campo novo na ficha: tipo em `sheet/types.ts`, valor inicial em `sheet/create.ts`, limite e Zod em `sheet/limits.ts` e `sheet/validate.ts`, e o campo na página certa em `ui/sheet/pages/`. Sistema novo: um arquivo em `system/` e uma linha em `system/index.ts`.
+- **Nomes de mensagens da sala (`move`, `patch`, `roll`, `sheet`, `st`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles.
 - **TypeScript em modo estrito em todo o app.** Nada de `any` solto; dado de fora (rede, banco, arquivo) entra como `unknown` e é conferido.
 - Nomes no código em inglês, comentários em português.

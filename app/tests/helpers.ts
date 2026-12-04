@@ -66,8 +66,8 @@ export interface Pair {
   errors: string[]
 }
 
-// Mestre cria a mesa numa aba, jogador entra com o código em outra
-export async function openPair(browser: Browser, { slowDb = false } = {}): Promise<Pair> {
+// Mestre cria a mesa numa aba (no sistema escolhido), jogador entra com o código em outra
+export async function openPair(browser: Browser, { slowDb = false, system = 'Livre' } = {}): Promise<Pair> {
   const ctx = await browser.newContext()
   const host = await ctx.newPage(), player = await ctx.newPage()
   const errors: string[] = []
@@ -77,6 +77,7 @@ export async function openPair(browser: Browser, { slowDb = false } = {}): Promi
   if (slowDb) await host.evaluate(() => localStorage.setItem('mesa-test-nosnap', '1'))
   await host.waitForTimeout(300)
   await host.fill('.field input', 'Mestre')
+  await host.locator('.system-opt', { hasText: system }).click()
   await host.click('text=Criar mesa nova')
   await host.waitForSelector('.code-pill b')
   await host.waitForTimeout(1500)
@@ -109,4 +110,27 @@ export async function readResult(page: Page, nth = -1): Promise<RollRead> {
     values,
     who: await el.locator('.who').innerText(),
   }
+}
+
+// estado inteiro salvo da mesa (modo local)
+export async function savedState(page: Page): Promise<Record<string, unknown> & { rev: number; sheets: Record<string, Record<string, unknown>> }> {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null'))
+}
+
+// clica no token (pela etiqueta) e abre a ficha dele
+export async function openSheet(page: Page, name: string) {
+  const [x, y] = await tagPos(page, name)
+  await page.mouse.click(x + 52, y + 100)
+  await page.waitForSelector('.open-sheet')
+  await page.click('.open-sheet')
+  await page.waitForSelector('.sheet')
+}
+
+// digita num campo da ficha como uma pessoa (tecla por tecla) e sai do campo
+export async function typeInto(page: Page, selector: string, text: string, { clear = true, delay = 25 } = {}) {
+  const el = page.locator(selector).first()
+  await el.click()
+  if (clear) { await el.press('ControlOrMeta+a'); await el.press('Backspace') }
+  await el.pressSequentially(text, { delay })
+  await el.blur()
 }

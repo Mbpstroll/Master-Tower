@@ -4,6 +4,9 @@
 import { newToken, newAsset } from './state'
 import { MAX_LOG } from './dice'
 import { nearestFree } from './grid'
+import { getSystem } from '../system'
+import { newSheet } from '../sheet/create'
+import { applySheetOp } from '../sheet/ops'
 import type { Action, RollLogEntry, TableState } from './types'
 
 const mapList = <T extends { id: string }>(list: T[], id: string, fn: (it: T) => T): T[] => {
@@ -39,10 +42,21 @@ export function applyAction(s: TableState, a: Action): TableState {
     }
     case 'addAsset':
       return { ...s, assets: [...s.assets, newAsset(a.id, a.kind, a.name, a.src)] }
-    case 'remove':
-      return a.kind === 'token'
-        ? { ...s, tokens: s.tokens.filter(t => t.id !== a.id) }
-        : { ...s, assets: s.assets.filter(it => it.id !== a.id) }
+    case 'remove': {
+      if (a.kind === 'asset') return { ...s, assets: s.assets.filter(it => it.id !== a.id) }
+      // a ficha sai junto com o token
+      const { [a.id]: _gone, ...sheets } = s.sheets ?? {}
+      return { ...s, tokens: s.tokens.filter(t => t.id !== a.id), sheets }
+    }
+    case 'sheet': {
+      // só token de jogador tem ficha; a ficha nasce na primeira mudança
+      const t = s.tokens.find(it => it.id === a.tokenId)
+      if (!t || t.kind !== 'player') return s
+      const sys = getSystem(s.system)
+      const cur = s.sheets?.[a.tokenId] ?? newSheet(sys)
+      const next = applySheetOp(cur, a.op, sys)
+      return next === cur ? s : { ...s, sheets: { ...s.sheets, [a.tokenId]: next } }
+    }
     case 'roll': {
       // só chega aqui já sorteada pelo mestre (table/dice.ts resolveRoll); vira uma entrada do chat
       if (!('results' in a) || !Array.isArray(a.results)) return s

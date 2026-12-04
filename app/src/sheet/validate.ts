@@ -1,0 +1,65 @@
+// Conferência (Zod) das mudanças de ficha que chegam dos jogadores.
+// Mesmas regras do table/validate.ts: número fora do limite vira o limite, texto longo é cortado,
+// campo inválido de patch é ignorado e mudança sem nada aproveitável vira null.
+import { z } from 'zod'
+import { LEN, LEVEL, NUM, QTY } from './limits'
+import type { SheetOp } from './types'
+
+const int = (lo: number, hi: number) => z.number().transform(n => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo))))
+const text = (max: number) => z.string().transform(s => s.slice(0, max))
+const maybe = <T extends z.ZodType>(s: T) => s.optional().catch(undefined)
+const dropUndefined = <T extends object>(o: T) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> }
+const Id = z.string().min(1).max(40)
+const Color = z.string().regex(/^#[0-9a-f]{6}$/i)
+
+// campos que cada lista aceita num patch (cada campo é opcional; inválido é ignorado)
+const patchOf = <S extends z.ZodRawShape>(shape: S) =>
+  z.object(shape).transform(dropUndefined).refine(p => Object.keys(p).length > 0)
+
+const name = maybe(text(LEN.name))
+const PATCH = {
+  attrs: patchOf({ name, value: maybe(int(NUM.min, NUM.max)) }),
+  nums: patchOf({ name, value: maybe(int(NUM.min, NUM.max)) }),
+  coins: patchOf({ name, value: maybe(int(0, NUM.max)) }),
+  bars: patchOf({ name, cur: maybe(int(0, NUM.max)), max: maybe(int(1, NUM.max)), color: maybe(Color) }),
+  weapons: patchOf({
+    name, damageType: maybe(text(LEN.short)), attack: maybe(text(LEN.formula)), damage: maybe(text(LEN.formula)), desc: maybe(text(LEN.desc)),
+  }),
+  skills: patchOf({
+    name, level: maybe(int(LEVEL.min, LEVEL.max)), attack: maybe(text(LEN.formula)), desc: maybe(text(LEN.skillDesc)),
+    costOn: maybe(z.boolean()), cost: maybe(text(LEN.short)),
+    rechargeOn: maybe(z.boolean()), recharge: maybe(text(LEN.short)),
+    usesOn: maybe(z.boolean()), uses: maybe(text(LEN.short)),
+  }),
+  items: patchOf({ name, qty: maybe(int(QTY.min, QTY.max)), desc: maybe(text(LEN.desc)) }),
+}
+const List = z.enum(['attrs', 'nums', 'bars', 'weapons', 'skills', 'items', 'coins'])
+
+const TextOp = z.discriminatedUnion('field', [
+  z.object({ op: z.literal('text'), field: z.literal('title'), value: text(LEN.title) }),
+  z.object({ op: z.literal('text'), field: z.literal('alignment'), value: text(LEN.short) }),
+  z.object({ op: z.literal('text'), field: z.literal('notes'), value: text(LEN.notes) }),
+])
+const NumberOp = z.discriminatedUnion('field', [
+  z.object({ op: z.literal('number'), field: z.literal('level'), value: int(LEVEL.min, LEVEL.max) }),
+  z.object({ op: z.literal('number'), field: z.literal('xp'), value: int(0, 9_999_999) }),
+])
+const PatchOp = z.discriminatedUnion('list', [
+  z.object({ op: z.literal('patch'), list: z.literal('attrs'), id: Id, patch: PATCH.attrs }),
+  z.object({ op: z.literal('patch'), list: z.literal('nums'), id: Id, patch: PATCH.nums }),
+  z.object({ op: z.literal('patch'), list: z.literal('coins'), id: Id, patch: PATCH.coins }),
+  z.object({ op: z.literal('patch'), list: z.literal('bars'), id: Id, patch: PATCH.bars }),
+  z.object({ op: z.literal('patch'), list: z.literal('weapons'), id: Id, patch: PATCH.weapons }),
+  z.object({ op: z.literal('patch'), list: z.literal('skills'), id: Id, patch: PATCH.skills }),
+  z.object({ op: z.literal('patch'), list: z.literal('items'), id: Id, patch: PATCH.items }),
+])
+
+export const SheetOpSchema: z.ZodType<SheetOp, unknown> = z.union([
+  z.object({ op: z.literal('text') }).passthrough().pipe(TextOp),
+  z.object({ op: z.literal('number') }).passthrough().pipe(NumberOp),
+  z.object({ op: z.literal('add'), list: List, id: Id }),
+  z.object({ op: z.literal('patch') }).passthrough().pipe(PatchOp),
+  z.object({ op: z.literal('remove'), list: List, id: Id }),
+  z.object({ op: z.literal('move'), list: List, id: Id, to: int(0, 99) }),
+])

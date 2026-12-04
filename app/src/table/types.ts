@@ -1,5 +1,7 @@
 // Tipos centrais da mesa: estado, token, objeto, mapa, chat e ações.
 // O estado é JSON simples (vai pela rede e pro banco), então aqui só entram dados, nada de classes.
+import type { SystemId } from '../system/types'
+import type { Sheet, SheetOp } from '../sheet/types'
 
 export type Role = 'mestre' | 'jogador'
 
@@ -49,7 +51,7 @@ export type MapState =
   | { kind: 'image'; src: AssetRef; name: string; scale: number }
 
 // ---- dados e chat ----
-export type DieSides = 4 | 6 | 8 | 10 | 12 | 20
+export type DieSides = 4 | 6 | 8 | 10 | 12 | 20 | 100
 
 export interface DieResult {
   s: DieSides // lados
@@ -74,9 +76,13 @@ export interface TableState {
   v: number // versão do formato (STATE_VERSION)
   rev: number // número da mudança, sobe a cada ação aplicada pelo mestre
   map: MapState
+  system: SystemId // escolhido pelo mestre ao criar a mesa; define o modelo de ficha (src/system)
   log: LogEntry[]
   tokens: Token[]
   assets: TableAsset[]
+  // ficha de cada token de jogador, pelo id do token. Só existe depois da primeira mudança
+  // (antes disso a tela mostra a ficha em branco do sistema). Inimigo não tem ficha.
+  sheets: Record<string, Sheet>
 }
 
 // ---- ações (toda mudança na mesa) ----
@@ -113,8 +119,9 @@ export type Action =
   | { type: 'setMap'; map: MapState }
   | { type: 'setMapScale'; scale: number }
   | { type: 'settle'; heights: Record<string, number> }
+  | { type: 'sheet'; tokenId: string; op: SheetOp } // mudança na ficha (src/sheet/ops.ts)
 
 export type ActionType = Action['type']
 
 // ações que um jogador pode pedir (o resto é só do mestre)
-export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' }> | RollRequest
+export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' }> | RollRequest

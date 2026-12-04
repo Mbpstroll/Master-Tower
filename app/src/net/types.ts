@@ -1,6 +1,7 @@
 // Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
 // e das mensagens que passam pela sala entre mestre e jogadores.
 import type { Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
+import type { SheetOp } from '../sheet/types'
 
 // ---- presença (o que cada pessoa anuncia sobre si) ----
 export interface DragPresence extends Pos {
@@ -94,9 +95,10 @@ export interface WireMessages {
   move: { id: string } & Pos // jogador -> mestre: mover token
   patch: { id: string; patch: TokenPatch } // jogador -> mestre: editar token
   roll: { rid: string; nick: string; dice: DieSides[]; bonus: number } // jogador -> mestre: pedido de rolagem
+  sheet: { tokenId: string; op: SheetOp } // jogador -> mestre: mudança na ficha
   st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
 }
-export type PlayerTopic = 'move' | 'patch' | 'roll'
+export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet'
 
 // o que fica salvo no banco em 'mesas/<código>'
 export type SavedTable = TableState

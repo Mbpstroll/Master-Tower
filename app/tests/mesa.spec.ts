@@ -18,6 +18,7 @@ test('tela de entrada', async ({ page }) => {
   const h1 = await page.locator('.lobby .card h1').boundingBox()
   const intro = await page.locator('.lobby .card > p.muted').first().boundingBox()
   check('caixa de entrada com a largura dela (até 420px)', !!card && card.width <= 421, `${Math.round(card?.width ?? 0)}px`)
+  check('mestre escolhe entre 3 sistemas (Livre marcado no começo)', (await page.locator('.system-opt').count()) === 3 && (await page.locator('.system-opt.on').innerText()).startsWith('Livre'))
   check('título em cima do texto (uma coluna só)', !!h1 && !!intro && intro.y >= h1.y + h1.height - 1 && Math.abs(intro.x - h1.x) < 2)
   await page.screenshot({ path: path.join(OUT, 'entrada.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
