@@ -109,6 +109,22 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .sheet-item .qty { width: 70px; flex: none; }
 .sheet-input.item-desc { min-height: 32px; font-size: 14px; }
 
+/* lista em duas colunas: a primeira metade na esquerda, o resto na direita */
+.sheet-sortable.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; align-items: start; }
+.sheet-sortable.columns > ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; }
+.sheet-item.compact { padding: 6px 8px; align-items: center; }
+.sheet-item.compact .sheet-item-row { align-items: center; }
+.sheet-item.compact .qty { display: flex; align-items: center; gap: 5px; width: 82px; }
+.sheet-item.compact .qty .sheet-input { min-height: 32px; padding: 3px 6px; }
+.sheet-item.compact .item-name { min-height: 32px; padding: 3px 8px; }
+.sheet-item.compact .sheet-handle { min-height: 32px; }
+/* abrir/recolher descrição: dourado quando o item tem descrição */
+.sheet-expand { flex: none; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--dim); font: 14px/1 sans-serif; cursor: pointer; transition: transform .15s; }
+.sheet-expand.has-desc { color: var(--gold); border-color: rgba(242, 193, 78, 0.45); }
+.sheet-expand.open { transform: rotate(90deg); }
+.sheet-expand:hover { color: var(--ink); }
+.sheet-expand:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
 /* itens em blocos (grade) */
 .sheet-sortable.grid { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px; align-items: start; }
 .sheet-sortable.grid .sheet-item { height: 100%; }
@@ -140,6 +156,7 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .system-pill { color: var(--gold); }
 
 @media (max-width: 760px) {
+  .sheet-sortable.columns { grid-template-columns: minmax(0, 1fr); }
   .sheet-backdrop { padding: 0; }
   .sheet { height: 100%; border-radius: 0; }
   .sheet-tabs { width: 100%; overflow-x: auto; order: 3; }

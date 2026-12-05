@@ -1,5 +1,6 @@
 // Página "Inventário": até 20 itens (arrastar pela alça pra reordenar) e a bolsa de dinheiro.
-// Os itens aparecem em lista ou em blocos. A escolha é de quem está olhando (fica no navegador, não vai pela rede).
+// Os itens aparecem em lista (2 colunas, descrição recolhida) ou em blocos (descrição à mostra).
+// A escolha e as descrições abertas são de quem está olhando (ficam no navegador, não vão pela rede).
 import { useState } from 'react'
 import TextField from '../fields/TextField'
 import NumField from '../fields/NumField'
@@ -18,6 +19,10 @@ const VIEWS: { id: SortLayout; label: string }[] = [{ id: 'list', label: 'Lista'
 export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
   const [view, setView] = useState<SortLayout>(() => (store.get(VIEW_KEY) === 'grid' ? 'grid' : 'list'))
   const pickView = (v: SortLayout) => { setView(v); store.set(VIEW_KEY, v) }
+  // descrições abertas no modo lista (começam todas recolhidas)
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const toggle = (id: string) => setOpen(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const isList = view !== 'grid'
   const lockedCoins = isLockedList(sys, 'coins')
   const setItem = (id: string, patch: Partial<Omit<SheetItem, 'id'>>) => op({ op: 'patch', list: 'items', id, patch })
   return (
@@ -46,21 +51,28 @@ export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
           </div>
         }>
         {!sheet.items.length && <p className="sheet-empty">Inventário vazio.</p>}
-        <SortableList items={sheet.items} label={it => it.name} layout={view}
+        <SortableList items={sheet.items} label={it => it.name} layout={isList ? 'columns' : 'grid'}
           onMove={(id, to) => op({ op: 'move', list: 'items', id, to })}
-          render={(it, handle) => (
-            <div className="sheet-item" data-name={it.name}>
+          render={(it, handle) => {
+            const showDesc = !isList || open.has(it.id)
+            return (
+            <div className={`sheet-item ${isList ? 'compact' : ''}`} data-name={it.name}>
               {handle}
               <div className="sheet-item-main">
                 <div className="sheet-item-row">
                   <TextField className="item-name" value={it.name} max={LEN.name} label="Nome do item" onCommit={v => setItem(it.id, { name: v })} />
                   <label className="qty">Qtd<NumField value={it.qty} min={QTY.min} max={QTY.max} label={`Quantidade de ${it.name}`} onCommit={v => setItem(it.id, { qty: v })} /></label>
+                  {isList && (
+                    <button className={`sheet-expand ${it.desc.trim() ? 'has-desc' : ''} ${open.has(it.id) ? 'open' : ''}`}
+                      aria-expanded={open.has(it.id)} aria-label={`${open.has(it.id) ? 'Recolher' : 'Abrir'} descrição de ${it.name}`}
+                      title={it.desc.trim() ? 'Tem descrição' : 'Descrição'} onClick={() => toggle(it.id)}>▸</button>
+                  )}
                   <RemoveButton label={it.name} onRemove={() => op({ op: 'remove', list: 'items', id: it.id })} />
                 </div>
-                <TextField multiline rows={view === 'grid' ? 3 : 1} className="item-desc" value={it.desc} max={LEN.desc} label={`Descrição de ${it.name}`} placeholder="Descrição" onCommit={v => setItem(it.id, { desc: v })} />
+                {showDesc && <TextField multiline rows={isList ? 2 : 3} className="item-desc" value={it.desc} max={LEN.desc} label={`Descrição de ${it.name}`} placeholder="Descrição" onCommit={v => setItem(it.id, { desc: v })} />}
               </div>
             </div>
-          )} />
+          )}} />
       </Section>
     </div>
   )

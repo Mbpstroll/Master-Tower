@@ -128,20 +128,23 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
   for (const name of ['Corda', 'Tocha', 'Poção']) {
     await player.click('button:has-text("+ Item")')
     await player.waitForTimeout(700)
-    await typeInto(player, '.sheet-sortable li:last-child [aria-label="Nome do item"]', name)
+    await typeInto(player, '.sheet-sortable li [aria-label="Nome do item"]', name, { last: true })
   }
   await player.waitForTimeout(1200)
   const order = (pg: typeof host) => pg.locator('.sheet-sortable .sheet-item').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
   check('três itens na ordem em que entraram', (await order(host)) === 'Corda,Tocha,Poção', await order(host))
 
-  // arrasta a Poção pela alça até o topo
+  // arrasta a Poção pela alça até o lugar do primeiro item (a lista tem 2 colunas: a Poção está na da direita)
   const handle = player.locator('[aria-label="Arrastar Poção"]')
   const top = await player.locator('.sheet-sortable li').first().boundingBox()
+  const pocao = await player.locator('.sheet-sortable li').last().boundingBox()
   const hb = await handle.boundingBox()
-  if (hb && top) {
-    await player.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2)
+  if (hb && top && pocao) {
+    const sx = hb.x + hb.width / 2, sy = hb.y + hb.height / 2
+    const tx = sx + (top.x - pocao.x), ty = sy + (top.y - pocao.y)
+    await player.mouse.move(sx, sy)
     await player.mouse.down()
-    for (let i = 1; i <= 10; i++) { await player.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 - ((hb.y - top.y + 10) * i) / 10); await player.waitForTimeout(30) }
+    for (let i = 1; i <= 10; i++) { await player.mouse.move(sx + ((tx - sx) * i) / 10, sy + ((ty - sy) * i) / 10); await player.waitForTimeout(30) }
     await player.mouse.up()
   }
   check('jogador vê a ordem nova na hora', (await order(player)) === 'Poção,Corda,Tocha', await order(player))
@@ -225,6 +228,12 @@ test('mobile: ficha ocupa a tela', async ({ browser }) => {
   await player.waitForTimeout(500)
   const b = await player.locator('.sheet').boundingBox()
   check('ficha na largura do celular', !!b && b.width <= 391 && b.x >= -1, `${Math.round(b?.width ?? 0)}px`)
+  await player.click('.sheet-tab:has-text("Inventário")')
+  for (let i = 0; i < 2; i++) { await player.locator('button:has-text("+ Item")').evaluate(el => (el as HTMLButtonElement).click()); await player.waitForTimeout(700) }
+  await player.waitForTimeout(800)
+  const mx = await player.locator('.sheet-sortable li').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().x)))
+  check('no celular a lista fica numa coluna só', mx.length === 2 && mx[0] === mx[1], JSON.stringify(mx))
+  await player.screenshot({ path: path.join(OUT, 'ficha_mobile_inventario.png') })
   await player.screenshot({ path: path.join(OUT, 'ficha_mobile.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
@@ -286,10 +295,24 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   for (const name of ['Corda', 'Tocha', 'Poção', 'Mapa']) {
     await click(player, 'button:has-text("+ Item")')
     await player.waitForTimeout(700)
-    await typeInto(player, '.sheet-sortable li:last-child [aria-label="Nome do item"]', name)
+    await typeInto(player, '.sheet-sortable li [aria-label="Nome do item"]', name, { last: true })
   }
   await player.waitForTimeout(1200)
-  check('começa em lista', (await player.locator('.sheet-sortable.list').count()) === 1)
+  check('começa em lista de 2 colunas', (await player.locator('.sheet-sortable.columns > ol').count()) === 2)
+  const lb = await player.locator('.sheet-sortable li').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y) } }))
+  check('lista continua na coluna da direita (1-2 na esquerda, 3-4 na direita)', lb.length === 4 && lb[0].x === lb[1].x && lb[1].y > lb[0].y && lb[2].x > lb[0].x && lb[2].y === lb[0].y, JSON.stringify(lb))
+  check('descrição começa recolhida', (await player.locator('.item-desc').count()) === 0)
+  await player.click('[aria-label="Abrir descrição de Tocha"]')
+  await typeInto(player, '[aria-label="Descrição de Tocha"]', 'Queima por 1 hora')
+  await player.waitForTimeout(1200)
+  check('abrir mostra a descrição só daquele item', (await player.locator('.item-desc').count()) === 1)
+  const mapaY = (await player.locator('.sheet-item[data-name="Mapa"]').boundingBox())?.y
+  check('abrir não empurra a outra coluna', mapaY !== undefined && Math.abs(mapaY - lb[3].y) < 2, `${mapaY} x ${lb[3].y}`)
+  await player.click('[aria-label="Recolher descrição de Tocha"]')
+  check('recolher esconde a descrição', (await player.locator('.item-desc').count()) === 0)
+  check('item com descrição fica marcado', (await player.locator('.sheet-item[data-name="Tocha"] .sheet-expand.has-desc').count()) === 1
+    && (await player.locator('.sheet-item[data-name="Corda"] .sheet-expand.has-desc').count()) === 0)
+  await player.screenshot({ path: path.join(OUT, 'ficha_inventario_lista.png') })
   await player.click('.sheet-seg button:has-text("Blocos")')
   await player.waitForTimeout(300)
   const boxes = await player.locator('.sheet-sortable li').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y) } }))
@@ -317,7 +340,7 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   // (mestre e jogador dividem o mesmo navegador no teste, então a escolha Lista/Blocos é a mesma nas duas abas)
   check('mestre recebe a ordem nova', (await order(host)) === 'Mapa,Corda,Tocha,Poção', await order(host))
   await player.click('.sheet-seg button:has-text("Lista")')
-  check('volta pra lista', (await player.locator('.sheet-sortable.list').count()) === 1)
+  check('volta pra lista', (await player.locator('.sheet-sortable.columns').count()) === 1)
   await player.keyboard.press('Escape')
   await player.screenshot({ path: path.join(OUT, 'token_barra_extra.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))

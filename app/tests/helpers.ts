@@ -132,8 +132,9 @@ export async function openSheet(page: Page, name: string) {
 }
 
 // digita num campo da ficha como uma pessoa (tecla por tecla) e sai do campo
-export async function typeInto(page: Page, selector: string, text: string, { clear = true, delay = 25 } = {}) {
-  const el = page.locator(selector).first()
+// last: usa o último elemento que bate com o seletor (ex: item que acabou de entrar no fim da lista)
+export async function typeInto(page: Page, selector: string, text: string, { clear = true, delay = 25, last = false } = {}) {
+  const el = last ? page.locator(selector).last() : page.locator(selector).first()
   await el.click()
   if (clear) { await el.press('ControlOrMeta+a'); await el.press('Backspace') }
   await el.pressSequentially(text, { delay })

@@ -1,5 +1,5 @@
 // Lista que se reordena arrastando pela alça (⋮⋮). Funciona com mouse e com toque,
-// em lista (um embaixo do outro) ou em blocos (grade).
+// em lista (um embaixo do outro), em duas colunas (a lista continua na coluna da direita) ou em blocos (grade).
 // Enquanto arrasta, só muda a tela: o item segue o ponteiro e os outros vão pro lugar novo.
 // Ao soltar, chama onMove(id, novaPosição) uma vez.
 // Pelo teclado: foco na alça e setas (cima/baixo na lista; também esquerda/direita nos blocos).
@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 const HOLD_MS = 3000
 
-export type SortLayout = 'list' | 'grid'
+export type SortLayout = 'list' | 'columns' | 'grid'
 
 interface Props<T extends { id: string }> {
   items: T[]
@@ -57,7 +57,7 @@ export default function SortableList<T extends { id: string }>({ items, onMove, 
   const move = (e: React.PointerEvent) => {
     if (!drag || !start.current) return
     const { boxes } = drag
-    const dx = layout === 'grid' ? e.clientX - start.current.px : 0
+    const dx = layout === 'list' ? 0 : e.clientX - start.current.px // em colunas e blocos o arrasto é em 2D
     const dy = e.clientY - start.current.py
     // nova posição = o lugar cujo centro está mais perto do centro do item arrastado
     const cx = boxes[drag.from].cx + dx, cy = boxes[drag.from].cy + dy
@@ -89,9 +89,7 @@ export default function SortableList<T extends { id: string }>({ items, onMove, 
     if (fwd && i < shown.length - 1) { e.preventDefault(); reorder(id, i + 1) }
   }
 
-  return (
-    <ol className={`sheet-sortable ${layout} ${drag ? 'dragging' : ''}`}>
-      {shown.map((it, i) => {
+  const lis = shown.map((it, i) => {
         const [x, y] = offset(i)
         const handle = (
           <button className="sheet-handle" aria-label={`Arrastar ${label(it)}`} title="Arraste pra reordenar"
@@ -105,7 +103,17 @@ export default function SortableList<T extends { id: string }>({ items, onMove, 
             {render(it, handle)}
           </li>
         )
-      })}
-    </ol>
-  )
+      })
+
+  // duas colunas: a primeira metade na esquerda, o resto na direita (no celular uma embaixo da outra)
+  if (layout === 'columns') {
+    const half = Math.ceil(lis.length / 2)
+    return (
+      <div className={`sheet-sortable columns ${drag ? 'dragging' : ''}`}>
+        <ol>{lis.slice(0, half)}</ol>
+        <ol>{lis.slice(half)}</ol>
+      </div>
+    )
+  }
+  return <ol className={`sheet-sortable ${layout} ${drag ? 'dragging' : ''}`}>{lis}</ol>
 }
