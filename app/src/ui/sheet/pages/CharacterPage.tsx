@@ -12,7 +12,7 @@ import { LEN, LEVEL, MAX_ITEMS, NUM } from '../../../sheet/limits'
 import type { SheetAttr, SheetBar, SheetNum } from '../../../sheet/types'
 import type { PageProps } from '../types'
 
-export default function CharacterPage({ token, sheet, sys, op, add, patchToken }: PageProps) {
+export default function CharacterPage({ token, sheet, sys, op, add, patchToken, roll }: PageProps) {
   const img = srcUrl(token.img)
   const locked = isLockedList(sys, 'attrs')
   return (
@@ -44,7 +44,8 @@ export default function CharacterPage({ token, sheet, sys, op, add, patchToken }
       <Section title="Atributos" count={locked ? undefined : sheet.attrs.length} max={locked ? undefined : MAX_ITEMS.attrs}
         onAdd={locked ? undefined : () => add('attrs')} addLabel="Atributo">
         <div className="sheet-grid attrs">
-          {sheet.attrs.map(a => <NumberCard key={a.id} item={a} list="attrs" locked={locked} op={op} mod={sys.modifier} />)}
+          {sheet.attrs.map(a => <NumberCard key={a.id} item={a} list="attrs" locked={locked} op={op} mod={sys.modifier}
+            onRoll={() => roll(sys.check(a.value), a.name)} />)}
         </div>
       </Section>
 
@@ -59,7 +60,8 @@ export default function CharacterPage({ token, sheet, sys, op, add, patchToken }
 }
 
 // atributo ou "outro número": nome, valor e (no D&D) o modificador
-function NumberCard({ item, list, locked, op, mod }: { item: SheetAttr | SheetNum; list: 'attrs' | 'nums'; locked: boolean; op: PageProps['op']; mod?: (v: number) => number }) {
+// onRoll: só atributo rola teste (clicar em "Rolar")
+function NumberCard({ item, list, locked, op, mod, onRoll }: { item: SheetAttr | SheetNum; list: 'attrs' | 'nums'; locked: boolean; op: PageProps['op']; mod?: (v: number) => number; onRoll?: () => void }) {
   return (
     <div className="sheet-card num-card" data-name={item.name}>
       {locked
@@ -71,6 +73,7 @@ function NumberCard({ item, list, locked, op, mod }: { item: SheetAttr | SheetNu
       <NumField className="num-card-value" value={item.value} min={NUM.min} max={NUM.max} label={item.name}
         onCommit={v => op({ op: 'patch', list, id: item.id, patch: { value: v } })} />
       {mod && <span className="num-card-mod" aria-label={`Modificador de ${item.name}`}>{formatMod(mod(item.value))}</span>}
+      {onRoll && <button className="btn sm sheet-roll" aria-label={`Rolar teste de ${item.name}`} onClick={onRoll}>Rolar</button>}
     </div>
   )
 }

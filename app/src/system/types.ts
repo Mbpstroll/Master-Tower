@@ -1,7 +1,13 @@
 // O que define um sistema de RPG pra mesa: o modelo de ficha que os jogadores recebem.
 // Sistema novo = arquivo novo nesta pasta + uma linha em system/index.ts.
 
+import type { DieSides } from '../table/types'
+
 export type SystemId = 'dnd5e' | 'coc7' | 'free'
+
+// teste de atributo (clicar no atributo da ficha): dados, bônus e, se tiver, o alvo pra passar
+// (Call of Cthulhu: passa se o resultado for menor ou igual ao alvo)
+export interface AttrCheck { dice: DieSides[]; bonus: number; target?: number }
 
 export interface SystemDef {
   id: SystemId
@@ -18,4 +24,6 @@ export interface SystemDef {
   locked: boolean
   // modificador mostrado ao lado do atributo (D&D). Sem isso, mostra só o valor.
   modifier?: (value: number) => number
+  // como rola um teste do atributo
+  check: (value: number) => AttrCheck
 }

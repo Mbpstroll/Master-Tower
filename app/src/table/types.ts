@@ -67,6 +67,8 @@ export interface RollLogEntry {
   results: DieResult[]
   total: number
   at: number
+  label?: string // rolagem da ficha: "Kira · Adaga: Ataque"
+  target?: number // teste com alvo (Call of Cthulhu): passa se total <= target
 }
 
 // Chat: hoje só rolagens; mensagens de texto (B-22) entram como outro kind nesta união
@@ -98,6 +100,8 @@ export interface RollRequest {
   nick?: string
   dice: DieSides[]
   bonus: number
+  label?: string // rolagem da ficha (B-02 b)
+  target?: number // alvo do teste (Call of Cthulhu)
 }
 // rolagem já sorteada pelo mestre (table/dice.ts resolveRoll)
 export interface ResolvedRoll extends RollRequest {

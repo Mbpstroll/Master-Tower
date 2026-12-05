@@ -57,7 +57,8 @@ app/
       sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
                          fields/ (campos reaproveitáveis: texto, número, lista arrastável, liga/desliga, tirar)
     system/              sistemas de RPG (D&D 5e, Call of Cthulhu, Livre): o modelo de ficha de cada um
-    sheet/               a ficha sem tela: formato (types.ts), limites, ficha nova, mudanças (ops.ts) e conferência (Zod)
+    sheet/               a ficha sem tela: formato (types.ts), limites, ficha nova, mudanças (ops.ts), conferência (Zod)
+                         e fórmulas de rolagem (formula.ts: dados, números e nomes da ficha)
     styles/              CSS por área
   tests/                 testes em Playwright (mesa.spec.ts, helpers.ts) e arquivos de exemplo (fixtures/)
   tsconfig.json          TypeScript do app (modo estrito em tudo)
@@ -72,7 +73,7 @@ app/
 - **A rede fica só em `net/`.** O WebRTC do programa instalado entra como um novo transporte, sem mexer no resto.
 - **Arquivos ficam só em `assets/`.** O upload pro Claude (`claudeSource.ts`) vai ser trocado pela pasta local do mestre.
 - **Dados: qualquer um rola a qualquer momento, sem trava.** O jogador pede, o mestre sorteia (`resolveRoll`) e o resultado entra no chat da mesa (`state.log`, últimas 60 entradas). O chat é um registro com tipos (`kind: 'roll'` hoje; mensagens entram como outro tipo).
-- **Ficha: toda mudança é a ação `{ type: 'sheet', tokenId, op }`.** As mudanças possíveis ficam em `sheet/ops.ts` (texto, número, adicionar, editar, tirar, mover). Campo novo na ficha: tipo em `sheet/types.ts`, valor inicial em `sheet/create.ts`, limite e Zod em `sheet/limits.ts` e `sheet/validate.ts`, e o campo na página certa em `ui/sheet/pages/`. Sistema novo: um arquivo em `system/` e uma linha em `system/index.ts`.
+- **Ficha: toda mudança é a ação `{ type: 'sheet', tokenId, op }`.** As mudanças possíveis ficam em `sheet/ops.ts` (texto, número, adicionar, editar, tirar, mover). Campo novo na ficha: tipo em `sheet/types.ts`, valor inicial em `sheet/create.ts`, limite e Zod em `sheet/limits.ts` e `sheet/validate.ts`, e o campo na página certa em `ui/sheet/pages/`. Sistema novo: um arquivo em `system/` e uma linha em `system/index.ts`. O teste de atributo de cada sistema (qual dado, se tem alvo) fica no `check` do arquivo do sistema.
 - **Nomes de mensagens da sala (`move`, `patch`, `roll`, `sheet`, `st`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles.
 - **TypeScript em modo estrito em todo o app.** Nada de `any` solto; dado de fora (rede, banco, arquivo) entra como `unknown` e é conferido.
 - Nomes no código em inglês, comentários em português.

@@ -1,6 +1,10 @@
 // Ficha do personagem: janela grande por cima da mesa, dividida em páginas (abas).
 // Cada página fica num arquivo em ./pages. Toda mudança vira a ação { type: 'sheet', tokenId, op }.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import RollToast from './RollToast'
+import { sheetRefs } from '../../sheet/formula'
+import { rid } from '../../net/ids'
+import { myRolls } from '../chat/myRolls'
 import { getSystem } from '../../system'
 import { newSheet } from '../../sheet/create'
 import { MAX_ITEMS } from '../../sheet/limits'
@@ -26,21 +30,37 @@ interface Props {
   token: Token
   state: TableState
   dispatch: (a: Action) => void
+  hostHere: boolean // tem mestre na mesa pra sortear?
   onClose: () => void
 }
 
-export default function SheetWindow({ token, state, dispatch, onClose }: Props) {
+export default function SheetWindow({ token, state, dispatch, hostHere, onClose }: Props) {
   const [page, setPage] = useState<PageId>('char')
   const sys = getSystem(state.system)
   const saved = state.sheets?.[token.id]
   // ficha ainda não mexida: mostra a em branco do sistema (ela nasce no mestre na primeira mudança)
   const sheet = useMemo(() => saved ?? newSheet(sys), [saved, sys])
+  const refs = useMemo(() => sheetRefs(sheet, sys), [sheet, sys])
+  // última rolagem pedida daqui: o chat fica por baixo da ficha, então o resultado aparece na própria ficha
+  const [lastRoll, setLastRoll] = useState<string | null>(null)
+  useEffect(() => {
+    if (!lastRoll) return
+    const t = setTimeout(() => setLastRoll(null), 12000)
+    return () => clearTimeout(t)
+  }, [lastRoll])
 
   const props: PageProps = {
     token, sheet, sys,
     op: (o: SheetOp) => dispatch({ type: 'sheet', tokenId: token.id, op: o }),
     add: (list: ListKey) => { if (sheet[list].length < MAX_ITEMS[list]) dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'add', list, id: newId('s') } }) },
     patchToken: (p: TokenPatch) => dispatch({ type: 'patchToken', id: token.id, patch: p }),
+    refs,
+    roll: (r, label) => {
+      const id = rid(10)
+      myRolls.add(id)
+      setLastRoll(id)
+      dispatch({ type: 'roll', rid: id, dice: r.dice, bonus: r.bonus, label: `${token.name} · ${label}`, ...(r.target ? { target: r.target } : {}) })
+    },
   }
   const img = srcUrl(token.img)
   const { Page } = PAGES.find(p => p.id === page) ?? PAGES[0]
@@ -66,6 +86,7 @@ export default function SheetWindow({ token, state, dispatch, onClose }: Props) 
         <div className="sheet-body" role="tabpanel">
           <Page {...props} />
         </div>
+        {lastRoll && <RollToast key={lastRoll} rollId={lastRoll} log={state.log} hostHere={hostHere} onClose={() => setLastRoll(null)} />}
       </section>
     </div>
   )

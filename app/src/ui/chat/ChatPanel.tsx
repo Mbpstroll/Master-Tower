@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import RollEntry from './RollEntry'
 import DiceComposer from './DiceComposer'
 import { rid } from '../../net/ids'
+import { myRolls } from './myRolls'
 import type { Action, DieSides, LogEntry } from '../../table/types'
 
 interface Props {
@@ -17,7 +18,6 @@ interface Props {
 const WAIT_MS = 4000
 
 export default function ChatPanel({ log = [], dispatch, hostHere, open, setOpen }: Props) {
-  const mine = useRef(new Set<string>())
   const listRef = useRef<HTMLOListElement>(null)
   const [toggled, setToggled] = useState<Record<string, boolean>>({}) // id -> aberto/fechado escolhido à mão
   const [waiting, setWaiting] = useState<string | null>(null)
@@ -43,7 +43,7 @@ export default function ChatPanel({ log = [], dispatch, hostHere, open, setOpen 
 
   const onRoll = (dice: DieSides[], bonus: number) => {
     const id = rid(10)
-    mine.current.add(id)
+    myRolls.add(id)
     setWaiting(id); setLate(false); setNow(Date.now())
     dispatch({ type: 'roll', rid: id, dice, bonus })
   }
@@ -71,7 +71,7 @@ export default function ChatPanel({ log = [], dispatch, hostHere, open, setOpen 
           if (e.kind !== 'roll') return null
           const isOpen = toggled[e.id] ?? e.id === lastId
           return (
-            <RollEntry key={e.id} e={e} now={now} mine={mine.current.has(e.id)} open={isOpen}
+            <RollEntry key={e.id} e={e} now={now} mine={myRolls.has(e.id)} open={isOpen}
               onToggle={() => setToggled(t => ({ ...t, [e.id]: !isOpen }))} />
           )
         })}

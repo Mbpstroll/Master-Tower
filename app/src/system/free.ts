@@ -12,4 +12,6 @@ export const free: SystemDef = {
   bars: [{ name: 'Proteção', cur: 0, max: 10, color: '#8f8f8f' }],
   coins: ['Moedas'],
   locked: false,
+  // teste: 1d20 + valor (sugestão aceita pelo Miguel; trocar aqui se o sistema dele usar outro dado)
+  check: v => ({ dice: [20], bonus: v }),
 }

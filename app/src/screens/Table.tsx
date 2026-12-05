@@ -208,7 +208,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <ChatPanel log={state.log} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} open={chatOpen} setOpen={setChatOpen} />
 
-      {sheetToken && <SheetWindow token={sheetToken} state={state} dispatch={dispatch} onClose={() => setSheetFor(null)} />}
+      {sheetToken && <SheetWindow token={sheetToken} state={state} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} onClose={() => setSheetFor(null)} />}
 
       <footer className="hint">
         Arraste tokens{isHost ? ' e objetos' : ''} · botão esquerdo no vazio gira a câmera · direito move · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}

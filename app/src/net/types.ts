@@ -94,7 +94,7 @@ export interface Runtime {
 export interface WireMessages {
   move: { id: string } & Pos // jogador -> mestre: mover token
   patch: { id: string; patch: TokenPatch } // jogador -> mestre: editar token
-  roll: { rid: string; nick: string; dice: DieSides[]; bonus: number } // jogador -> mestre: pedido de rolagem
+  roll: { rid: string; nick: string; dice: DieSides[]; bonus: number; label?: string; target?: number } // jogador -> mestre: pedido de rolagem
   sheet: { tokenId: string; op: SheetOp } // jogador -> mestre: mudança na ficha
   st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
 }

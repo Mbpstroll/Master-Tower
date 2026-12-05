@@ -56,3 +56,10 @@
   .app.chat-open .panel.right { right: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .entry:last-child .roll-card { animation: none; } .die { transition: none; } }
+
+/* rolagem da ficha: nome da rolagem em cima, fórmula embaixo; teste com alvo mostra se passou */
+.roll-card-label { font-weight: 700; font-size: 14px; display: block; }
+.roll-card-formula { font-size: 12px; color: var(--dim); display: block; }
+.roll-check { display: inline-block; justify-self: start; font: 700 12px 'Alegreya Sans', sans-serif; padding: 1px 8px; border-radius: 99px; margin-top: 3px; }
+.roll-check.pass { color: #bfe8c9; background: rgba(61, 138, 90, 0.35); }
+.roll-check.fail { color: #ffd0cb; background: rgba(208, 71, 63, 0.35); }

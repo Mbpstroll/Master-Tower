@@ -7,6 +7,9 @@ import { defaultState } from '../src/table/state'
 import { cleanAction } from '../src/table/validate'
 import { canDo } from '../src/table/permissions'
 import type { Action, TableState } from '../src/table/types'
+import { parseFormula, sheetRefs } from '../src/sheet/formula'
+import { newSheet } from '../src/sheet/create'
+import { getSystem } from '../src/system'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -343,6 +346,103 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   check('volta pra lista', (await player.locator('.sheet-sortable.columns').count()) === 1)
   await player.keyboard.press('Escape')
   await player.screenshot({ path: path.join(OUT, 'token_barra_extra.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('fórmulas da ficha (sem navegador)', () => {
+  const dnd = getSystem('dnd5e')
+  const sheet = newSheet(dnd)
+  sheet.attrs[0].value = 16 // Força 16 -> +3
+  sheet.attrs[3].value = 8 // Inteligência 8 -> -1
+  const refs = sheetRefs(sheet, dnd)
+  const p = (f: string) => parseFormula(f, refs)
+  const ok = (f: string) => { const r = p(f); return r.ok ? `${r.roll.dice.join(',')}|${r.roll.bonus}` : `ERRO ${r.error}` }
+  check('D&D: atributo soma o modificador (1d20+FOR = 1d20+3)', ok('1d20+FOR') === '20|3', ok('1d20+FOR'))
+  check('nome inteiro, com acento e espaço', ok('4d6 + Inteligência') === '6,6,6,6|-1', ok('4d6 + Inteligência'))
+  check('sem acento e minúsculo também', ok('4d6+inteligencia') === '6,6,6,6|-1')
+  check('outros números da ficha entram (proficiência)', ok('1d20+FOR+Bônus de proficiência') === '20|5', ok('1d20+FOR+Bônus de proficiência'))
+  check('subtrair número e atributo', ok('2d6-1-INT') === '6,6|0', ok('2d6-1-INT'))
+  check('d sem número vale 1 dado', ok('d8+2') === '8|2')
+  check('atributo que não existe é erro', ok('1d20+XYZ').startsWith('ERRO Não achei'), ok('1d20+XYZ'))
+  check('dado que não existe é erro', ok('1d7').startsWith('ERRO d7'), ok('1d7'))
+  check('sem dado é erro', ok('FOR+2').startsWith('ERRO Falta o dado'))
+  check('campo vazio não é erro (só não rola)', (() => { const r = p(''); return !r.ok && r.error === '' })())
+  const free = getSystem('free')
+  const fr = sheetRefs(newSheet(free), free)
+  const fl = (f: string) => { const r = parseFormula(f, fr); return r.ok ? `${r.roll.dice.join(',')}|${r.roll.bonus}` : `ERRO ${r.error}` }
+  check('Livre: FOR serve pra Força e Fortitude, pede o nome inteiro', fl('1d20+FOR').includes('Força e Fortitude'), fl('1d20+FOR'))
+  check('Livre: Força pelo nome inteiro funciona', fl('1d20+Força') === '20|0')
+  check('teste de atributo: D&D 1d20+mod, Cthulhu 1d100 com alvo, Livre 1d20+valor',
+    JSON.stringify(dnd.check(16)) === '{"dice":[20],"bonus":3}'
+    && JSON.stringify(getSystem('coc7').check(55)) === '{"dice":[100],"bonus":0,"target":55}'
+    && JSON.stringify(free.check(4)) === '{"dice":[20],"bonus":4}')
+  const forged = cleanAction({ type: 'roll', rid: 'x', dice: [20], bonus: 3, label: 'a'.repeat(200), target: 'muito' })
+  check('rolagem com nome comprido é cortada e alvo inválido some', forged?.type === 'roll' && forged.label?.length === 80 && forged.target === undefined)
+})
+
+test('rolagens da ficha entre mestre e jogador', async ({ browser }) => {
+  test.setTimeout(300_000)
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
+  await openSheet(player, 'Aria')
+  await typeInto(player, '[aria-label="Força"]', '16')
+  await player.waitForTimeout(1000)
+
+  // teste de atributo
+  await player.click('[aria-label="Rolar teste de Força"]')
+  await player.waitForSelector('.sheet-toast .sheet-toast-total')
+  check('resultado aparece na ficha (o chat fica por baixo)', (await player.locator('.sheet-toast b').innerText()) === 'Aria · Força')
+  await host.waitForSelector('.panel.chat li.entry')
+  const t = await readResult(host)
+  check('teste de Força no D&D: 1d20 + 3', t.values.length === 1 && t.values[0][0] === 20 && t.bonus === 3 && t.total === t.values[0][1] + 3, JSON.stringify(t))
+  check('mestre vê o nome da rolagem no chat', (await host.locator('.panel.chat li.entry').last().locator('.roll-card-label').innerText()) === 'Aria · Força')
+
+  // arma: ataque com atributo, dano vazio não rola, fórmula errada não rola
+  await player.click('.sheet-tab:has-text("Combate")')
+  await player.locator('button:has-text("+ Arma")').evaluate(el => (el as HTMLButtonElement).click())
+  await player.waitForTimeout(800)
+  await typeInto(player, '[aria-label="Nome da arma"]', 'Adaga')
+  await typeInto(player, '[aria-label="Dados de ataque"]', '1d20+FOR+2')
+  await player.waitForTimeout(1200)
+  check('fórmula mostra o que vai rolar (= 1d20 + 5)', (await player.locator('.weapon .sheet-formula').first().locator('.sheet-formula-hint').innerText()) === '= 1d20 + 5')
+  check('dano vazio: botão de rolar desligado', await player.locator('[aria-label="Rolar Adaga: Dano"]').isDisabled())
+  await player.click('[aria-label="Rolar Adaga: Ataque"]')
+  await host.waitForFunction(() => document.querySelector('.panel.chat li.entry:last-child .roll-card-label')?.textContent === 'Aria · Adaga: Ataque', undefined, { timeout: 15_000 }).catch(() => {})
+  const a = await readResult(host)
+  check('Adaga: Ataque rola 1d20 + 5 no mestre', a.values[0]?.[0] === 20 && a.bonus === 5, JSON.stringify(a))
+  check('jogador vê "você" na rolagem da ficha', (await readResult(player)).who.includes('você'))
+  await typeInto(player, '[aria-label="Dados de dano"]', '1d8+XYZ')
+  await player.waitForTimeout(1200)
+  check('fórmula errada mostra o erro e não rola', (await player.locator('.weapon .sheet-formula.bad [role="alert"]').innerText()).includes('XYZ') && await player.locator('[aria-label="Rolar Adaga: Dano"]').isDisabled())
+
+  // habilidade com dano
+  await player.locator('button:has-text("+ Habilidade")').evaluate(el => (el as HTMLButtonElement).click())
+  await player.waitForTimeout(800)
+  await typeInto(player, '[aria-label="Nome da habilidade"]', 'Lâmina Circular')
+  await typeInto(player, '[aria-label="Dados de dano da habilidade"]', '4d6+Inteligência')
+  await player.waitForTimeout(1200)
+  await player.click('[aria-label="Rolar Lâmina Circular: Dano"]')
+  await host.waitForFunction(() => document.querySelector('.panel.chat li.entry:last-child .roll-card-label')?.textContent === 'Aria · Lâmina Circular: Dano', undefined, { timeout: 15_000 }).catch(() => {})
+  const d = await readResult(host)
+  check('habilidade rola o dano: 4d6 + 0 (Inteligência 10)', d.values.length === 4 && d.values.every(([sd]) => sd === 6) && d.bonus === 0, JSON.stringify(d))
+  await player.screenshot({ path: path.join(OUT, 'ficha_rolagens.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('Call of Cthulhu: teste de atributo com alvo', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'Call of Cthulhu' })
+  await openSheet(player, 'Kira')
+  await player.click('[aria-label="Rolar teste de FOR"]')
+  await player.waitForSelector('.sheet-toast .roll-check')
+  await host.waitForSelector('.panel.chat li.entry')
+  const r = await readResult(host)
+  const verdict = await host.locator('.panel.chat li.entry').last().locator('.roll-check').innerText()
+  check('rola 1d100 sem bônus', r.values.length === 1 && r.values[0][0] === 100 && r.bonus === 0, JSON.stringify(r))
+  check('chat diz se passou, conferindo com o alvo 50', verdict === (r.total <= 50 ? 'Passou' : 'Falhou'), `${r.total} -> ${verdict}`)
+  check('ficha mostra o mesmo veredito', (await player.locator('.sheet-toast .roll-check').innerText()) === verdict)
+  await player.screenshot({ path: path.join(OUT, 'ficha_cthulhu_teste.png') })
+  await host.screenshot({ path: path.join(OUT, 'chat_cthulhu_teste.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

@@ -26,7 +26,7 @@ export function blankItem<K extends ListKey>(list: K, id: string): SheetLists[K]
     nums: () => ({ id, name: 'Novo número', value: 0 }),
     bars: () => ({ id, name: 'Nova barra', cur: 10, max: 10, color: '#c9a03a' }),
     weapons: () => ({ id, name: 'Nova arma', damageType: '', attack: '', damage: '', desc: '' }),
-    skills: () => ({ id, name: 'Nova habilidade', level: 1, attack: '', desc: '', costOn: false, cost: '', rechargeOn: false, recharge: '', usesOn: false, uses: '' }),
+    skills: () => ({ id, name: 'Nova habilidade', level: 1, attack: '', damage: '', desc: '', costOn: false, cost: '', rechargeOn: false, recharge: '', usesOn: false, uses: '' }),
     items: () => ({ id, name: 'Novo item', qty: 1, desc: '' }),
     coins: () => ({ id, name: 'Moeda', value: 0 }),
   }

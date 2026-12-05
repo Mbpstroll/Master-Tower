@@ -60,7 +60,8 @@ export function applyAction(s: TableState, a: Action): TableState {
     case 'roll': {
       // só chega aqui já sorteada pelo mestre (table/dice.ts resolveRoll); vira uma entrada do chat
       if (!('results' in a) || !Array.isArray(a.results)) return s
-      const entry: RollLogEntry = { kind: 'roll', id: a.rid || String(a.at), nick: a.nick ?? 'Sem nome', dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at }
+      const entry: RollLogEntry = { kind: 'roll', id: a.rid || String(a.at), nick: a.nick ?? 'Sem nome', dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at,
+        ...(a.label ? { label: a.label } : {}), ...(a.target ? { target: a.target } : {}) }
       return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
     }
     case 'setMap':

@@ -4,7 +4,7 @@ import type { DieSides, ResolvedRoll, RollRequest } from './types'
 
 export const DICE: readonly DieSides[] = [4, 6, 8, 10, 12, 20, 100] // d100 pro Call of Cthulhu
 export const MAX_DICE = 20
-export const MAX_BONUS = 99
+export const MAX_BONUS = 999 // atributos do Livre e números da ficha podem passar de 99
 export const MAX_LOG = 60 // entradas guardadas no chat (rolagens e, no futuro, mensagens)
 
 export const isDieSides = (v: unknown): v is DieSides => (DICE as readonly unknown[]).includes(v)

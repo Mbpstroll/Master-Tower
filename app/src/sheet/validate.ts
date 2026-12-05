@@ -27,7 +27,7 @@ const PATCH = {
     name, damageType: maybe(text(LEN.short)), attack: maybe(text(LEN.formula)), damage: maybe(text(LEN.formula)), desc: maybe(text(LEN.desc)),
   }),
   skills: patchOf({
-    name, level: maybe(int(LEVEL.min, LEVEL.max)), attack: maybe(text(LEN.formula)), desc: maybe(text(LEN.skillDesc)),
+    name, level: maybe(int(LEVEL.min, LEVEL.max)), attack: maybe(text(LEN.formula)), damage: maybe(text(LEN.formula)), desc: maybe(text(LEN.skillDesc)),
     costOn: maybe(z.boolean()), cost: maybe(text(LEN.short)),
     rechargeOn: maybe(z.boolean()), recharge: maybe(text(LEN.short)),
     usesOn: maybe(z.boolean()), uses: maybe(text(LEN.short)),

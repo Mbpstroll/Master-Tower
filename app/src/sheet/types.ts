@@ -21,6 +21,7 @@ export interface SheetSkill {
   name: string
   level: number
   attack: string
+  damage: string // dados de dano (B-02 b); ficha antiga pode não ter
   desc: string
   costOn: boolean
   cost: string

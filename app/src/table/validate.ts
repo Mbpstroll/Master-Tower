@@ -42,6 +42,8 @@ const RollSchema = z.object({
   nick: z.string().catch('').transform(s => s.trim().slice(0, 30) || 'Sem nome'),
   dice: z.array(z.custom<DieSides>(isDieSides)).min(1).max(MAX_DICE),
   bonus: z.number().nullish().transform(v => Math.round(Math.max(-MAX_BONUS, Math.min(MAX_BONUS, v ?? 0)))),
+  label: z.string().optional().catch(undefined).transform(s => (s ? s.trim().slice(0, 80) || undefined : undefined)),
+  target: z.number().int().min(1).max(9999).optional().catch(undefined),
 })
 
 const SheetSchema = z.object({ type: z.literal('sheet'), tokenId: Id, op: SheetOpSchema })

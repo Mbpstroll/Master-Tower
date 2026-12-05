@@ -87,6 +87,26 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .sheet-switch.on .knob { transform: translateX(13px); background: var(--gold); }
 .sheet-switch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
 
+/* fórmulas com botão de rolar (B-02 b) */
+.sheet-field { display: grid; gap: 3px; font-size: 12px; color: var(--dim); align-content: start; }
+.sheet-field.level { width: 90px; }
+.sheet-fields.two-eq { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.sheet-formula { display: grid; gap: 3px; }
+.sheet-formula-row { display: flex; gap: 6px; }
+.sheet-formula-row .sheet-input { flex: 1; }
+.sheet-roll { flex: none !important; padding: 6px 10px !important; color: var(--gold); border-color: rgba(242, 193, 78, 0.45); }
+.sheet-roll:disabled { color: var(--dim); border-color: var(--line); opacity: .55; cursor: not-allowed; }
+.sheet-formula-hint { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; min-height: 16px; }
+.sheet-formula.bad .sheet-input { border-color: rgba(208, 71, 63, 0.7); }
+.sheet-formula.bad .sheet-formula-hint { color: #f0a49d; }
+.num-card .sheet-roll { padding: 3px 12px !important; font-size: 13px; }
+
+/* resultado da última rolagem feita pela ficha (o chat fica por baixo) */
+.sheet-toast { display: flex; align-items: center; gap: 12px; margin: 0 16px 14px; padding: 10px 12px 10px 16px; border-radius: 12px; background: #2a2119; border: 1px solid rgba(242, 193, 78, 0.5); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.sheet-toast-text { flex: 1; display: grid; gap: 2px; color: var(--ink); }
+.sheet-toast-detail { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.sheet-toast-total { font: 700 30px 'Alegreya Sans', sans-serif; color: var(--gold); font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+
 /* tirar (dois cliques) */
 .sheet-remove { flex: none; min-width: 30px; height: 30px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--dim); font: 500 18px/1 'Alegreya Sans', sans-serif; cursor: pointer; padding: 0 6px; }
 .sheet-remove:hover { color: #f0a49d; border-color: rgba(208, 71, 63, 0.4); }

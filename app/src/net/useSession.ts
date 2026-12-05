@@ -6,7 +6,7 @@
 // Mensagens na sala (nomes fixos, a página publicada depende deles; formato em net/types.ts WireMessages):
 //   'move'  jogador -> mestre  { id, x, y, z }        pedido pra mover token
 //   'patch' jogador -> mestre  { id, patch }          pedido pra editar token
-//   'roll'  jogador -> mestre  { rid, nick, dice, bonus }  pedido de rolagem (o mestre sorteia)
+//   'roll'  jogador -> mestre  { rid, nick, dice, bonus, label?, target? }  pedido de rolagem (o mestre sorteia)
 //   'sheet' jogador -> mestre  { tokenId, op }        pedido de mudança na ficha (src/sheet)
 //   'st'    mestre -> todos    { rev, i, n, part }    estado em pedaços (limite de 4 KB por mensagem)
 // Presença: { nick, role, joinedAt, drag } (drag = arrasto ao vivo, só visual)
@@ -29,7 +29,7 @@ type Wire = { [K in PlayerTopic]: [K, WireMessages[K]] }[PlayerTopic]
 const toWire = (a: Action): Wire | null => {
   if (a.type === 'moveToken') return ['move', { id: a.id, ...a.pos }]
   if (a.type === 'patchToken') return ['patch', { id: a.id, patch: a.patch }]
-  if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus }]
+  if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus, label: a.label, target: a.target }]
   if (a.type === 'sheet') return ['sheet', { tokenId: a.tokenId, op: a.op }]
   return null
 }

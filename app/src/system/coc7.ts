@@ -14,4 +14,6 @@ export const coc7: SystemDef = {
   bars: [{ name: 'Sanidade', cur: 50, max: 99, color: '#8a6fd1' }],
   coins: ['Dinheiro'],
   locked: true,
+  // teste: 1d100, passa se tirar menor ou igual ao valor
+  check: v => ({ dice: [100], bonus: 0, target: v }),
 }

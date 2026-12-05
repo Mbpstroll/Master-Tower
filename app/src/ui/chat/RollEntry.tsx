@@ -1,5 +1,7 @@
 // Uma rolagem no chat: nome em cima, cartão com a fórmula à esquerda e o total à direita.
 // Aberta, mostra cada dado (na cor do dado) e o bônus.
+// Rolagem da ficha: o nome da rolagem ("Kira · Adaga: Ataque") vira o título e a fórmula fica embaixo.
+// Teste com alvo (Call of Cthulhu): mostra se passou.
 import { formula } from '../../table/dice'
 import { timeAgo } from './timeAgo'
 import type { RollLogEntry } from '../../table/types'
@@ -19,7 +21,9 @@ export default function RollEntry({ e, mine, open, onToggle, now }: Props) {
       <div className="who">{e.nick}{mine && <span className="you-tag"> · você</span>}</div>
       <button className={`roll-card ${open ? 'open' : ''}`} onClick={onToggle} aria-expanded={open}>
         <span className="roll-card-main">
-          <span className="roll-card-title">{formula(e.dice, e.bonus)}</span>
+          {e.label && <span className="roll-card-label">{e.label}</span>}
+          <span className={e.label ? 'roll-card-formula' : 'roll-card-title'}>{formula(e.dice, e.bonus)}{e.target ? ` · alvo ${e.target}` : ''}</span>
+          {e.target !== undefined && <span className={`roll-check ${e.total <= e.target ? 'pass' : 'fail'}`}>{e.total <= e.target ? 'Passou' : 'Falhou'}</span>}
           {open && (
             <span className="breakdown">
               {e.results.map((r, i) => (

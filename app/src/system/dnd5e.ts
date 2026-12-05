@@ -17,4 +17,6 @@ export const dnd5e: SystemDef = {
   coins: ['PC', 'PP', 'PE', 'PO', 'PL'],
   locked: true,
   modifier: v => Math.floor((v - 10) / 2),
+  // teste: 1d20 + modificador
+  check: v => ({ dice: [20], bonus: Math.floor((v - 10) / 2) }),
 }
