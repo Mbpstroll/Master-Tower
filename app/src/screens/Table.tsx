@@ -164,7 +164,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''}`}>
-      <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => setSel(null)}>
+      {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
+      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => setSel(null)}>
         <Scene {...{ map: state.map, tokens, assets, sel, setSel: pick, snap, showGrid, controlsRef, onError, labelRefs, onDrag, onDrop }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} />
       </Canvas>

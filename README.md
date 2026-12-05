@@ -22,7 +22,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens, mapa, dados e chat) e `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 20 minutos (a cena 3D roda por software).
+`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens, mapa, dados e chat) e `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 6 minutos: roda 2 cenários ao mesmo tempo, e a cena 3D para de redesenhar enquanto a ficha está aberta. Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
 
 Só os tipos: `npm run typecheck`. Etapa não fecha com erro de tipo.
 

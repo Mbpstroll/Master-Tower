@@ -269,8 +269,12 @@ test('dados no chat', async ({ browser }) => {
   check('chat fechado mostra rolagem não lida', badge === '1', badge)
   await player.locator('.chat-fab').click()
 
-  for (let i = 0; i < 62; i++) await hc.locator("button:has-text('Rolar')").click() // passa do limite de 60 entradas
-  await host.waitForTimeout(1000)
+  // passa do limite de 60 entradas. Clique direto no botão: o clique de verdade já foi testado acima,
+  // e 62 cliques do Playwright com a cena 3D desenhando por software levavam uns 2 minutos
+  const rollBtn = hc.locator("button:has-text('Rolar')")
+  for (let i = 0; i < 62; i++) await rollBtn.evaluate(el => (el as HTMLButtonElement).click())
+  await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry').length >= 60, undefined, { timeout: 15_000 }).catch(() => {})
+  await host.waitForTimeout(1000) // dá tempo de uma entrada a mais aparecer, se o limite falhasse
   const n = await host.locator('.panel.chat li.entry').count()
   check('chat guarda no máximo 60 entradas', n === 60, String(n))
   await host.screenshot({ path: path.join(OUT, 'chat_mestre.png') })

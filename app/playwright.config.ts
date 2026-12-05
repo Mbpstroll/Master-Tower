@@ -8,7 +8,9 @@ export default defineConfig({
   testDir: './tests',
   outputDir: './tests/output/playwright',
   fullyParallel: false,
-  workers: 1, // os cenários dividem o mesmo navegador e o mesmo canal entre abas
+  // 2 cenários ao mesmo tempo (a máquina dos testes tem 2 núcleos). Cada cenário tem o próprio contexto
+  // do navegador, então canal entre abas e localStorage não se misturam. Conferido estável em 05/12/2026.
+  workers: 2,
   timeout: 300_000, // o cenário dos dados faz mais de 60 rolagens com a cena 3D renderizando por software
   reporter: [['list']],
   use: {
