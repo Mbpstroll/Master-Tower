@@ -3,16 +3,31 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { OrbitControls, Grid } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
 import MapView from './maps/MapView'
 import Asset from './Asset'
 import Token from './Token'
 import Labels, { type LabelRefs } from './Labels'
 import { groundAt } from './ground'
-import { nearestFree } from '../table/grid'
+import type { Moving, Picked, ProjectRef } from './selection'
+export type { Moving, Picked, ProjectRef, Selection } from './selection'
+import { cellCenter, nearestFree } from '../table/grid'
 import type { MapState, Pos, TableAsset, Token as TokenData } from '../table/types'
 
-// item selecionado na mesa
-export type Selection = { type: 'token' | 'asset'; id: string } | null
+// guarda na projRef uma função que leva um ponto da mesa pra posição na tela (px, relativo ao canvas)
+function Projector({ projRef }: { projRef: ProjectRef }) {
+  const camera = useThree(s => s.camera), size = useThree(s => s.size)
+  useEffect(() => {
+    const v = new THREE.Vector3()
+    projRef.current = p => {
+      v.set(p.x, p.y, p.z).project(camera)
+      if (v.z > 1) return null // atrás da câmera
+      return { x: (v.x + 1) / 2 * size.width, y: (1 - v.y) / 2 * size.height }
+    }
+    return () => { projRef.current = null }
+  }, [camera, size, projRef])
+  return null
+}
 export type ControlsRef = RefObject<OrbitControlsImpl | null>
 export type GroundFn = (x: number, z: number) => number
 
@@ -20,8 +35,8 @@ interface Props {
   map: MapState
   tokens: TokenData[]
   assets: TableAsset[]
-  sel: Selection
-  setSel: (s: Selection) => void
+  selKeys: ReadonlySet<string> // itens selecionados (selKey)
+  onPick: (s: Picked, shift: boolean) => void // clique num item
   snap: boolean
   showGrid: boolean
   controlsRef: ControlsRef
@@ -29,17 +44,19 @@ interface Props {
   labelRefs: LabelRefs
   onSettle: ((groundY: GroundFn) => void) | null
   canDragAssets: boolean
-  onDrag: (k: 't' | 'a', id: string, pos: Pos | null) => void
-  onDrop: (k: 't' | 'a', id: string, pos: Pos) => void
+  onPreview: (items: Moving[]) => void // arrasto em andamento ([] = nada sendo arrastado)
+  onDrop: (items: Moving[]) => void // posições finais
+  projRef: ProjectRef
   interactive: boolean // false na ferramenta Mover: tokens e objetos travados, botão esquerdo arrasta a câmera
 }
 
-// botões do mouse da câmera. Selecionar: como sempre (esquerdo no vazio gira, direito arrasta).
-// Mover: esquerdo arrasta a câmera rente ao chão (como passar a mão no mapa), direito gira.
-const MOUSE_SELECT = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+// botões do mouse da câmera.
+// Selecionar: esquerdo fica com a caixa de seleção (a câmera ignora), direito arrasta, meio gira.
+// Mover: esquerdo arrasta a câmera, direito gira. Nos dois o arrasto é rente ao chão e a roda dá zoom.
+const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onDrag, onDrop, interactive }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, projRef }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -53,6 +70,60 @@ export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid
     const p = nearestFree(tokens, pos.x, pos.z, id)
     return p.x === pos.x && p.z === pos.z ? pos : { ...p, y: groundAt(mapRef, p.x, p.z) }
   }
+  // ---- arrasto de um item ou do grupo selecionado ----
+  // o grupo é a seleção, se o item arrastado fizer parte dela; senão, só o item.
+  // As posições de partida ficam guardadas no começo do arrasto; todos andam o mesmo tanto que o item puxado.
+  const group = useRef<{ lead: string; start: (Moving & { from: Pos })[] } | null>(null)
+  const members = (k: 't' | 'a', id: string): (Moving & { from: Pos })[] => {
+    const key = `${k}:${id}`
+    const keys = selKeys.has(key) && selKeys.size > 1 ? [...selKeys] : [key]
+    const out: (Moving & { from: Pos })[] = []
+    for (const kk of keys) {
+      const [kind, iid] = kk.split(/:(.+)/) as ['t' | 'a', string]
+      if (kind === 'a' && !canDragAssets) continue
+      const it = (kind === 't' ? tokens : assets).find(i => i.id === iid)
+      if (it) out.push({ k: kind, id: iid, pos: it, from: { x: it.x, y: it.y, z: it.z } })
+    }
+    return out
+  }
+  const begin = (k: 't' | 'a', id: string) => {
+    const lead = `${k}:${id}`
+    if (group.current?.lead !== lead) group.current = { lead, start: members(k, id) }
+    return group.current
+  }
+  // posição de cada membro: a de partida + o quanto o item puxado andou
+  const shifted = (g: NonNullable<typeof group.current>, pos: Pos, final: boolean): Moving[] => {
+    const l = g.start.find(m => `${m.k}:${m.id}` === g.lead)
+    if (!l) return []
+    const dx = pos.x - l.from.x, dz = pos.z - l.from.z
+    return g.start.map(m => {
+      if (m === l) return { k: m.k, id: m.id, pos }
+      let x = m.from.x + dx, z = m.from.z + dz
+      if (final && snap) { x = cellCenter(x); z = cellCenter(z) }
+      return { k: m.k, id: m.id, pos: { x, z, y: groundAt(mapRef, x, z) } }
+    })
+  }
+  const dragOf = (k: 't' | 'a', id: string) => ({
+    onDrag: (pos: Pos | null) => {
+      if (!pos) { group.current = null; onPreview([]); return }
+      onPreview(shifted(begin(k, id), pos, false))
+    },
+    onDrop: (pos: Pos) => {
+      const g = begin(k, id)
+      let items = shifted(g, pos, true)
+      group.current = null
+      if (items.length <= 1) {
+        items = [{ k, id, pos: k === 't' ? freeSpot(id, pos) : pos }]
+      } else {
+        // vários: quem está na frente do movimento vai primeiro, pra nenhum token esbarrar
+        // no lugar que um colega do grupo ainda vai liberar (o mestre aplica na ordem)
+        const l = g.start.find(m => `${m.k}:${m.id}` === g.lead)!
+        const dx = pos.x - l.from.x, dz = pos.z - l.from.z
+        items.sort((a, b) => (b.pos.x * dx + b.pos.z * dz) - (a.pos.x * dx + a.pos.z * dz))
+      }
+      onDrop(items)
+    },
+  })
   const common = { mapRef, snap, setDragging, interactive }
   return (
     <>
@@ -68,20 +139,21 @@ export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid
           sectionSize={5} sectionThickness={1.1} sectionColor="#b8913a" fadeDistance={60} infiniteGrid={false} />
       )}
       {assets.map(a => (
-        <Asset key={a.id} a={a} selected={sel?.id === a.id} onError={onError} {...common}
+        <Asset key={a.id} a={a} selected={selKeys.has(`a:${a.id}`)} onError={onError} {...common}
           canDrag={canDragAssets}
-          onSelect={() => canDragAssets && setSel({ type: 'asset', id: a.id })}
-          onDrag={pos => onDrag('a', a.id, pos)} onDrop={pos => onDrop('a', a.id, pos)} />
+          onSelect={shift => { if (canDragAssets) onPick({ type: 'asset', id: a.id }, shift) }}
+          {...dragOf('a', a.id)} />
       ))}
       {tokens.map(t => (
-        <Token key={t.id} t={t} selected={sel?.id === t.id} {...common}
+        <Token key={t.id} t={t} selected={selKeys.has(`t:${t.id}`)} {...common}
           canDrag
-          onSelect={() => setSel({ type: 'token', id: t.id })}
-          onDrag={pos => onDrag('t', t.id, pos)} onDrop={pos => onDrop('t', t.id, freeSpot(t.id, pos))} />
+          onSelect={shift => onPick({ type: 'token', id: t.id }, shift)}
+          {...dragOf('t', t.id)} />
       ))}
       <Labels tokens={tokens} labelRefs={labelRefs} />
+      <Projector projRef={projRef} />
       <OrbitControls ref={controlsRef} makeDefault enabled={!dragging} enableDamping
-        mouseButtons={interactive ? MOUSE_SELECT : MOUSE_MOVE} screenSpacePanning={interactive}
+        mouseButtons={interactive ? MOUSE_SELECT : MOUSE_MOVE} screenSpacePanning={false}
         maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={45} target={[0, 0, 0]} />
     </>
   )

@@ -84,3 +84,8 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .app.tool-move canvas { cursor: grab; }
 .app.tool-move canvas:active { cursor: grabbing; }
 @media (max-width: 760px) { .toolbar { display: none; } }
+
+/* caixa de seleção (Selecionar, botão esquerdo no vazio) */
+.stage { position: absolute; inset: 0; }
+.marquee { position: absolute; z-index: 1; pointer-events: none; border: 1px solid var(--gold); background: rgba(242, 193, 78, 0.12); border-radius: 2px; }
+.pill.sel-count { color: var(--gold); border-color: rgba(242, 193, 78, 0.45); }

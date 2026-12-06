@@ -12,7 +12,7 @@ export interface Presence {
   nick?: string
   role?: Role
   joinedAt?: number
-  drag?: DragPresence | null // arrasto ao vivo, só visual
+  drag?: DragPresence[] | null // arrasto ao vivo, só visual (um item ou o grupo selecionado)
 }
 
 export interface Peer {

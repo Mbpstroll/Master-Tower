@@ -2,7 +2,7 @@
 // arrasto de outra pessoa (presença) > meu arrasto > movimento enviado esperando o mestre > estado.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Pos, TableState } from '../table/types'
-import type { Peer } from '../net/types'
+import type { DragPresence, Peer } from '../net/types'
 
 const near = (a: Pos, b: Pos) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.z - b.z) < 0.01
 const PENDING_MS = 3000
@@ -19,9 +19,13 @@ export function useLivePositions(state: TableState | null, peers: Peer[]) {
   const remoteDrag = useMemo(() => {
     const out: Layer = {}
     for (const p of peers) {
-      const d = p.presence?.drag
       if (p.isMe && p.sameTab) continue
-      if (d && typeof d.id === 'string' && Number.isFinite(d.x) && Number.isFinite(d.z)) out[`${d.k}:${d.id}`] = { x: d.x, y: Number.isFinite(d.y) ? d.y : 0, z: d.z }
+      const list: unknown = p.presence?.drag
+      if (!Array.isArray(list)) continue
+      for (const d of list as Partial<DragPresence>[]) {
+        if (d && (d.k === 't' || d.k === 'a') && typeof d.id === 'string' && Number.isFinite(d.x) && Number.isFinite(d.z))
+          out[`${d.k}:${d.id}`] = { x: d.x!, y: Number.isFinite(d.y) ? d.y! : 0, z: d.z! }
+      }
     }
     return out
   }, [peers])

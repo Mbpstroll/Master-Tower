@@ -13,23 +13,22 @@ const EnemyIcon = () => (
   </span>
 )
 import type { LabelRefs } from '../scene/Labels'
-import type { Selection } from '../scene/Scene'
 
 interface Props {
   tokens: Token[]
-  sel: Selection
+  selKeys: ReadonlySet<string> // tokens selecionados ('t:<id>')
   labelRefs: LabelRefs
   extraBars: (t: Token) => SheetBar[] // barras extras da ficha (Proteção, Sanidade...); inimigo não tem
 }
 
-export default function TokenLabels({ tokens, sel, labelRefs, extraBars }: Props) {
+export default function TokenLabels({ tokens, selKeys, labelRefs, extraBars }: Props) {
   return (
     <div className="labels" aria-hidden="true">
       {tokens.map(t => {
         const hp = Math.max(0, Math.min(1, t.hp / t.hpMax)), mp = Math.max(0, Math.min(1, t.mp / t.mpMax))
         return (
           <div key={t.id} ref={el => { if (el) labelRefs.current[t.id] = el; else delete labelRefs.current[t.id] }}
-            className={`tag ${isEnemy(t) ? 'enemy' : ''} ${hp === 0 ? 'down' : ''} ${sel?.id === t.id ? 'sel' : ''}`}>
+            className={`tag ${isEnemy(t) ? 'enemy' : ''} ${hp === 0 ? 'down' : ''} ${selKeys.has(`t:${t.id}`) ? 'sel' : ''}`}>
             {isEnemy(t) && <EnemyIcon />}
             <div className="tag-name">{t.name}</div>
             {/* barras extras acima da vida */}

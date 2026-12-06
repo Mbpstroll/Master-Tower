@@ -311,7 +311,7 @@ export function useSession(baseRt: Runtime) {
   }, [hostApply])
 
   // arrasto ao vivo (só visual, vai na presença)
-  const setDrag = useCallback((d: DragPresence | null) => { roomRef.current?.presence({ drag: d }).catch(() => {}) }, [])
+  const setDrag = useCallback((d: DragPresence[] | null) => { roomRef.current?.presence({ drag: d }).catch(() => {}) }, [])
 
   return {
     phase, error, role, code, state, peers, connected, saveErr, rev, direct,

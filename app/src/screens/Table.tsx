@@ -2,7 +2,8 @@
 // Toda mudança na mesa sai daqui como uma ação: session.dispatch({ type, ... }).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Canvas } from '@react-three/fiber'
-import Scene, { type ControlsRef, type GroundFn, type Selection } from '../scene/Scene'
+import Scene, { type ControlsRef, type GroundFn } from '../scene/Scene'
+import { pointerHit, selKey, type Moving, type Picked, type ProjectRef } from '../scene/selection'
 import type { LabelRefs } from '../scene/Labels'
 import { newId, tokenDefaults } from '../table/state'
 import { uploadGlb, uploadMapImage, uploadPortrait } from '../assets/claudeSource'
@@ -34,11 +35,19 @@ const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.c
 
 export default function Table({ rt, session }: { rt: Runtime; session: Session }) {
   const { state, isHost, peers, code, dispatch } = session
-  const [sel, setSel] = useState<Selection>(null)
+  // seleção: um ou vários itens (caixa de seleção, Shift + clique). É só deste navegador.
+  const [picked, setPicked] = useState<Picked[]>([])
   const [newTok, setNewTok] = useState(false) // formulário de "+ Token" aberto
   const [sheetFor, setSheetFor] = useState<string | null>(null) // id do token com a ficha aberta
-  // selecionar um token ou objeto na mesa fecha o formulário
-  const pick = useCallback((s: Selection) => { setSel(s); if (s) setNewTok(false) }, [])
+  const clearSel = useCallback(() => setPicked([]), [])
+  // clique num item: seleciona só ele; com Shift, soma ou tira da seleção. Fecha o formulário de "+ Token"
+  const pick = useCallback((s: Picked, shift: boolean) => {
+    setNewTok(false)
+    setPicked(cur => {
+      if (!shift) return [s]
+      return cur.some(c => selKey(c) === selKey(s)) ? cur.filter(c => selKey(c) !== selKey(s)) : [...cur, s]
+    })
+  }, [])
   const [toolPick, setToolPick] = useState<Tool>('select') // ferramenta da barra (só deste navegador)
   const narrow = useNarrow()
   const tool: Tool = narrow ? 'select' : toolPick
@@ -46,7 +55,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const setTool = useCallback((t: Tool) => {
     setToolPick(t)
     // Mover não mexe em nada: fecha o painel aberto e tira o cursor de "agarrar" que ficou do token
-    if (t !== 'select') { setSel(null); document.body.style.cursor = '' }
+    if (t !== 'select') { setPicked([]); document.body.style.cursor = '' }
   }, [])
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
@@ -61,23 +70,77 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   const live = useLivePositions(state, peers)
   const { tokens, assets } = live
+  // a seleção só guarda o que ainda existe na mesa
+  const selected = picked.filter(p => (p.type === 'token' ? state?.tokens : state?.assets)?.some(i => i.id === p.id))
+  const selKeys = new Set(selected.map(selKey))
+  const sel = selected.length === 1 ? selected[0] : null // painel só abre com um item
 
   useEffect(() => { if (code) history.replaceState(null, '', '#' + code) }, [code])
 
   const say = useCallback((msg: string) => { setToast(msg); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(null), 4500) }, [])
   const onError = useCallback(() => say('Não consegui abrir esse arquivo 3D. Use um .glb sem compressão Draco.'), [say])
 
-  // ---- arrastar e soltar ----
-  const onDrag = useCallback((k: 't' | 'a', id: string, pos: Pos | null) => {
-    live.setLocal(`${k}:${id}`, pos)
-    session.setDrag(pos ? { k, id, x: pos.x, y: pos.y, z: pos.z } : null)
+  // ---- arrastar e soltar (um item ou o grupo selecionado) ----
+  const previewKeys = useRef<string[]>([])
+  const onPreview = useCallback((items: Moving[]) => {
+    const keys = items.map(m => `${m.k}:${m.id}`)
+    for (const k of previewKeys.current) if (!keys.includes(k)) live.setLocal(k, null)
+    for (const m of items) live.setLocal(`${m.k}:${m.id}`, m.pos)
+    previewKeys.current = keys
+    session.setDrag(items.length ? items.map(m => ({ k: m.k, id: m.id, x: m.pos.x, y: m.pos.y, z: m.pos.z })) : null)
   }, [live, session])
-  const onDrop = useCallback((k: 't' | 'a', id: string, pos: Pos) => {
-    dispatch(k === 't' ? { type: 'moveToken', id, pos } : { type: 'moveAsset', id, pos })
-    if (!isHost) live.markPending(`${k}:${id}`, pos)
-    live.setLocal(`${k}:${id}`, null)
-    session.setDrag(null)
-  }, [dispatch, isHost, live, session])
+  const onDrop = useCallback((items: Moving[]) => {
+    // uma ação por item, na ordem que a cena mandou (quem vai na frente primeiro)
+    for (const { k, id, pos } of items) {
+      dispatch(k === 't' ? { type: 'moveToken', id, pos } : { type: 'moveAsset', id, pos })
+      if (!isHost) live.markPending(`${k}:${id}`, pos)
+    }
+    onPreview([])
+  }, [dispatch, isHost, live, onPreview])
+
+  // ---- caixa de seleção (Selecionar, botão esquerdo no vazio, só mouse) ----
+  const projRef: ProjectRef = useRef(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; shift: boolean } | null>(null)
+  const boxPt = (e: React.PointerEvent) => {
+    const r = stageRef.current!.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top }
+  }
+  const onStageDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const onItem = pointerHit.current
+    pointerHit.current = false
+    if (!selecting || e.button !== 0 || e.pointerType !== 'mouse' || onItem) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const p = boxPt(e)
+    setBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, shift: e.shiftKey })
+  }
+  const onStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!box) return
+    const p = boxPt(e)
+    setBox({ ...box, x1: p.x, y1: p.y })
+  }
+  const onStageUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!box) return
+    const b = box
+    setBox(null)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+    const [l, r] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [t, bt] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)]
+    if (r - l < 5 && bt - t < 5) { if (!b.shift) clearSel(); return } // clique no vazio
+    const proj = projRef.current
+    if (!proj) return
+    // conta a base do item (o meio do disco do token): o jogador pega só tokens, o mestre pega objetos também
+    const inside = (it: Pos) => { const q = proj({ x: it.x, y: it.y + 0.3, z: it.z }); return !!q && q.x >= l && q.x <= r && q.y >= t && q.y <= bt }
+    const found: Picked[] = [
+      ...tokens.filter(inside).map(it => ({ type: 'token' as const, id: it.id })),
+      ...(isHost ? assets.filter(inside).map(it => ({ type: 'asset' as const, id: it.id })) : []),
+    ]
+    setNewTok(false)
+    setPicked(cur => {
+      if (!b.shift) return found
+      const have = new Set(cur.map(selKey))
+      return [...cur, ...found.filter(f => !have.has(selKey(f)))]
+    })
+  }
 
   // mestre: reassenta tudo no chão quando o mapa carrega ou muda de escala
   const onSettle = useCallback((groundY: GroundFn) => {
@@ -94,10 +157,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const sheetToken = sheetFor ? state?.tokens.find(t => t.id === sheetFor && t.kind === 'player') : null
 
   const removeSel = useCallback(() => {
-    if (!sel || !isHost) return
-    dispatch({ type: 'remove', kind: sel.type, id: sel.id })
-    setSel(null)
-  }, [sel, isHost, dispatch])
+    if (!selected.length || !isHost) return
+    for (const it of selected) dispatch({ type: 'remove', kind: it.type, id: it.id })
+    setPicked([])
+  }, [selected, isHost, dispatch])
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -109,8 +172,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         const t = toolForKey(e.key, isHost)
         if (t) { setTool(t); return }
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && sel && isHost) removeSel()
-      if (e.key === 'Escape') setSel(null)
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length && isHost) removeSel()
+      if (e.key === 'Escape') setPicked([])
       if (asset && isHost && (e.key === 'q' || e.key === 'e')) dispatch({ type: 'patchAsset', id: asset.id, patch: { rot: (asset.rot || 0) + (e.key === 'q' ? 1 : -1) * Math.PI / 4 } })
     }
     window.addEventListener('keydown', k)
@@ -143,7 +206,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     if (src) dispatch({ type: 'setMap', map: { kind: 'image', src, name: f.name.slice(0, 60), scale: 1 } })
   }
   // "+ Token" abre o formulário; o token só entra na mesa no "Adicionar"
-  const openNewToken = () => { setSel(null); setNewTok(true) }
+  const openNewToken = () => { setPicked([]); setNewTok(true) }
   const addToken = async (init: TokenInit, image: File | null) => {
     let img: string | null = null
     if (image) {
@@ -153,12 +216,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     const id = newId('t')
     dispatch({ type: 'addToken', id, init: { ...init, img } })
     setNewTok(false)
-    setSel({ type: 'token', id })
+    setPicked([{ type: 'token', id }])
   }
   const addAsset = (kind: TableAsset['kind'], name: string, src?: AssetRef) => {
     const id = newId('a')
     dispatch({ type: 'addAsset', id, kind, name, src })
-    setSel({ type: 'asset', id })
+    setPicked([{ type: 'asset', id }])
   }
   const onAssetGlb = async (f: File) => {
     if (!glbOk(f)) return
@@ -186,12 +249,16 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
-      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => { if (selecting) setSel(null) }}>
-        <Scene {...{ map: state.map, tokens, assets, sel, setSel: pick, snap, showGrid, controlsRef, onError, labelRefs, onDrag, onDrop }}
+      <div className="stage" ref={stageRef} onPointerDown={onStageDown} onPointerMove={onStageMove} onPointerUp={onStageUp} onPointerCancel={() => setBox(null)}>
+      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
+        onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} />
       </Canvas>
+      {box && <div className="marquee" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} />}
+      </div>
 
-      <TokenLabels tokens={tokens} sel={sel} labelRefs={labelRefs}
+      <TokenLabels tokens={tokens} selKeys={selKeys} labelRefs={labelRefs}
         extraBars={t => (t.kind === 'player' ? (state.sheets?.[t.id] ?? blankSheet).bars : [])} />
 
       <header className="top">
@@ -204,6 +271,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           }}>Copiar</button>
         </span>
         <span className="pill system-pill">{getSystem(state.system).short}</span>
+        {selected.length > 1 && <span className="pill sel-count">{selected.length} selecionados</span>}
         <span className={`pill ${session.connected ? '' : 'off'}`}>{session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? 'Sem conexão com o mestre' : 'Reconectando…'} <span className="ver">v{session.rev}</span></span>
       </header>
 
@@ -226,11 +294,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           patch={p => dispatch({ type: 'patchToken', id: token.id, patch: p })}
           extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : []}
           patchBar={(id, p) => dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'patch', list: 'bars', id, patch: p } })}
-          onPortrait={onPortrait} onOpenSheet={() => setSheetFor(token.id)} onRemove={removeSel} onClose={() => setSel(null)} />
+          onPortrait={onPortrait} onOpenSheet={() => setSheetFor(token.id)} onRemove={removeSel} onClose={clearSel} />
       )}
       {asset && isHost && (
         <AssetInspector asset={asset} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}
-          onRemove={removeSel} onClose={() => setSel(null)} />
+          onRemove={removeSel} onClose={clearSel} />
       )}
 
       <ChatPanel log={state.log} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} open={chatOpen} setOpen={setChatOpen} />
@@ -239,7 +307,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <footer className="hint">
         {selecting
-          ? <>Arraste tokens{isHost ? ' e objetos' : ''} · botão esquerdo no vazio gira a câmera · direito move · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}</>
+          ? <>Esquerdo no vazio faz a caixa de seleção · Shift soma · arraste tokens{isHost ? ' e objetos' : ''} · direito move a câmera · meio gira · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}</>
           : <>Mover: botão esquerdo arrasta a câmera · direito gira · roda dá zoom · tokens{isHost ? ' e objetos' : ''} travados · V volta pra Selecionar</>}
       </footer>
 

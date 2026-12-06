@@ -7,8 +7,10 @@
 // a sinalização e o TURN passam a ser nossos; aqui só muda a config (signalConfig e iceServers).
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs'
 import { rid } from './ids'
-import type { Db, DocRef, DocSnapshot, Peer as RoomPeer, PeersChange, Presence, Room, RoomMessage, Runtime } from './types'
+import type { Db, DocRef, DocSnapshot, DragPresence, Peer as RoomPeer, PeersChange, Presence, Room, RoomMessage, Runtime } from './types'
 import type { Role } from '../table/types'
+
+const MAX_DRAG = 40 // no máximo tantos itens arrastados juntos na presença
 
 // ---- config ----
 const ID_PREFIX = 'mastertower-'
@@ -59,9 +61,15 @@ function cleanPresence(p: unknown): Presence {
   if (typeof o.nick === 'string') out.nick = o.nick.slice(0, 30)
   if (o.role === 'mestre' || o.role === 'jogador') out.role = o.role
   if (typeof o.joinedAt === 'number') out.joinedAt = o.joinedAt
-  const d = o.drag as Record<string, unknown> | null | undefined
-  if (d && (d.k === 't' || d.k === 'a') && typeof d.id === 'string' && [d.x, d.y, d.z].every(n => typeof n === 'number' && Number.isFinite(n)))
-    out.drag = { k: d.k, id: d.id.slice(0, 64), x: d.x as number, y: d.y as number, z: d.z as number }
+  if (Array.isArray(o.drag)) {
+    const drag: DragPresence[] = []
+    for (const it of o.drag.slice(0, MAX_DRAG)) {
+      const d = it && typeof it === 'object' ? (it as Record<string, unknown>) : {}
+      if ((d.k === 't' || d.k === 'a') && typeof d.id === 'string' && [d.x, d.y, d.z].every(n => typeof n === 'number' && Number.isFinite(n)))
+        drag.push({ k: d.k, id: d.id.slice(0, 64), x: d.x as number, y: d.y as number, z: d.z as number })
+    }
+    if (drag.length) out.drag = drag
+  }
   return out
 }
 

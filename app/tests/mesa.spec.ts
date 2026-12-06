@@ -2,7 +2,7 @@
 // Rodar com `npm test` em app/. Prints de cada cenário ficam em tests/output/.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, savedTokens, tagPos, tagText, hpText } from './helpers'
+import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, savedState, savedTokens, tagPos, tagText, hpText } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -271,6 +271,95 @@ test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }
   check('no celular a barra some', (await player.locator('.toolbar').count()) === 0)
   await player.keyboard.press('h')
   check('no celular a tecla H não troca nada', (await player.locator('.app.tool-select').count()) === 1)
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('caixa de seleção e mover em grupo', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const base = async (page: typeof host, name: string) => { const [x, y] = await tagPos(page, name); return [x + 52, y + 100] }
+  const count = async (page: typeof host) => (await page.locator('.sel-count').count()) ? parseInt(await page.locator('.sel-count').innerText()) : 0
+  const box = async (page: typeof host, from: number[], to: number[], shift = false) => {
+    if (shift) await page.keyboard.down('Shift')
+    await page.mouse.move(from[0], from[1]); await page.mouse.down()
+    for (let i = 1; i <= 8; i++) { await page.mouse.move(from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8); await page.waitForTimeout(30) }
+    await page.mouse.up()
+    if (shift) await page.keyboard.up('Shift')
+    await page.waitForTimeout(300)
+  }
+
+  // caixa em volta de Kira, Thalos e Bram (começando no chão vazio embaixo à direita)
+  const pts = await Promise.all(['Kira', 'Thalos', 'Bram'].map(n => base(player, n)))
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1])
+  const corner = [Math.max(...xs) + 45, Math.max(...ys) + 45], other = [Math.min(...xs) - 45, Math.min(...ys) - 30]
+  await player.mouse.move(corner[0], corner[1]); await player.mouse.down()
+  await player.mouse.move((corner[0] + other[0]) / 2, (corner[1] + other[1]) / 2)
+  check('a caixa aparece enquanto arrasta', (await player.locator('.marquee').count()) === 1)
+  await player.mouse.move(other[0], other[1]); await player.mouse.up()
+  await player.waitForTimeout(300)
+  check('caixa seleciona os 3 tokens dentro dela', (await count(player)) === 3, String(await count(player)))
+  check('etiquetas dos 3 ficam marcadas', (await player.locator('.tag.sel').count()) === 3)
+  check('com vários selecionados o painel não abre', (await player.locator('.panel.right').count()) === 0)
+  check('mestre não vê a seleção do jogador', (await count(host)) === 0)
+  await player.screenshot({ path: path.join(OUT, 'caixa_selecao.png') })
+
+  // arrastar um deles leva o grupo junto (mestre vê ao vivo)
+  const before = await savedTokens(host)
+  const hostThalos = await tagPos(host, 'Thalos')
+  await dragToken(player, 'Kira', { dx: -14, dy: 8, release: false })
+  await host.waitForTimeout(800)
+  check('mestre vê o grupo andando ao vivo', !samePoint(hostThalos, await tagPos(host, 'Thalos')))
+  await player.mouse.up()
+  await player.waitForTimeout(1800)
+  const after = await savedTokens(host)
+  const d = (n: string) => { const a = before.find(t => t.name === n)!, b = after.find(t => t.name === n)!; return [b.x - a.x, b.z - a.z] }
+  const [dk, dt, db, da] = [d('Kira'), d('Thalos'), d('Bram'), d('Aria')]
+  check('os 3 andaram o mesmo tanto', dk[0] !== 0 || dk[1] !== 0 ? dk.join() === dt.join() && dk.join() === db.join() : false, `Kira ${dk} Thalos ${dt} Bram ${db}`)
+  check('quem não estava selecionado ficou parado', da[0] === 0 && da[1] === 0)
+  const spots = after.map(t => `${t.x},${t.z}`)
+  check('nenhum token empilhado depois do grupo', new Set(spots).size === spots.length)
+
+  // Shift + clique soma e tira; clique no vazio limpa
+  let [ax, ay] = await base(player, 'Aria')
+  await player.keyboard.down('Shift'); await player.mouse.click(ax, ay); await player.keyboard.up('Shift')
+  await player.waitForTimeout(300)
+  check('Shift + clique soma à seleção', (await count(player)) === 4, String(await count(player)))
+  await player.keyboard.down('Shift'); await player.mouse.click(ax, ay); await player.keyboard.up('Shift')
+  await player.waitForTimeout(300)
+  check('Shift + clique de novo tira da seleção', (await count(player)) === 3)
+  await player.mouse.click(corner[0] + 60, corner[1] + 40)
+  await player.waitForTimeout(300)
+  check('clique no vazio limpa a seleção', (await count(player)) === 0 && (await player.locator('.tag.sel').count()) === 0)
+
+  // botão direito arrasta a câmera; nenhum token sai do lugar
+  const st0 = await savedTokens(host), tag0 = await tagPos(player, 'Aria')
+  await player.mouse.move(corner[0] + 60, corner[1] + 40); await player.mouse.down({ button: 'right' })
+  for (let i = 1; i <= 10; i++) { await player.mouse.move(corner[0] + 60 - i * 12, corner[1] + 40 - i * 5); await player.waitForTimeout(30) }
+  await player.mouse.up({ button: 'right' })
+  await player.waitForTimeout(800)
+  check('botão direito move a câmera', !samePoint(tag0, await tagPos(player, 'Aria')))
+  check('botão direito não mexe em token', JSON.stringify(st0.map(t => [t.x, t.z])) === JSON.stringify((await savedTokens(host)).map(t => [t.x, t.z])))
+
+  // jogador: caixa grande pega só tokens (objetos ficam de fora)
+  const vw = 1280, vh = 800
+  await box(player, [940, vh - 30], [290, 70])
+  const pn = await count(player), ntok = (await savedTokens(host)).length
+  check('caixa do jogador pega só tokens', pn > 0 && pn <= ntok, `${pn} selecionados, ${ntok} tokens`)
+  await player.keyboard.press('Escape')
+  check('Esc limpa a seleção', (await count(player)) === 0)
+
+  // mestre: caixa grande pega tokens e objetos; Delete apaga todos os selecionados
+  const s0 = await savedState(host) as unknown as { tokens: unknown[]; assets: unknown[] }
+  await box(host, [940, vh - 30], [290, 70])
+  const hn = await count(host)
+  check('caixa do mestre pega tokens e objetos', hn > s0.tokens.length - 2 && hn > 6, `${hn} selecionados (${s0.tokens.length} tokens, ${s0.assets.length} objetos)`)
+  await host.screenshot({ path: path.join(OUT, 'caixa_mestre.png') })
+  await host.keyboard.press('Delete')
+  await host.waitForTimeout(1200)
+  const s1 = await savedState(host) as unknown as { tokens: unknown[]; assets: unknown[] }
+  const gone = s0.tokens.length + s0.assets.length - s1.tokens.length - s1.assets.length
+  check('Delete apaga todos os selecionados', gone === hn, `${gone} de ${hn}`)
+  void vw
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
