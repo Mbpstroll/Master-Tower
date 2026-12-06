@@ -304,3 +304,57 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
   check('direta: sem erros de JavaScript', !errors.length, errors.join('; '))
   for (const c of [H.ctx, A.ctx, B.ctx]) await c.close()
 })
+
+test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ browser }) => {
+  const H = await openDirect(browser)
+  const host = H.page
+  await host.fill('.field input', 'Mestre')
+  await host.click('text=Criar mesa nova')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  const P = await openDirect(browser, '#' + code)
+  const player = P.page
+  await joinAs(player, 'Ana')
+  await player.waitForSelector('.tag', { timeout: 20000 })
+  await player.waitForTimeout(1000)
+  const pill = player.locator('.pill.off')
+  const people = (p: Page) => p.locator('.people li').count()
+
+  // 1) mestre sai e volta logo pelo "Retomar mesa" (código já preenchido): o jogador volta sozinho
+  await host.click('text=Sair da mesa')
+  check('jogador percebe que o mestre saiu', await until(async () => (await pill.count()) === 1))
+  check('e avisa que está tentando voltar', (await pill.innerText()).includes('tentando voltar'), await pill.innerText())
+  check('"Retomar mesa" já vem com o código', (await host.locator('input[aria-label="Código da mesa pra retomar"]').inputValue()) === code)
+  await host.click('text=Retomar mesa')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  check('jogador reconecta sozinho, sem recarregar', await until(async () => (await pill.count()) === 0, 15000))
+  check('os dois se veem na lista de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 8000),
+    `mestre ${await people(host)}, jogador ${await people(player)}`)
+  // mexer token depois de voltar: o do jogador chega no mestre e o do mestre chega no jogador
+  const h0 = await tagPos(host, 'Aria')
+  await dragToken(player, 'Aria')
+  check('movimento do jogador chega no mestre', await until(async () => !samePoint(h0, await tagPos(host, 'Aria'))))
+  const p0 = await tagPos(player, 'Bram')
+  await dragToken(host, 'Bram')
+  check('movimento do mestre chega no jogador', await until(async () => !samePoint(p0, await tagPos(player, 'Bram'))))
+  check('mesma versão da mesa nos dois', await until(async () => (await host.locator('.ver').innerText()) === (await player.locator('.ver').innerText())))
+
+  // 2) mestre fica fora mais tempo que o limite (encurtado no teste): aparece "Reconectar"
+  await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 5000 })
+  await host.click('text=Sair da mesa')
+  const btn = player.locator('button.reconnect')
+  check('sem "Reconectar" enquanto ainda tenta', await until(async () => (await pill.count()) === 1) && (await btn.count()) === 0)
+  check('depois do limite, desiste e mostra "Reconectar"', await until(async () => (await btn.count()) === 1, 15000))
+  check('e para de dizer que está tentando', !(await pill.innerText()).includes('tentando'), await pill.innerText())
+  await player.screenshot({ path: path.join(OUT, 'reconectar.png') })
+  await host.click('text=Retomar mesa')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  await host.waitForTimeout(1500)
+  check('sem clicar, continua desconectado', (await btn.count()) === 1)
+  await btn.click({ timeout: 8000 })
+  check('"Reconectar" traz o jogador de volta', await until(async () => (await pill.count()) === 0 && (await btn.count()) === 0, 15000))
+  check('e os dois se veem de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 8000))
+  const errors = [...H.errors, ...P.errors]
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  for (const c of [H.ctx, P.ctx]) await c.close()
+})

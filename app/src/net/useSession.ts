@@ -36,7 +36,7 @@ const KEEP_EVERY = 30000 // reenvio de segurança da mesa inteira
 const SYNC_GAP = 1500 // jogador pede a mesa inteira no máximo uma vez nesse intervalo
 
 // números da rede pros testes (quanto o mestre mandou de cada tipo) e gancho pra simular perda
-type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState; emit?: (topic: string, data: unknown) => void }
+type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState; emit?: (topic: string, data: unknown) => void; retryFor?: number }
 const netStats = (): NetStats => {
   const w = globalThis as unknown as { __mesaNet?: NetStats }
   return (w.__mesaNet ||= { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0, dropNextAct: false })
@@ -87,6 +87,7 @@ export function useSession(baseRt: Runtime) {
   const [state, setState] = useState<TableState | null>(null)
   const [peers, setPeers] = useState<Peer[]>([])
   const [connected, setConnected] = useState(true)
+  const [gaveUp, setGaveUp] = useState(false) // jogador na conexão direta desistiu de voltar sozinho (mostra "Reconectar")
   const [saveErr, setSaveErr] = useState<string | null>(null)
   const [rev, setRev] = useState(0)
   const [direct, setDirect] = useState(false) // conexão direta (WebRTC) ou o transporte padrão
@@ -227,6 +228,16 @@ export function useSession(baseRt: Runtime) {
       stateRef.current = d; setState(d); setRev(r); setError(null)
       netStats().state = d
     }
+    // voltou a falar com o mestre depois de cair: a mesa dele é a que vale, mesmo com versão menor
+    // (ele pode ter recarregado de um salvamento um pouco anterior), e peço a mesa inteira na hora
+    let wasDown = false
+    cleanup.current.push(room.onConnection(c => {
+      if (!c) { wasDown = true; return }
+      if (!wasDown) return
+      wasDown = false
+      lastRev.v = -1; lastSync = 0
+      askSync()
+    }))
     // ação do mestre: aplica na cópia daqui se for exatamente a próxima versão
     cleanup.current.push(room.on('act', msg => {
       const parsed = ActSchema.safeParse(msg.data)
@@ -290,6 +301,7 @@ export function useSession(baseRt: Runtime) {
       await room.presence({ nick: nickRef.current, role: asRole, joinedAt: Date.now(), color: personColor(nickRef.current) })
       cleanup.current.push(room.onPeers(ch => setPeers(ch.peers)))
       cleanup.current.push(room.onConnection(c => setConnected(c)))
+      if (room.onGaveUp) cleanup.current.push(room.onGaveUp(g => setGaveUp(g)))
       const doc = rt.db.doc<TableState>('mesas/' + theCode)
       docRef.current = doc
       if (asRole === 'mestre') await startHost(room, doc, system)
@@ -363,7 +375,8 @@ export function useSession(baseRt: Runtime) {
   }, [])
 
   return {
-    phase, error, role, code, state, peers, connected, saveErr, rev, direct,
+    phase, error, role, code, state, peers, connected, saveErr, rev, direct, gaveUp,
+    reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
     setRuler, ping, look, onPing, onLook, myColor,

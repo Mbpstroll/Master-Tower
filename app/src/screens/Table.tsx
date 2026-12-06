@@ -355,7 +355,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         </span>
         <span className="pill system-pill">{getSystem(state.system).short}</span>
         {selected.length > 1 && <span className="pill sel-count">{selected.length} selecionados</span>}
-        <span className={`pill ${session.connected ? '' : 'off'}`}>{session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? 'Sem conexão com o mestre' : 'Reconectando…'} <span className="ver">v{session.rev}</span></span>
+        <span className={`pill ${session.connected ? '' : 'off'}`}>
+          {session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? (session.gaveUp ? 'Sem conexão com o mestre' : 'Sem conexão com o mestre · tentando voltar…') : 'Reconectando…'} <span className="ver">v{session.rev}</span>
+        </span>
+        {!session.connected && session.gaveUp && <button className="btn sm reconnect" onClick={session.reconnect}>Reconectar</button>}
       </header>
 
       {!narrow && <Toolbar tool={tool} setTool={setTool} isHost={isHost} />}

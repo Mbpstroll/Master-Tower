@@ -94,8 +94,11 @@ function openPeer(id: string | undefined, role: Role): Promise<Peer> {
   return new Promise((resolve, reject) => {
     const peer = id ? new Peer(id, peerOptions()) : new Peer(peerOptions())
     const timer = setTimeout(() => { peer.destroy(); reject(fail('O servidor de conexão não respondeu. Tente de novo em alguns segundos.')) }, CONNECT_TIMEOUT)
-    peer.once('open', () => { clearTimeout(timer); resolve(peer) })
-    peer.once('error', e => { clearTimeout(timer); peer.destroy(); reject(peerError(e, role)) })
+    // o "erro desliga tudo" só vale até abrir: depois, um erro (ex: "mestre não encontrado" enquanto
+    // o jogador tenta voltar) não pode derrubar a conexão de quem já está na mesa
+    const onErr = (e: unknown) => { clearTimeout(timer); peer.destroy(); reject(peerError(e, role)) }
+    peer.once('open', () => { clearTimeout(timer); peer.off('error', onErr); resolve(peer) })
+    peer.once('error', onErr)
   })
 }
 
@@ -165,6 +168,7 @@ async function hostRoom(code: string): Promise<Room> {
     conn.on('close', gone)
     conn.on('error', gone)
   })
+  peer.on('error', () => {}) // erro de uma conexão de jogador não derruba a mesa
   // perder a sinalização não derruba quem já está conectado; tenta voltar pra aceitar gente nova
   peer.on('disconnected', () => { setTimeout(() => { if (!peer.destroyed) peer.reconnect() }, 2000) })
 
@@ -181,40 +185,118 @@ async function hostRoom(code: string): Promise<Room> {
 }
 
 // ---- jogador: uma conexão só, com o mestre ----
+// Se a conexão cai (mestre saiu, recarregou a página, internet caiu), o jogador tenta voltar sozinho
+// a cada RETRY_EVERY por até RETRY_FOR (3 min, pedido do Miguel). Depois desiste e a tela mostra "Reconectar".
+const RETRY_EVERY = 3000
+const RETRY_FOR = 3 * 60 * 1000
+// teste: encurta o tempo até desistir (globalThis.__mesaNet.retryFor)
+const retryFor = () => {
+  const v = (globalThis as unknown as { __mesaNet?: { retryFor?: unknown } }).__mesaNet?.retryFor
+  return typeof v === 'number' && v > 0 ? v : RETRY_FOR
+}
+const ATTEMPT_MAX = 9000 // uma tentativa lenta (internet) tem esse tempo pra abrir antes de ser trocada
+const CONN_OPTS = { reliable: true, serialization: 'json' } as const
+
 async function playerRoom(code: string): Promise<Room> {
   const peer = await openPeer(undefined, 'jogador')
   const me = peer.id
   const b = roomBase('mesa-' + code, me)
-  const conn = await new Promise<DataConnection>((resolve, reject) => {
-    const c = peer.connect(ID_PREFIX + code, { reliable: true, serialization: 'json' })
+  const hostId = ID_PREFIX + code
+  let conn = await new Promise<DataConnection>((resolve, reject) => {
+    const c = peer.connect(hostId, CONN_OPTS)
+    const onErr = (e: unknown) => { clearTimeout(timer); peer.destroy(); reject(peerError(e, 'jogador')) }
     const timer = setTimeout(() => { peer.destroy(); reject(fail('O mestre não respondeu. Pode ser a rede bloqueando a conexão direta (o retransmissor ainda não está ligado).')) }, CONNECT_TIMEOUT)
-    c.once('open', () => { clearTimeout(timer); resolve(c) })
-    peer.once('error', e => { clearTimeout(timer); peer.destroy(); reject(peerError(e, 'jogador')) })
+    // o erro da entrada só vale até entrar: depois, "mestre não encontrado" é normal enquanto ele está fora
+    c.once('open', () => { clearTimeout(timer); peer.off('error', onErr); resolve(c) })
+    peer.once('error', onErr)
   })
+  // erros das tentativas de volta não derrubam nada; "mestre não encontrado" encerra a tentativa atual
+  peer.on('error', e => { if (e && typeof e === 'object' && 'type' in e && e.type === 'peer-unavailable') attemptDead = true })
+
   let up = true
+  let gaveUp = false
+  const gaveUpCbs = new Set<(g: boolean) => void>()
   const setUp = (v: boolean) => {
     if (up === v) return
     up = v
     if (!v) for (const id of Object.keys(b.others)) b.drop(id) // sem o mestre, o jogador não sabe mais quem está na mesa
     b.connCbs.forEach(f => f(v))
   }
-  const hostId = ID_PREFIX + code
-  conn.on('data', d => {
-    if (!isWire(d)) return
-    if (d.t === 'ev' && d.from) b.deliver(d.from, d.topic, d.data)
-    else if (d.t === 'pr' && d.from && d.from !== me) b.setPresence(d.from, cleanPresence(d.p))
-    else if (d.t === 'bye') { b.drop(d.from); if (d.from === hostId) setUp(false) } // o mestre fechou a mesa
-  })
-  conn.on('close', () => setUp(false))
-  conn.on('error', () => setUp(false))
-  // o canal de dados demora pra notar que o mestre sumiu (página fechada de repente, internet caiu);
-  // o estado da conexão (ICE) percebe em poucos segundos
-  const pc = conn.peerConnection
-  pc?.addEventListener('iceconnectionstatechange', () => {
-    const st = pc.iceConnectionState
-    if (st === 'disconnected' || st === 'failed' || st === 'closed') setUp(false)
-    else if (st === 'connected' || st === 'completed') setUp(conn.open)
-  })
+  const setGaveUp = (v: boolean) => { if (gaveUp !== v) { gaveUp = v; gaveUpCbs.forEach(f => f(v)) } }
+
+  // liga uma conexão: só a atual (conn) conta, uma antiga que ainda mande algo é ignorada
+  const wire = (c: DataConnection) => {
+    c.on('data', d => {
+      if (c !== conn || !isWire(d)) return
+      if (d.t === 'ev' && d.from) b.deliver(d.from, d.topic, d.data)
+      else if (d.t === 'pr' && d.from && d.from !== me) b.setPresence(d.from, cleanPresence(d.p))
+      else if (d.t === 'bye') { b.drop(d.from); if (d.from === hostId) lost() } // o mestre fechou a mesa
+    })
+    c.on('close', () => { if (c === conn) lost() })
+    c.on('error', () => { if (c === conn) lost() })
+    // o canal de dados demora pra notar que o mestre sumiu (página fechada de repente, internet caiu);
+    // o estado da conexão (ICE) percebe em poucos segundos
+    const pc = c.peerConnection
+    pc?.addEventListener('iceconnectionstatechange', () => {
+      if (c !== conn) return
+      const st = pc.iceConnectionState
+      if (st === 'disconnected' || st === 'failed' || st === 'closed') lost()
+      else if ((st === 'connected' || st === 'completed') && c.open) { stopRetry(); setUp(true) }
+    })
+  }
+
+  // ---- tentativas de volta ----
+  let retrying = false
+  let giveUpAt = 0
+  let tryTimer: ReturnType<typeof setTimeout> | null = null
+  let attempt: DataConnection | null = null
+  let attemptAt = 0
+  let attemptDead = false
+  const stopRetry = () => {
+    retrying = false
+    if (tryTimer) { clearTimeout(tryTimer); tryTimer = null }
+    if (attempt && attempt !== conn) attempt.close()
+    attempt = null
+  }
+  const tryOnce = () => {
+    tryTimer = null
+    if (!retrying || peer.destroyed) return
+    if (Date.now() >= giveUpAt) { stopRetry(); setGaveUp(true); return }
+    if (peer.disconnected) { try { peer.reconnect() } catch { /* ainda voltando pro servidor de sinalização */ } }
+    // tentativa ainda abrindo (e o servidor não disse que o mestre está fora): espera mais um pouco
+    if (attempt && !attemptDead && Date.now() - attemptAt < ATTEMPT_MAX) { tryTimer = setTimeout(tryOnce, RETRY_EVERY); return }
+    tryTimer = setTimeout(tryOnce, RETRY_EVERY) // a próxima já fica marcada, aconteça o que acontecer aqui
+    if (attempt && attempt !== conn) attempt.close()
+    // sem o servidor de sinalização o PeerJS não abre conexão (devolve nada ou dá erro): fica pra próxima
+    let c: DataConnection | undefined
+    try { c = peer.connect(hostId, CONN_OPTS) } catch { c = undefined }
+    if (!c) { attempt = null; return }
+    attempt = c; attemptAt = Date.now(); attemptDead = false
+    c.on('error', () => { if (c === attempt) attemptDead = true })
+    c.once('open', () => {
+      if (!c) return
+      if (c !== attempt || peer.destroyed) { c.close(); return }
+      const old = conn
+      conn = c
+      attempt = null
+      stopRetry()
+      wire(c)
+      if (old !== c) old.close()
+      // o mestre esqueceu quem eu era: mando minha presença de novo (ele responde com a de todo mundo)
+      send({ t: 'pr', p: b.mine() })
+      setUp(true)
+    })
+  }
+  const startRetry = () => {
+    if (retrying || peer.destroyed) return
+    retrying = true
+    giveUpAt = Date.now() + retryFor()
+    setGaveUp(false)
+    tryTimer = setTimeout(tryOnce, 500)
+  }
+  function lost() { setUp(false); startRetry() }
+
+  wire(conn)
   const send = (w: Wire) => { if (conn.open) try { conn.send(w) } catch { /* conexão caindo */ } }
   window.addEventListener('beforeunload', () => peer.destroy())
   return {
@@ -223,7 +305,9 @@ async function playerRoom(code: string): Promise<Room> {
     async presence(patch) { send({ t: 'pr', p: b.mergePresence(patch) }) },
     connected: () => up,
     onConnection(fn) { b.connCbs.add(fn); queueMicrotask(() => fn(up)); return () => { b.connCbs.delete(fn) } },
-    async leave() { peer.destroy() },
+    onGaveUp(fn) { gaveUpCbs.add(fn); queueMicrotask(() => fn(gaveUp)); return () => { gaveUpCbs.delete(fn) } },
+    reconnect() { if (!up) { stopRetry(); startRetry() } },
+    async leave() { stopRetry(); peer.destroy() },
   }
 }
 

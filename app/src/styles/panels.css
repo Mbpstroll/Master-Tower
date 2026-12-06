@@ -100,3 +100,5 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 /* Régua e Ping: cursor de mira */
 .app.tool-ruler .stage, .app.tool-ping .stage { cursor: crosshair; }
 .look-here { margin-top: 6px; }
+/* jogador na conexão direta que desistiu de voltar sozinho */
+.btn.reconnect { pointer-events: auto; flex: none; padding: 6px 14px; min-height: 32px; font-size: 13px; background: var(--gold, #f2c14e); color: #1a1410; border-color: transparent; }

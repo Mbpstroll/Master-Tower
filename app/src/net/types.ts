@@ -56,6 +56,10 @@ export interface Room {
   onPeers(fn: (ch: PeersChange) => void): () => void
   connected(): boolean
   onConnection(fn: (connected: boolean) => void): () => void
+  // conexão direta, jogador: depois de tentar voltar por um tempo sem achar o mestre, ele desiste (gaveUp)
+  // e a tela mostra "Reconectar", que chama reconnect() e recomeça as tentativas
+  onGaveUp?(fn: (gaveUp: boolean) => void): () => void
+  reconnect?(): void
   leave(): Promise<void>
 }
 
