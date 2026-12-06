@@ -1,6 +1,6 @@
 // Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
 // e das mensagens que passam pela sala entre mestre e jogadores.
-import type { Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
+import type { Action, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
 import type { SheetOp } from '../sheet/types'
 
 // ---- presença (o que cada pessoa anuncia sobre si) ----
@@ -97,6 +97,8 @@ export interface WireMessages {
   roll: { rid: string; nick: string; dice: DieSides[]; bonus: number; label?: string; target?: number } // jogador -> mestre: pedido de rolagem
   sheet: { tokenId: string; op: SheetOp } // jogador -> mestre: mudança na ficha
   st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
+  act: { rev: number; a: Action } // mestre -> todos: a ação que ele aplicou e que gerou a versão rev (B-44)
+  sync: { rev: number } // jogador -> mestre: "perdi alguma coisa, me manda a mesa inteira" (rev = a última que tenho)
 }
 export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet'
 

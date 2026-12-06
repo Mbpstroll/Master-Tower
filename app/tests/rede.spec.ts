@@ -6,7 +6,7 @@ import path from 'node:path'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, hpText, OUT, readResult, results, samePoint, tagPos } from './helpers'
+import { check, dragToken, hpText, openPair, openSheet, OUT, readResult, results, samePoint, tagPos } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -137,6 +137,21 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   check('código errado avisa que não achou a mesa', (await P3.page.locator('.lobby .warn').innerText()).includes('Não achei a mesa'))
   await P3.page.screenshot({ path: path.join(OUT, 'direta_codigo_errado.png') })
 
+  // B-44 na conexão direta: o jogador não tem banco, então uma ação perdida só se conserta pedindo a mesa inteira
+  await zeroNet(host); await zeroNet(player)
+  await player.evaluate(() => { (globalThis as unknown as { __mesaNet: Net }).__mesaNet.dropNextAct = true })
+  for (let i = 0; i < 2; i++) { // a primeira "se perde", a segunda revela o buraco
+    await host.click('text=+ Token')
+    await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+    await host.waitForTimeout(400)
+  }
+  await player.waitForTimeout(2500)
+  const dn = await net(player), dh = await net(host)
+  // normalmente o jogador pede a mesa; se o reenvio de segurança (30 s) cair bem no meio, ele conserta antes
+  check('direta: mestre mandou a mesa inteira (a pedido do jogador ou no reenvio de segurança)', dh.stCount >= 1, `${dn.syncs} pedidos do jogador, ${dh.stCount} mesas inteiras`)
+  check('direta: jogador se recuperou (mesa idêntica, 9 tokens)', await sameState(host, player) && (await player.locator('.tag').count()) === 9)
+  check('direta: o outro jogador também está igual', await sameState(host, P2.page))
+
   // mestre fecha a página: o jogador fica sabendo
   // (fechar o contexto é como a página sumir de repente, sem dar tchau: o caso mais difícil)
   await H.ctx.close()
@@ -165,4 +180,67 @@ test('tela de entrada fora do Claude: escolha da conexão', async ({ page }) => 
   const w = await page.evaluate(() => document.documentElement.scrollWidth)
   check('celular: nada passa da largura da tela', w <= 390, `${w}px`)
   await page.screenshot({ path: path.join(OUT, 'entrada_conexao_celular.png'), fullPage: true })
+})
+
+// ---- B-44: só a mudança vai pela rede ----
+type Net = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: unknown }
+const net = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: Net }).__mesaNet)
+const zeroNet = (p: Page) => p.evaluate(() => { const n = (globalThis as unknown as { __mesaNet: Net }).__mesaNet; Object.assign(n, { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0 }) })
+// mestre e jogador com a mesa idêntica, campo por campo
+// (ordem dos campos não importa: a conferência do Zod reordena, então compara com as chaves em ordem)
+const canon = (v: unknown): unknown => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, canon(x)])) : v
+const sameState = async (a: Page, b: Page) => JSON.stringify(canon((await net(a)).state)) === JSON.stringify(canon((await net(b)).state))
+
+test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
+  await player.waitForTimeout(800)
+  const fullSize = JSON.stringify((await net(host)).state).length
+  await zeroNet(host); await zeroNet(player)
+
+  // uma rodada normal: mover, editar vida, rolar, ficha, token novo
+  await dragToken(player, 'Aria')
+  await player.waitForTimeout(500)
+  const [x, y] = await tagPos(player, 'Kira')
+  await player.mouse.click(x + 52, y + 100)
+  await player.waitForTimeout(300)
+  await player.locator('.panel.right [aria-label="Vida atual"]').fill('15')
+  await player.waitForTimeout(500)
+  const chat = player.locator('.panel.chat')
+  for (let i = 0; i < 3; i++) {
+    await chat.locator('[aria-label="Adicionar d20"]').click()
+    await chat.locator("button:has-text('Rolar')").click()
+    await player.waitForTimeout(250)
+  }
+  await host.click('text=+ Token')
+  await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+  await player.waitForTimeout(1500)
+  const n1 = await net(host)
+  check('mudanças foram como ações', n1.actCount >= 6, `${n1.actCount} ações, ${n1.actBytes} bytes`)
+  // (no máximo uma mesa inteira: o reenvio de segurança de 30 s pode cair no meio)
+  check('mesa inteira não vai a cada mudança', n1.stCount <= 1, `${n1.stCount} vezes`)
+  check('ação média bem menor que a mesa inteira', n1.actBytes / n1.actCount < fullSize / 5, `${Math.round(n1.actBytes / n1.actCount)} bytes por ação; mesa inteira ${fullSize}`)
+  check('mesa idêntica nas duas telas (campo por campo)', await sameState(host, player))
+  check('jogador vê o token novo e a vida editada', (await player.locator('.tag').count()) === 7 && (await hpText(player, 'Kira')) === '15/26')
+
+  // mensagem perdida (aqui o banco também conserta; o pedido da mesa inteira é testado na conexão direta)
+  await player.evaluate(() => { (globalThis as unknown as { __mesaNet: Net }).__mesaNet.dropNextAct = true })
+  await host.click('text=+ Token')
+  await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+  await player.waitForTimeout(2000)
+  check('jogador se recupera de uma ação perdida', await sameState(host, player) && (await player.locator('.tag').count()) === 8)
+
+  // ação grande demais (anotações longas) vai como mesa inteira
+  await host.keyboard.press('Escape')
+  await zeroNet(host)
+  await openSheet(player, 'Aria')
+  await player.click('.sheet-tab:has-text("Anotações")')
+  const long = 'Diário da campanha. '.repeat(200)
+  await player.locator('[aria-label="Anotações"]').fill(long)
+  await player.locator('[aria-label="Anotações"]').blur()
+  await player.waitForTimeout(1500)
+  const nb = await net(host)
+  check('anotação longa foi como mesa inteira', nb.stCount >= 1 && nb.actCount === 0, `${nb.stCount} mesas, ${nb.actCount} ações`)
+  check('mesa idêntica depois da anotação longa', await sameState(host, player))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
 })

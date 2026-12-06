@@ -1,13 +1,18 @@
 // Sessão da mesa: entrar, sair e manter todo mundo com o mesmo estado.
 //
 // Modelo: o mestre é a autoridade. Ele guarda o estado, aplica as ações (table/actions.ts),
-// manda o estado inteiro pela sala e salva no banco. O jogador só pede ações ao mestre.
+// manda pela sala só a ação aplicada (cada jogador aplica na cópia dele) e salva no banco.
+// A mesa inteira só vai quando alguém entra, quando um jogador pede (perdeu uma ação),
+// quando a ação é grande demais pra uma mensagem, e de tempos em tempos como segurança.
+// O jogador só pede ações ao mestre.
 //
 // Mensagens na sala (nomes fixos, a página publicada depende deles; formato em net/types.ts WireMessages):
 //   'move'  jogador -> mestre  { id, x, y, z }        pedido pra mover token
 //   'patch' jogador -> mestre  { id, patch }          pedido pra editar token
 //   'roll'  jogador -> mestre  { rid, nick, dice, bonus, label?, target? }  pedido de rolagem (o mestre sorteia)
 //   'sheet' jogador -> mestre  { tokenId, op }        pedido de mudança na ficha (src/sheet)
+//   'sync'  jogador -> mestre  { rev }                "me manda a mesa inteira" (pulou uma versão)
+//   'act'   mestre -> todos    { rev, a }             ação aplicada, que gerou a versão rev (B-44)
 //   'st'    mestre -> todos    { rev, i, n, part }    estado em pedaços (limite de 4 KB por mensagem)
 // Presença: { nick, role, joinedAt, drag } (drag = arrasto ao vivo, só visual)
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -23,6 +28,16 @@ import type { DocRef, DragPresence, Peer, PlayerTopic, Room, Runtime, WireMessag
 import { webrtcRuntime } from './webrtc'
 
 const CHUNK = 1000
+const ACT_MAX = 3000 // ação maior que isso (ex: anotações longas) vai como mesa inteira
+const KEEP_EVERY = 30000 // reenvio de segurança da mesa inteira
+const SYNC_GAP = 1500 // jogador pede a mesa inteira no máximo uma vez nesse intervalo
+
+// números da rede pros testes (quanto o mestre mandou de cada tipo) e gancho pra simular perda
+type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState }
+const netStats = (): NetStats => {
+  const w = globalThis as unknown as { __mesaNet?: NetStats }
+  return (w.__mesaNet ||= { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0, dropNextAct: false })
+}
 
 type Wire = { [K in PlayerTopic]: [K, WireMessages[K]] }[PlayerTopic]
 
@@ -43,6 +58,9 @@ const fromWire = (topic: PlayerTopic, d: unknown): unknown => {
   return { ...o, type: 'roll' }
 }
 const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet']
+
+// ação que o mestre manda (o formato da ação é conferido depois, pelo estado que ela gera)
+const ActSchema = z.object({ rev: z.number().int().min(1), a: z.object({ type: z.string() }).passthrough() })
 
 // pedaço do estado que o mestre manda (conferido na chegada)
 const StateChunkSchema = z.object({
@@ -107,6 +125,7 @@ export function useSession(baseRt: Runtime) {
       const msg: WireMessages['st'] = { rev: st.rev, i, n: parts.length, part }
       room.emit('st', msg).catch(() => {})
     })
+    const ns = netStats(); ns.stBytes += json.length; ns.stCount++
     caster.current.last = Date.now()
   }, [])
   const scheduleCast = useCallback(() => {
@@ -127,7 +146,15 @@ export function useSession(baseRt: Runtime) {
     stateRef.current = withRev
     setState(withRev)
     setRev(withRev.rev)
-    scheduleCast()
+    netStats().state = withRev
+    // manda só a ação (já sorteada e com o nome certo); se for grande demais, a mesa inteira
+    const room = roomRef.current
+    const msg: WireMessages['act'] = { rev: withRev.rev, a: action }
+    const json = JSON.stringify(msg)
+    if (room && json.length <= ACT_MAX) {
+      room.emit('act', msg).catch(() => {})
+      const ns = netStats(); ns.actBytes += json.length; ns.actCount++
+    } else scheduleCast()
     scheduleSave()
   }, [scheduleSave, scheduleCast])
 
@@ -150,11 +177,14 @@ export function useSession(baseRt: Runtime) {
     s.rev = s.rev || 0
     stateRef.current = s
     setState(s); setRev(s.rev)
+    netStats().state = s
     if (!loaded) scheduleSave()
     cleanup.current.push(room.onPeers(ch => { if (ch.joined.some(p => !(p.isMe && p.sameTab))) scheduleCast() }))
-    // reenvio lento de segurança, caso alguma mensagem se perca
-    const keep = setInterval(() => { if (room.peers().length > 1) broadcast() }, 5000)
+    // reenvio lento de segurança, caso alguma mensagem se perca sem o jogador perceber
+    const keep = setInterval(() => { if (room.peers().length > 1) broadcast() }, KEEP_EVERY)
     cleanup.current.push(() => clearInterval(keep))
+    // jogador que pulou uma versão pede a mesa inteira
+    cleanup.current.push(room.on('sync', msg => { if (!(msg.isMe && msg.sameTab)) scheduleCast() }))
     for (const topic of PLAYER_TOPICS) {
       cleanup.current.push(room.on(topic, msg => {
         if (msg.isMe && msg.sameTab) return // a minha própria mensagem (o mestre aplica direto)
@@ -176,13 +206,37 @@ export function useSession(baseRt: Runtime) {
     const timer = setTimeout(() => { if (!gotFirst) setError('A mesa está demorando pra carregar. Confira o código ou se o mestre já abriu a mesa.') }, 10000)
     cleanup.current.push(() => clearTimeout(timer))
     const lastRev = { v: -1 }
+    let lastSync = 0
+    const askSync = () => {
+      if (Date.now() - lastSync < SYNC_GAP) return
+      lastSync = Date.now()
+      netStats().syncs++
+      const msg: WireMessages['sync'] = { rev: lastRev.v }
+      room.emit('sync', msg).catch(() => {})
+    }
     const apply = (d: TableState) => {
       const r = typeof d?.rev === 'number' ? d.rev : 0
       if (r < lastRev.v) return
       lastRev.v = r
       gotFirst = true; clearTimeout(timer)
       stateRef.current = d; setState(d); setRev(r); setError(null)
+      netStats().state = d
     }
+    // ação do mestre: aplica na cópia daqui se for exatamente a próxima versão
+    cleanup.current.push(room.on('act', msg => {
+      const parsed = ActSchema.safeParse(msg.data)
+      if (!parsed.success) return
+      const { rev: r, a } = parsed.data
+      const ns = netStats()
+      if (ns.dropNextAct) { ns.dropNextAct = false; return } // teste: finge que essa mensagem se perdeu
+      const cur = stateRef.current
+      if (!cur || r <= lastRev.v) return // ainda sem mesa (vem inteira) ou já tenho essa versão
+      if (r !== lastRev.v + 1) { askSync(); return } // pulei alguma: peço a mesa inteira
+      let next: TableState | null = null
+      try { next = parseState({ ...applyAction(cur, a as unknown as Action), rev: r }) } catch { next = null }
+      if (next) apply(next)
+      else askSync() // ação estranha ou que não deu pra aplicar: confia na mesa inteira
+    }))
     const bufs: Record<number, { n: number; parts: string[]; got: number }> = {}
     cleanup.current.push(room.on('st', msg => {
       const parsed = StateChunkSchema.safeParse(msg.data)
