@@ -244,3 +244,63 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
+
+// espera uma condição ficar verdadeira (até ms); devolve se ficou
+async function until(fn: () => Promise<boolean>, ms = 5000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) { if (await fn().catch(() => false)) return true; await new Promise(r => setTimeout(r, 100)) }
+  return false
+}
+
+test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', async ({ browser }) => {
+  const H = await openDirect(browser)
+  const host = H.page
+  await host.fill('.field input', 'Mestre')
+  await host.click('text=Criar mesa nova')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  const A = await openDirect(browser, '#' + code), B = await openDirect(browser, '#' + code)
+  await joinAs(A.page, 'Ana'); await joinAs(B.page, 'Bruno')
+  for (const p of [A.page, B.page]) await p.waitForSelector('.tag', { timeout: 20000 })
+  await A.page.waitForTimeout(1200)
+
+  // régua da Ana chega no Bruno passando pelo mestre
+  const box = (await A.page.locator('.stage').boundingBox())!
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+  await A.page.keyboard.press('r')
+  await A.page.mouse.move(cx - 200, cy + 150); await A.page.mouse.down()
+  await A.page.mouse.move(cx + 60, cy + 150, { steps: 8 })
+  const cellsOf = (p: Page) => p.evaluate(() => document.querySelector('.ruler-label')?.getAttribute('data-cells') ?? null)
+  // quem mede e quem vê têm que chegar na mesma medida (a de quem mede é a final)
+  const same = (p: Page) => until(async () => { const a = await cellsOf(A.page); return !!a && a === (await cellsOf(p)) })
+  check('direta: régua de um jogador chega no outro jogador', await same(B.page), `${await cellsOf(A.page)} / ${await cellsOf(B.page)}`)
+  check('direta: e no mestre', await same(host), `${await cellsOf(A.page)} / ${await cellsOf(host)}`)
+  await A.page.mouse.up()
+  check('direta: a régua some ao soltar', await until(async () => (await B.page.locator('.ruler-label').count()) === 0 && (await host.locator('.ruler-label').count()) === 0),
+    `jogador ${await B.page.locator('.ruler-label').count()}, mestre ${await host.locator('.ruler-label').count()}`)
+
+  // ping do Bruno chega na Ana e no mestre
+  await B.page.keyboard.press('p')
+  await B.page.mouse.click(cx + 40, cy + 230)
+  check('direta: ping chega em todos', await until(async () =>
+    (await A.page.locator('.stage').getAttribute('data-pings')) === '1' && (await host.locator('.stage').getAttribute('data-pings')) === '1', 2500),
+    `pings: jogador ${await A.page.locator('.stage').getAttribute('data-pings')}, mestre ${await host.locator('.stage').getAttribute('data-pings')}, quem clicou ${await B.page.locator('.stage').getAttribute('data-pings')}`)
+
+  // "look" mandado por um jogador é ignorado; o do mestre vale
+  const before = await tagPos(B.page, 'Kira')
+  await A.page.evaluate(() => (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet.emit('look', { p: [0, 30, 0.01], t: [0, 0, 0] }))
+  await B.page.waitForTimeout(1000)
+  check('direta: câmera mandada por jogador é ignorada', samePoint(before, await tagPos(B.page, 'Kira')))
+  await host.locator('button', { hasText: 'De cima' }).click()
+  await host.waitForTimeout(500)
+  const hostTag = await tagPos(host, 'Kira')
+  await host.locator('.look-here').click()
+  await B.page.waitForTimeout(1200)
+  const after = await tagPos(B.page, 'Kira')
+  check('direta: "Olhem pra cá" do mestre leva a câmera dos jogadores',
+    Math.abs(after[0] - hostTag[0]) <= 6 && Math.abs(after[1] - hostTag[1]) <= 6, `mestre ${hostTag}, jogador ${before} → ${after}`)
+  await B.page.screenshot({ path: path.join(OUT, 'direta_camera_mestre.png') })
+  const errors = [...H.errors, ...A.errors, ...B.errors]
+  check('direta: sem erros de JavaScript', !errors.length, errors.join('; '))
+  for (const c of [H.ctx, A.ctx, B.ctx]) await c.close()
+})

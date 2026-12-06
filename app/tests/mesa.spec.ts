@@ -208,8 +208,8 @@ test('clique abre o painel, arrasto não; tokens não se empilham', async ({ bro
 test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const on = async (page: typeof host) => page.locator('.tool-btn.on').getAttribute('data-tool')
-  check('barra aparece pro mestre e pro jogador com Selecionar e Mover',
-    (await host.locator('.tool-btn').count()) === 2 && (await player.locator('.tool-btn').count()) === 2)
+  check('barra aparece pro mestre e pro jogador com Selecionar, Mover, Régua e Ping',
+    (await host.locator('.tool-btn').count()) === 4 && (await player.locator('.tool-btn').count()) === 4)
   check('começa em Selecionar', (await on(player)) === 'select' && (await on(host)) === 'select')
 
   // painel aberto + tecla H: vai pra Mover e o painel fecha
@@ -271,6 +271,79 @@ test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }
   check('no celular a barra some', (await player.locator('.toolbar').count()) === 0)
   await player.keyboard.press('h')
   check('no celular a tecla H não troca nada', (await player.locator('.app.tool-select').count()) === 1)
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('régua, ping e câmera do mestre (B-26, B-27, B-31)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const box = (await player.locator('.stage').boundingBox())!
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+  const ver = async (page: typeof host) => page.locator('.ver').innerText()
+  const v0 = await ver(host)
+
+  // ---- régua: o jogador mede, os dois veem ao vivo, some ao soltar ----
+  await player.keyboard.press('r')
+  check('tecla R ativa a Régua', (await player.locator('.tool-btn.on').getAttribute('data-tool')) === 'ruler')
+  await player.mouse.move(cx - 220, cy + 120)
+  await player.mouse.down()
+  for (let i = 1; i <= 10; i++) { await player.mouse.move(cx - 220 + i * 30, cy + 120 - i * 4); await player.waitForTimeout(40) }
+  await player.waitForTimeout(600)
+  const mine = player.locator('.ruler-label')
+  const theirs = host.locator('.ruler-label')
+  check('quem mede vê a régua', (await mine.count()) === 1)
+  check('o outro vê a régua ao vivo', (await theirs.count()) === 1)
+  const cells = Number(await mine.getAttribute('data-cells'))
+  const txt = await mine.innerText()
+  check('a régua mede alguns quadrados', cells >= 3 && cells <= 12, `${cells}`)
+  check('metros = quadrados × 1,5', txt.includes(`${(cells * 1.5).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m`), txt)
+  check('mestre vê a mesma medida e o nome de quem mede',
+    (await theirs.getAttribute('data-cells')) === String(cells) && (await theirs.innerText()).includes('Ana'), await theirs.innerText())
+  const color = await theirs.evaluate(el => getComputedStyle(el).borderTopColor)
+  await player.screenshot({ path: path.join(OUT, 'regua_jogador.png') })
+  await host.screenshot({ path: path.join(OUT, 'regua_mestre.png') })
+  await player.mouse.up()
+  await player.waitForTimeout(800)
+  check('a régua some ao soltar (nos dois)', (await mine.count()) === 0 && (await theirs.count()) === 0)
+  check('medir não muda a mesa', (await ver(host)) === v0, `${v0} → ${await ver(host)}`)
+
+  // ---- ping: o mestre aponta, os dois veem por uns 3 s ----
+  await host.keyboard.press('p')
+  check('tecla P ativa o Ping', (await host.locator('.tool-btn.on').getAttribute('data-tool')) === 'ping')
+  await host.mouse.click(cx + 40, cy + 230)
+  await player.waitForTimeout(500)
+  check('quem aponta vê o sinal', (await host.locator('.stage').getAttribute('data-pings')) === '1')
+  check('o outro vê o sinal', (await player.locator('.stage').getAttribute('data-pings')) === '1')
+  await player.screenshot({ path: path.join(OUT, 'ping_jogador.png') })
+  await player.waitForTimeout(3200)
+  check('o sinal some depois de uns 3 s', (await host.locator('.stage').getAttribute('data-pings')) === '0' && (await player.locator('.stage').getAttribute('data-pings')) === '0')
+  check('apontar não muda a mesa', (await ver(host)) === v0)
+  // cor: cada pessoa tem a sua (a régua da Ana não é da cor do Mestre)
+  await host.keyboard.press('r')
+  await host.mouse.move(cx, cy + 100); await host.mouse.down(); await host.mouse.move(cx + 120, cy + 100, { steps: 6 })
+  await player.waitForTimeout(600)
+  const hostColor = await player.locator('.ruler-label').evaluate(el => getComputedStyle(el).borderTopColor).catch(() => '')
+  await host.mouse.up()
+  check('cada pessoa mede na própria cor', !!hostColor && hostColor !== color, `${color} / ${hostColor}`)
+
+  // ---- câmera do mestre ----
+  check('jogador não tem o botão "Olhem pra cá"', (await player.locator('.look-here').count()) === 0)
+  await host.keyboard.press('v')
+  await host.locator('button', { hasText: 'De cima' }).click()
+  await host.waitForTimeout(600)
+  const hostTag = await tagPos(host, 'Kira'), before = await tagPos(player, 'Kira')
+  check('antes, mestre e jogador olham de lugares diferentes', !samePoint(hostTag, before))
+  await host.locator('.look-here').click()
+  await player.waitForTimeout(1200)
+  const after = await tagPos(player, 'Kira')
+  check('"Olhem pra cá" leva a câmera do jogador pra visão do mestre',
+    Math.abs(after[0] - hostTag[0]) <= 6 && Math.abs(after[1] - hostTag[1]) <= 6, `mestre ${hostTag}, jogador ${before} → ${after}`)
+  check('o jogador é avisado', (await player.locator('.toast').innerText().catch(() => '')).includes('mestre mostrou'))
+  await player.screenshot({ path: path.join(OUT, 'camera_mestre.png') })
+  await player.locator('button', { hasText: 'Perspectiva' }).click()
+  await player.waitForTimeout(600)
+  check('depois o jogador mexe a câmera livre', !samePoint(await tagPos(player, 'Kira'), hostTag))
+  check('a câmera do jogador não volta sozinha pro mestre', !samePoint(await tagPos(player, 'Kira'), hostTag))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

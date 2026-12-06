@@ -8,14 +8,17 @@ import MapView from './maps/MapView'
 import Asset from './Asset'
 import Token from './Token'
 import Labels, { type LabelRefs } from './Labels'
-import { groundAt } from './ground'
-import type { Moving, Picked, ProjectRef } from './selection'
+import { groundAt, type MapRef } from './ground'
+import { Ping, Ruler, type PingView, type RulerView } from './Fx'
+import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
 import type { MapState, Pos, TableAsset, Token as TokenData } from '../table/types'
 
 // guarda na projRef uma função que leva um ponto da mesa pra posição na tela (px, relativo ao canvas)
-function Projector({ projRef }: { projRef: ProjectRef }) {
+// e na pickRef o caminho de volta: ponto da tela -> ponto do chão (mapa ou plano zero)
+const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+function Projector({ projRef, pickRef, mapRef }: { projRef: ProjectRef; pickRef: GroundPickRef; mapRef: MapRef }) {
   const camera = useThree(s => s.camera), size = useThree(s => s.size)
   useEffect(() => {
     const v = new THREE.Vector3()
@@ -24,8 +27,16 @@ function Projector({ projRef }: { projRef: ProjectRef }) {
       if (v.z > 1) return null // atrás da câmera
       return { x: (v.x + 1) / 2 * size.width, y: (1 - v.y) / 2 * size.height }
     }
-    return () => { projRef.current = null }
-  }, [camera, size, projRef])
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), out = new THREE.Vector3()
+    pickRef.current = (x, y) => {
+      ndc.set(x / size.width * 2 - 1, -(y / size.height) * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+      const hit = mapRef.current ? ray.intersectObject(mapRef.current, true).find(h => !h.object.userData.noGround) : undefined
+      const p = hit ? hit.point : ray.ray.intersectPlane(FLOOR, out)
+      return p ? { x: p.x, y: p.y, z: p.z } : null
+    }
+    return () => { projRef.current = null; pickRef.current = null }
+  }, [camera, size, projRef, pickRef, mapRef])
   return null
 }
 export type ControlsRef = RefObject<OrbitControlsImpl | null>
@@ -47,16 +58,20 @@ interface Props {
   onPreview: (items: Moving[]) => void // arrasto em andamento ([] = nada sendo arrastado)
   onDrop: (items: Moving[]) => void // posições finais
   projRef: ProjectRef
-  interactive: boolean // false na ferramenta Mover: tokens e objetos travados, botão esquerdo arrasta a câmera
+  pickRef: GroundPickRef
+  interactive: boolean // false fora de Selecionar: tokens e objetos travados
+  camLeft: boolean // true só na ferramenta Mover: botão esquerdo arrasta a câmera
+  rulers: RulerView[] // réguas ao vivo (minha e dos outros)
+  pings: PingView[]
 }
 
 // botões do mouse da câmera.
-// Selecionar: esquerdo fica com a caixa de seleção (a câmera ignora), direito arrasta, meio gira.
+// Selecionar, Régua e Ping: esquerdo fica com a ferramenta (a câmera ignora), direito arrasta, meio gira.
 // Mover: esquerdo arrasta a câmera, direito gira. Nos dois o arrasto é rente ao chão e a roda dá zoom.
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, projRef }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -151,9 +166,11 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
           {...dragOf('t', t.id)} />
       ))}
       <Labels tokens={tokens} labelRefs={labelRefs} />
-      <Projector projRef={projRef} />
+      {rulers.map(r => <Ruler key={r.key} r={r} />)}
+      {pings.map(p => <Ping key={p.id} p={p} />)}
+      <Projector projRef={projRef} pickRef={pickRef} mapRef={mapRef} />
       <OrbitControls ref={controlsRef} makeDefault enabled={!dragging} enableDamping
-        mouseButtons={interactive ? MOUSE_SELECT : MOUSE_MOVE} screenSpacePanning={false}
+        mouseButtons={camLeft ? MOUSE_MOVE : MOUSE_SELECT} screenSpacePanning={false}
         maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={45} target={[0, 0, 0]} />
     </>
   )

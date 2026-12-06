@@ -7,13 +7,14 @@
 // a sinalização e o TURN passam a ser nossos; aqui só muda a config (signalConfig e iceServers).
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs'
 import { rid } from './ids'
+import { cleanRuler, HEX } from './fx'
 import type { Db, DocRef, DocSnapshot, DragPresence, Peer as RoomPeer, PeersChange, Presence, Room, RoomMessage, Runtime } from './types'
 import type { Role } from '../table/types'
 
 const MAX_DRAG = 40 // no máximo tantos itens arrastados juntos na presença
 
 // ---- config ----
-const ID_PREFIX = 'mastertower-'
+export const ID_PREFIX = 'mastertower-'
 const CONNECT_TIMEOUT = 12000
 
 // Sinalização: por padrão o servidor público e gratuito do PeerJS.
@@ -61,6 +62,9 @@ function cleanPresence(p: unknown): Presence {
   if (typeof o.nick === 'string') out.nick = o.nick.slice(0, 30)
   if (o.role === 'mestre' || o.role === 'jogador') out.role = o.role
   if (typeof o.joinedAt === 'number') out.joinedAt = o.joinedAt
+  if (typeof o.color === 'string' && HEX.test(o.color)) out.color = o.color
+  const ruler = cleanRuler(o.ruler)
+  if (ruler) out.ruler = ruler
   if (Array.isArray(o.drag)) {
     const drag: DragPresence[] = []
     for (const it of o.drag.slice(0, MAX_DRAG)) {

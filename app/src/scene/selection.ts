@@ -15,3 +15,6 @@ export type ProjectRef = RefObject<((p: Pos) => { x: number; y: number } | null)
 // Marca que o botão foi apertado em cima de um item da mesa. A cena 3D trata o clique antes da tela
 // (screens/Table.tsx), que lê essa marca pra não começar a caixa de seleção em cima de um token.
 export const pointerHit = { current: false }
+
+// ponto do chão (mapa ou plano zero) sob um ponto da tela (px, relativo ao canvas): régua e ping
+export type GroundPickRef = RefObject<((x: number, y: number) => Pos | null) | null>

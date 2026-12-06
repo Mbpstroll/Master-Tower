@@ -8,6 +8,11 @@ const MAX_RING = 40 // até quantos quadrados de distância procurar
 
 export const cellCenter = (v: number) => Math.floor(v) + 0.5
 
+// distância em quadrados entre dois pontos (régua, B-26): diagonal conta 1, em todos os sistemas
+export const METERS_PER_CELL = 1.5
+export const cellDistance = (a: { x: number; z: number }, b: { x: number; z: number }) =>
+  Math.max(Math.abs(Math.floor(a.x) - Math.floor(b.x)), Math.abs(Math.floor(a.z) - Math.floor(b.z)))
+
 type Spot = { x: number; z: number }
 type Occupant = Pick<Token, 'id' | 'x' | 'z'>
 

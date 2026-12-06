@@ -2,7 +2,7 @@
 // Ferramenta nova: uma entrada em TOOLS (hostOnly: true se só o mestre usa) e o comportamento dela na mesa.
 import type { ReactNode } from 'react'
 
-export type Tool = 'select' | 'move'
+export type Tool = 'select' | 'move' | 'ruler' | 'ping'
 
 interface ToolDef {
   id: Tool
@@ -21,6 +21,14 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'move', label: 'Mover a câmera', key: 'h',
     icon: svg(<path d="M7 9.5V4.8a1.2 1.2 0 0 1 2.4 0V9m0-.5V3.7a1.2 1.2 0 0 1 2.4 0V9m0-.6V4.6a1.2 1.2 0 0 1 2.4 0v6.2m0-3.2a1.2 1.2 0 0 1 2.4 0v3.9c0 3.3-2.3 5.5-5.4 5.5-2.2 0-3.5-.9-4.7-2.5L3.6 11a1.2 1.2 0 0 1 1.9-1.4L7 11.2" />),
+  },
+  {
+    id: 'ruler', label: 'Régua', key: 'r',
+    icon: svg(<><path d="M2.8 13.2l10.4-10.4 4 4L6.8 17.2z" /><path d="M6 10l1.6 1.6M8.4 7.6l1.2 1.2M10.8 5.2l1.6 1.6" /></>),
+  },
+  {
+    id: 'ping', label: 'Apontar (ping)', key: 'p',
+    icon: svg(<><circle cx="10" cy="10" r="1.8" fill="currentColor" /><circle cx="10" cy="10" r="5" /><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4" /></>),
   },
 ]
 

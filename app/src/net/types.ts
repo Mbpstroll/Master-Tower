@@ -8,11 +8,15 @@ export interface DragPresence extends Pos {
   k: 't' | 'a' // token ou objeto
   id: string
 }
+// régua ao vivo (B-26): do ponto a ao ponto b, só visual
+export interface RulerPresence { a: Pos; b: Pos }
 export interface Presence {
   nick?: string
   role?: Role
   joinedAt?: number
+  color?: string // cor fixa da pessoa (régua, ping), '#rrggbb'
   drag?: DragPresence[] | null // arrasto ao vivo, só visual (um item ou o grupo selecionado)
+  ruler?: RulerPresence | null // régua sendo puxada agora (some ao soltar)
 }
 
 export interface Peer {
@@ -99,7 +103,11 @@ export interface WireMessages {
   st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
   act: { rev: number; a: Action } // mestre -> todos: a ação que ele aplicou e que gerou a versão rev (B-44)
   sync: { rev: number } // jogador -> mestre: "perdi alguma coisa, me manda a mesa inteira" (rev = a última que tenho)
+  // passageiras (B-27, B-31): não mudam a mesa e não ficam salvas
+  ping: Pos // qualquer um -> todos: sinal pulsando num ponto
+  look: { p: [number, number, number]; t: [number, number, number] } // mestre -> todos: câmera (posição e alvo)
 }
+export type FxTopic = 'ping' | 'look'
 export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet'
 
 // o que fica salvo no banco em 'mesas/<código>'

@@ -14,7 +14,9 @@
 //   'sync'  jogador -> mestre  { rev }                "me manda a mesa inteira" (pulou uma versão)
 //   'act'   mestre -> todos    { rev, a }             ação aplicada, que gerou a versão rev (B-44)
 //   'st'    mestre -> todos    { rev, i, n, part }    estado em pedaços (limite de 4 KB por mensagem)
-// Presença: { nick, role, joinedAt, drag } (drag = arrasto ao vivo, só visual)
+//   'ping'  qualquer um -> todos { x, y, z }        sinal pulsando (B-27), passageiro
+//   'look'  mestre -> todos    { p, t }             "olhem pra cá": câmera do mestre (B-31), passageiro
+// Presença: { nick, role, joinedAt, color, drag, ruler } (drag e ruler = ao vivo, só visual)
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { defaultState, MAX_PEOPLE, normalizeState, STATE_VERSION } from '../table/state'
@@ -22,10 +24,11 @@ import { applyAction } from '../table/actions'
 import { cleanAction, parseState } from '../table/validate'
 import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
-import type { Action, Role, TableState } from '../table/types'
+import type { Action, Pos, Role, TableState } from '../table/types'
 import type { SystemId } from '../system'
-import type { DocRef, DragPresence, Peer, PlayerTopic, Room, Runtime, WireMessages } from './types'
-import { webrtcRuntime } from './webrtc'
+import type { DocRef, DragPresence, Peer, PlayerTopic, Room, RulerPresence, Runtime, WireMessages } from './types'
+import { ID_PREFIX, webrtcRuntime } from './webrtc'
+import { colorOf, LookSchema, PING_GAP, PingSchema, personColor } from './fx'
 
 const CHUNK = 1000
 const ACT_MAX = 3000 // ação maior que isso (ex: anotações longas) vai como mesa inteira
@@ -33,7 +36,7 @@ const KEEP_EVERY = 30000 // reenvio de segurança da mesa inteira
 const SYNC_GAP = 1500 // jogador pede a mesa inteira no máximo uma vez nesse intervalo
 
 // números da rede pros testes (quanto o mestre mandou de cada tipo) e gancho pra simular perda
-type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState }
+type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState; emit?: (topic: string, data: unknown) => void }
 const netStats = (): NetStats => {
   const w = globalThis as unknown as { __mesaNet?: NetStats }
   return (w.__mesaNet ||= { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0, dropNextAct: false })
@@ -93,6 +96,8 @@ export function useSession(baseRt: Runtime) {
   const stateRef = useRef<TableState | null>(null)
   const roleRef = useRef<Role | null>(null)
   const nickRef = useRef('')
+  const codeRef = useRef('')
+  const directRef = useRef(false)
   const cleanup = useRef<(() => void)[]>([])
   const saver = useRef<{ busy: boolean; dirty: boolean; timer: ReturnType<typeof setTimeout> | null }>({ busy: false, dirty: false, timer: null })
   const caster = useRef<{ timer: ReturnType<typeof setTimeout> | null; last: number }>({ timer: null, last: 0 })
@@ -279,8 +284,10 @@ export function useSession(baseRt: Runtime) {
       if (!rt.room || !rt.db) throw new Error('Esta visualização não tem acesso à sala em tempo real. Abra a página logado no Claude.')
       const room = await rt.room.join('mesa-' + theCode)
       roomRef.current = room
+      // teste: manda qualquer mensagem pela sala (simula alguém mandando o que não devia, ex: 'look' de jogador)
+      netStats().emit = (topic, data) => { room.emit(topic, data).catch(() => {}) }
       nickRef.current = (nick || 'Sem nome').slice(0, 30)
-      await room.presence({ nick: nickRef.current, role: asRole, joinedAt: Date.now() })
+      await room.presence({ nick: nickRef.current, role: asRole, joinedAt: Date.now(), color: personColor(nickRef.current) })
       cleanup.current.push(room.onPeers(ch => setPeers(ch.peers)))
       cleanup.current.push(room.onConnection(c => setConnected(c)))
       const doc = rt.db.doc<TableState>('mesas/' + theCode)
@@ -288,6 +295,7 @@ export function useSession(baseRt: Runtime) {
       if (asRole === 'mestre') await startHost(room, doc, system)
       else startPlayer(room, doc)
       roleRef.current = asRole
+      codeRef.current = theCode; directRef.current = useDirect
       setRole(asRole); setCode(theCode); setPhase('table')
     } catch (e) {
       roomRef.current?.leave().catch(() => {})
@@ -313,10 +321,52 @@ export function useSession(baseRt: Runtime) {
   // arrasto ao vivo (só visual, vai na presença)
   const setDrag = useCallback((d: DragPresence[] | null) => { roomRef.current?.presence({ drag: d }).catch(() => {}) }, [])
 
+  // ---- passageiros: régua (presença), ping e câmera do mestre (mensagens) ----
+  const setRuler = useCallback((r: RulerPresence | null) => { roomRef.current?.presence({ ruler: r }).catch(() => {}) }, [])
+  const myColor = useCallback(() => personColor(nickRef.current), [])
+  const ping = useCallback((p: Pos) => {
+    const msg: WireMessages['ping'] = { x: p.x, y: p.y, z: p.z }
+    roomRef.current?.emit('ping', msg).catch(() => {})
+  }, [])
+  const look = useCallback((msg: WireMessages['look']) => {
+    if (roleRef.current !== 'mestre') return
+    roomRef.current?.emit('look', msg).catch(() => {})
+  }, [])
+  // ping dos outros (o meu a tela já mostra na hora): posição conferida e cor de quem mandou
+  const onPing = useCallback((fn: (p: Pos, color: string) => void) => {
+    const room = roomRef.current
+    if (!room) return () => {}
+    const last: Record<string, number> = {}
+    return room.on('ping', msg => {
+      if (msg.isMe && msg.sameTab) return
+      const now = Date.now()
+      if (now - (last[msg.peer] || 0) < PING_GAP) return
+      const p = PingSchema.safeParse(msg.data)
+      if (!p.success) return
+      last[msg.peer] = now
+      fn(p.data, colorOf(room.peers().find(x => x.peer === msg.peer)?.presence))
+    })
+  }, [])
+  // câmera do mestre: o jogador só aceita se vier do mestre
+  // (conexão direta: a própria conexão do mestre; página do Claude: quem está na sala como mestre)
+  const onLook = useCallback((fn: (l: WireMessages['look']) => void) => {
+    const room = roomRef.current
+    if (!room) return () => {}
+    return room.on('look', msg => {
+      if ((msg.isMe && msg.sameTab) || roleRef.current === 'mestre') return
+      const fromHost = directRef.current ? msg.peer === ID_PREFIX + codeRef.current
+        : room.peers().some(x => x.peer === msg.peer && x.presence?.role === 'mestre')
+      if (!fromHost) return
+      const l = LookSchema.safeParse(msg.data)
+      if (l.success) fn(l.data)
+    })
+  }, [])
+
   return {
     phase, error, role, code, state, peers, connected, saveErr, rev, direct,
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
+    setRuler, ping, look, onPing, onLook, myColor,
   }
 }
 
