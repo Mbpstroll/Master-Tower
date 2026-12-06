@@ -14,12 +14,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { defaultState, MAX_PEOPLE, normalizeState, STATE_VERSION } from '../table/state'
 import { applyAction } from '../table/actions'
-import { cleanAction } from '../table/validate'
+import { cleanAction, parseState } from '../table/validate'
 import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
 import type { Action, Role, TableState } from '../table/types'
 import type { SystemId } from '../system'
 import type { DocRef, DragPresence, Peer, PlayerTopic, Room, Runtime, WireMessages } from './types'
+import { webrtcRuntime } from './webrtc'
 
 const CHUNK = 1000
 
@@ -57,7 +58,7 @@ const errMessage = (e: unknown): string | undefined => (e instanceof Error ? e.m
 
 export type Phase = 'lobby' | 'joining' | 'table' | 'full'
 
-export function useSession(rt: Runtime) {
+export function useSession(baseRt: Runtime) {
   const [phase, setPhase] = useState<Phase>('lobby')
   const [error, setError] = useState<string | null>(null)
   const [role, setRole] = useState<Role | null>(null)
@@ -67,6 +68,7 @@ export function useSession(rt: Runtime) {
   const [connected, setConnected] = useState(true)
   const [saveErr, setSaveErr] = useState<string | null>(null)
   const [rev, setRev] = useState(0)
+  const [direct, setDirect] = useState(false) // conexão direta (WebRTC) ou o transporte padrão
 
   const roomRef = useRef<Room | null>(null)
   const docRef = useRef<DocRef<TableState> | null>(null)
@@ -193,14 +195,16 @@ export function useSession(rt: Runtime) {
         delete bufs[d.rev]
         for (const k of Object.keys(bufs)) if (+k < d.rev) delete bufs[+k]
         try {
-          const st: unknown = JSON.parse(b.parts.join(''))
-          if (st && typeof st === 'object' && Array.isArray((st as TableState).tokens)) apply(st as TableState)
+          const st = parseState(JSON.parse(b.parts.join('')))
+          if (st) apply(st)
         } catch { /* pedaço corrompido, espera o próximo */ }
       }
     }))
     cleanup.current.push(doc.onSnapshot(snap => {
-      const data = snap.exists ? snap.data() : undefined
+      const raw = snap.exists ? snap.data() : undefined
+      const data = raw === undefined ? null : parseState(raw)
       if (data) apply(data)
+      else if (raw !== undefined) return // existe, mas veio mal formado: espera a próxima
       else { gotFirst = true; clearTimeout(timer); setError('Ainda não existe mesa com esse código. Confira com o mestre.') }
     }, () => setError('Perdi a conexão com a mesa. Recarregue a página.')))
     // limite de pessoas: quem chegou por último sai
@@ -212,9 +216,12 @@ export function useSession(rt: Runtime) {
     cleanup.current.push(() => clearTimeout(t2))
   }, [leave])
 
-  const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId) => {
+  // direct: conexão direta (WebRTC) em vez do transporte padrão (página do Claude ou abas)
+  const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId, useDirect = false) => {
     setPhase('joining'); setError(null)
     try {
+      const rt = useDirect ? webrtcRuntime(asRole, baseRt) : baseRt
+      setDirect(useDirect)
       if (!rt.room || !rt.db) throw new Error('Esta visualização não tem acesso à sala em tempo real. Abra a página logado no Claude.')
       const room = await rt.room.join('mesa-' + theCode)
       roomRef.current = room
@@ -235,7 +242,7 @@ export function useSession(rt: Runtime) {
       setError(message && !errCode(e) ? message : 'Não consegui entrar na mesa. Tente de novo em alguns segundos.')
       setPhase('lobby')
     }
-  }, [rt, startHost, startPlayer])
+  }, [baseRt, startHost, startPlayer])
 
   useEffect(() => () => { cleanup.current.forEach(f => { try { f() } catch { /* ok */ } }) }, [])
 
@@ -253,7 +260,7 @@ export function useSession(rt: Runtime) {
   const setDrag = useCallback((d: DragPresence | null) => { roomRef.current?.presence({ drag: d }).catch(() => {}) }, [])
 
   return {
-    phase, error, role, code, state, peers, connected, saveErr, rev,
+    phase, error, role, code, state, peers, connected, saveErr, rev, direct,
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
   }

@@ -18,7 +18,8 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     launchOptions: {
       // WebGL por software, pra cena 3D rodar sem placa de vídeo
-      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+      // e WebRTC com o endereço local de verdade (sem mDNS), pra conexão direta funcionar entre contextos
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'],
     },
   },
   webServer: {

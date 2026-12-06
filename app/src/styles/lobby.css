@@ -33,3 +33,8 @@ h2 .count { font: 500 13px 'Alegreya Sans', sans-serif; color: var(--dim); margi
 .role { color: var(--gold); border-color: rgba(242, 193, 78, 0.4); }
 .toast.info { background: #2a2418; border-color: var(--gold); color: var(--ink); }
 .stat-num input:disabled { opacity: 0.6; }
+
+/* escolha da conexão (só fora do Claude): duas opções lado a lado, empilhadas no celular */
+.conn-pick { margin-top: 4px; }
+.conn-pick .conn-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 480px) { .conn-pick .conn-list { grid-template-columns: minmax(0, 1fr); } }

@@ -83,7 +83,7 @@ export interface AssetsApi {
 }
 
 export interface Runtime {
-  mode: 'claude' | 'local'
+  mode: 'claude' | 'local' | 'direct'
   room: { join(name: string): Promise<Room> } | null
   db: Db | null
   user: UserApi | null

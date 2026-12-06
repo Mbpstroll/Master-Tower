@@ -5,9 +5,10 @@
 // ação sem nada aproveitável vira null.
 import { z } from 'zod'
 import { isAssetId } from '../assets/src'
-import { MAX_DICE, MAX_BONUS, isDieSides } from './dice'
-import { SheetOpSchema } from '../sheet/validate'
-import type { DieSides, PlayerAction, TokenPatch } from './types'
+import { MAX_DICE, MAX_BONUS, MAX_LOG, isDieSides } from './dice'
+import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
+import { isSystemId, type SystemId } from '../system'
+import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
 
 const clamp = (lo: number, hi: number) => z.number().transform(n => Math.max(lo, Math.min(hi, n)))
 const clampInt = (lo: number, hi: number) => clamp(lo, hi).transform(n => Math.round(n))
@@ -54,4 +55,44 @@ export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema,
 export function cleanAction(a: unknown): PlayerAction | null {
   const r = PlayerActionSchema.safeParse(a)
   return r.success ? r.data : null
+}
+
+// ---- estado completo que o jogador recebe do mestre (B-40) ----
+// O jogador confia no mestre pra regra do jogo, mas não pra formato: um estado mal formado
+// (bug ou "mestre" mal-intencionado na conexão direta) é ignorado em vez de quebrar a tela.
+const Num = z.number()
+const Str = (max: number) => z.string().max(max)
+const Asset = z.object({ id: z.string().refine(isAssetId), enc: z.enum(['raw', 'b64']) })
+const TokenSchema = z.object({
+  id: Id, kind: z.enum(['player', 'enemy']), name: Str(40), color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  hp: Num, hpMax: Num, mp: Num, mpMax: Num, img: z.string().refine(isAssetId).nullable(), x: Num, y: Num, z: Num,
+})
+const TableAssetSchema = z.object({
+  id: Id, kind: z.enum(['barrel', 'crate', 'table', 'chest', 'glb']), name: Str(80), src: Asset.optional(),
+  rot: Num, scale: Num, x: Num, y: Num, z: Num,
+})
+const MapSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('placeholder'), scale: Num, name: Str(80).optional() }),
+  z.object({ kind: z.literal('glb'), src: Asset, name: Str(80), scale: Num }),
+  z.object({ kind: z.literal('image'), src: Asset, name: Str(80), scale: Num }),
+])
+const LogSchema = z.object({
+  kind: z.literal('roll'), id: Str(40), nick: Str(30), dice: z.array(z.custom<DieSides>(isDieSides)).max(MAX_DICE),
+  bonus: Num, results: z.array(z.object({ s: z.custom<DieSides>(isDieSides), v: Num })).max(MAX_DICE), total: Num, at: Num,
+  label: Str(80).optional(), target: Num.optional(),
+})
+export const TableStateSchema = z.object({
+  v: Num, rev: Num, system: z.custom<SystemId>(isSystemId), map: MapSchema,
+  log: z.array(LogSchema).max(MAX_LOG),
+  tokens: z.array(TokenSchema).max(500),
+  assets: z.array(TableAssetSchema).max(500),
+  sheets: z.record(Id, FullSheetSchema),
+})
+
+// Estado vindo do mestre: devolve o estado conferido ou null (e avisa no console por quê)
+export function parseState(s: unknown): TableState | null {
+  const r = TableStateSchema.safeParse(s)
+  if (r.success) return r.data as TableState
+  console.warn('[mesa] estado do mestre ignorado: formato inválido', r.error.issues.slice(0, 3))
+  return null
 }

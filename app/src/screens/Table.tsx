@@ -176,10 +176,14 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       <header className="top">
         <h1>Mesa de RPG</h1>
         <span className="pill code-pill">Código <b>{code}</b>
-          <button className="mini" onClick={() => navigator.clipboard?.writeText(code ?? '').then(() => say('Código copiado.'), () => say(`O código é ${code}`))}>Copiar</button>
+          <button className="mini" onClick={() => {
+            // na conexão direta copia o link pronto (quem abre já cai na mesa com o código preenchido)
+            const text = session.direct ? `${location.origin}${location.pathname}#${code ?? ''}` : (code ?? '')
+            navigator.clipboard?.writeText(text).then(() => say(session.direct ? 'Link da mesa copiado.' : 'Código copiado.'), () => say(`O código é ${code}`))
+          }}>Copiar</button>
         </span>
         <span className="pill system-pill">{getSystem(state.system).short}</span>
-        <span className={`pill ${session.connected ? '' : 'off'}`}>{session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : 'Reconectando…'} <span className="ver">v{session.rev}</span></span>
+        <span className={`pill ${session.connected ? '' : 'off'}`}>{session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? 'Sem conexão com o mestre' : 'Reconectando…'} <span className="ver">v{session.rev}</span></span>
       </header>
 
       <aside className="panel left">

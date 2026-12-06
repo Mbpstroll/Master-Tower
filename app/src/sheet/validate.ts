@@ -2,7 +2,7 @@
 // Mesmas regras do table/validate.ts: número fora do limite vira o limite, texto longo é cortado,
 // campo inválido de patch é ignorado e mudança sem nada aproveitável vira null.
 import { z } from 'zod'
-import { LEN, LEVEL, NUM, QTY } from './limits'
+import { LEN, LEVEL, MAX_ITEMS, NUM, QTY } from './limits'
 import type { SheetOp } from './types'
 
 const int = (lo: number, hi: number) => z.number().transform(n => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo))))
@@ -63,3 +63,23 @@ export const SheetOpSchema: z.ZodType<SheetOp, unknown> = z.union([
   z.object({ op: z.literal('remove'), list: List, id: Id }),
   z.object({ op: z.literal('move'), list: List, id: Id, to: int(0, 99) }),
 ])
+
+// ---- ficha inteira (vem dentro do estado completo que o mestre manda: B-40) ----
+// Só confere o formato; os limites de tamanho seguram uma ficha absurda.
+const S = (max: number) => z.string().max(max)
+const N = z.number()
+const SId = z.string().min(1).max(64)
+const many = <T extends z.ZodType>(item: T, max: number) => z.array(item).max(max)
+export const FullSheetSchema = z.object({
+  title: S(LEN.title), alignment: S(LEN.short), level: N, xp: N, notes: S(LEN.notes),
+  attrs: many(z.object({ id: SId, name: S(LEN.name), value: N }), MAX_ITEMS.attrs),
+  nums: many(z.object({ id: SId, name: S(LEN.name), value: N }), MAX_ITEMS.nums),
+  coins: many(z.object({ id: SId, name: S(LEN.name), value: N }), MAX_ITEMS.coins),
+  bars: many(z.object({ id: SId, name: S(LEN.name), cur: N, max: N, color: Color }), MAX_ITEMS.bars),
+  weapons: many(z.object({ id: SId, name: S(LEN.name), damageType: S(LEN.short), attack: S(LEN.formula), damage: S(LEN.formula), desc: S(LEN.desc) }), MAX_ITEMS.weapons),
+  skills: many(z.object({
+    id: SId, name: S(LEN.name), level: N, attack: S(LEN.formula), damage: S(LEN.formula).optional(), desc: S(LEN.skillDesc),
+    costOn: z.boolean(), cost: S(LEN.short), rechargeOn: z.boolean(), recharge: S(LEN.short), usesOn: z.boolean(), uses: S(LEN.short),
+  }), MAX_ITEMS.skills),
+  items: many(z.object({ id: SId, name: S(LEN.name), qty: N, desc: S(LEN.desc) }), MAX_ITEMS.items),
+})

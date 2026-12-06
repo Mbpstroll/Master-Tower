@@ -24,11 +24,19 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
   const [hostCode, setHostCode] = useState(() => store.get('mesa-last-host') || '')
   // sistema da mesa nova (lembra o último escolhido)
   const [system, setSystem] = useState<SystemId>(() => { const v = store.get('mesa-last-system'); return isSystemId(v) ? v : DEFAULT_SYSTEM })
+  // fora do Claude dá pra escolher a conexão: direta pela internet (WebRTC) ou só entre abas.
+  // Padrão: direta, menos rodando no próprio computador (localhost), onde os testes usam as abas.
+  const canDirect = rt.mode === 'local'
+  const [direct, setDirect] = useState(() => {
+    const v = store.get('mesa-direct')
+    return v ? v === '1' : !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+  })
+  const pickDirect = (v: boolean) => { setDirect(v); store.set('mesa-direct', v ? '1' : '0') }
   const busy = session.phase === 'joining'
   const go = (role: Role, code: string, sys?: SystemId) => {
     if (role === 'mestre') store.set('mesa-last-host', code)
     if (sys) store.set('mesa-last-system', sys)
-    session.start(role, code, nick.trim(), sys)
+    session.start(role, code, nick.trim(), sys, canDirect && direct)
   }
   return (
     <div className="lobby">
@@ -39,6 +47,20 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
         <label className="field">Seu nome na mesa
           <input value={nick} onChange={e => setNick(e.target.value.slice(0, 30))} placeholder="Como os outros vão te ver" />
         </label>
+
+        {canDirect && (
+          <div className="conn-pick">
+            <p className="lobby-label">Conexão</p>
+            <div className="system-pick conn-list" role="radiogroup" aria-label="Conexão">
+              <button role="radio" aria-checked={direct} className={`conn-opt ${direct ? 'on' : ''}`} onClick={() => pickDirect(true)}>
+                <b>Direta pela internet</b><span>Mestre e jogadores em computadores diferentes (teste)</span>
+              </button>
+              <button role="radio" aria-checked={!direct} className={`conn-opt ${!direct ? 'on' : ''}`} onClick={() => pickDirect(false)}>
+                <b>Só entre abas</b><span>Tudo neste navegador, pra testar sozinho</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {session.phase === 'full' && <p className="warn">A mesa já está com {MAX_PEOPLE} pessoas.</p>}
         {session.error && <p className="warn">{session.error}</p>}
@@ -71,7 +93,8 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
         )}
 
         {busy && <p className="muted">Entrando…</p>}
-        {rt.mode === 'local' && <p className="note">Modo local: aqui a sincronização funciona só entre abas deste navegador. Dentro do Claude, funciona entre pessoas.</p>}
+        {canDirect && !direct && <p className="note">Só entre abas: a sincronização funciona só entre abas deste navegador.</p>}
+        {canDirect && direct && <p className="note">Conexão direta: o mestre precisa manter esta página aberta. Imagens e mapas enviados por arquivo ainda aparecem só pra quem enviou.</p>}
       </div>
     </div>
   )

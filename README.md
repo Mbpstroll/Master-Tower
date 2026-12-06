@@ -12,7 +12,13 @@ npm install
 npm run dev      # abre em http://localhost:5173
 ```
 
-Fora do Claude, a mesa roda em **modo local**: o multiplayer funciona entre abas do mesmo navegador. Abra duas abas, crie a mesa numa e entre com o código na outra.
+Fora do Claude, a tela de entrada deixa escolher a conexão:
+- **Só entre abas** (padrão no próprio computador): o multiplayer funciona entre abas do mesmo navegador.
+- **Direta pela internet** (padrão no GitHub Pages): WebRTC, mestre e jogadores em computadores diferentes. A sinalização usa o servidor público do PeerJS; pra usar um local, abra com `?signal=127.0.0.1:9000`.
+
+## Versão pra testar a conexão direta (GitHub Pages)
+
+Cada commit no `main` publica o app em https://mbpstroll.github.io/Master-Tower/ (workflow em `.github/workflows/pages.yml`). A página do Claude bloqueia WebRTC, então a conexão direta só funciona por esse link. TURN (opcional): secrets `VITE_TURN_URL`, `VITE_TURN_USER` e `VITE_TURN_PASS` no repositório.
 
 ## Testar
 
@@ -22,7 +28,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens, mapa, dados e chat) e `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 6 minutos: roda 2 cenários ao mesmo tempo, e a cena 3D para de redesenhar enquanto a ficha está aberta. Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
+`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens, mapa, dados e chat), `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador) e `tests/rede.spec.ts` (conexão direta por WebRTC com um servidor de sinalização local, em contextos separados como computadores diferentes, e a conferência do estado completo). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 6 minutos: roda 2 cenários ao mesmo tempo, e a cena 3D para de redesenhar enquanto a ficha está aberta. Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
 
 Só os tipos: `npm run typecheck`. Etapa não fecha com erro de tipo.
 
@@ -41,7 +47,7 @@ app/
       types.ts           tipos centrais: estado, token, objeto, mapa, chat e ações
       state.ts           mesa inicial e criação de token/objeto
       actions.ts         todas as mudanças possíveis (applyAction)
-      validate.ts        conferência (Zod) do que chega dos jogadores
+      validate.ts        conferência (Zod) do que chega dos jogadores e do estado completo que chega do mestre
       permissions.ts     quem pode fazer o quê
       dice.ts            dados: sorteio (só o mestre), fórmula, limites
     net/                 rede trocável
@@ -50,6 +56,7 @@ app/
       runtime.ts         escolhe o transporte
       claude.ts          transporte da página do Claude (teste)
       local.ts           transporte entre abas (teste)
+      webrtc.ts          conexão direta (WebRTC + PeerJS): o mestre é o centro e repassa tudo
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
     assets/              de onde vêm os arquivos (.glb, imagens, texturas)
     ui/                  painéis e componentes da interface
