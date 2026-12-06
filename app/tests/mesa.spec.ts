@@ -205,6 +205,76 @@ test('clique abre o painel, arrasto não; tokens não se empilham', async ({ bro
   await ctx.close()
 })
 
+test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const on = async (page: typeof host) => page.locator('.tool-btn.on').getAttribute('data-tool')
+  check('barra aparece pro mestre e pro jogador com Selecionar e Mover',
+    (await host.locator('.tool-btn').count()) === 2 && (await player.locator('.tool-btn').count()) === 2)
+  check('começa em Selecionar', (await on(player)) === 'select' && (await on(host)) === 'select')
+
+  // painel aberto + tecla H: vai pra Mover e o painel fecha
+  const panel = player.locator('.panel.right')
+  let [x, y] = await tagPos(player, 'Kira')
+  await player.mouse.click(x + 52, y + 100)
+  await player.waitForTimeout(400)
+  check('em Selecionar o clique abre o painel', (await panel.count()) === 1)
+  // H digitado num campo de texto não troca a ferramenta
+  await panel.locator('input.name').click()
+  await panel.locator('input.name').press('End')
+  await panel.locator('input.name').pressSequentially('h')
+  check('H dentro de um campo de texto não troca a ferramenta', (await on(player)) === 'select')
+  await panel.locator('input.name').press('Backspace')
+  await panel.locator('input.name').blur()
+  await player.waitForTimeout(500)
+  await player.keyboard.press('h')
+  await player.waitForTimeout(300)
+  check('tecla H ativa Mover', (await on(player)) === 'move')
+  check('Mover fecha o painel aberto', (await panel.count()) === 0)
+  check('mestre continua em Selecionar (ferramenta é de cada um)', (await on(host)) === 'select')
+
+  // em Mover: arrastar em cima do token mexe a câmera, o token fica onde estava
+  const before = (await savedTokens(host)).find(t => t.name === 'Aria')!
+  const tagBefore = await tagPos(player, 'Aria')
+  await dragToken(player, 'Aria', { dx: 12, dy: 6 })
+  await player.waitForTimeout(1500)
+  const after = (await savedTokens(host)).find(t => t.name === 'Aria')!
+  const tagAfter = await tagPos(player, 'Aria')
+  check('em Mover o token não sai do lugar', before.x === after.x && before.z === after.z, `${before.x},${before.z} → ${after.x},${after.z}`)
+  check('em Mover arrastar move a câmera', !samePoint(tagBefore, tagAfter), `${tagBefore} → ${tagAfter}`)
+  check('arrastar em Mover não abre o painel', (await panel.count()) === 0)
+  ;[x, y] = await tagPos(player, 'Kira')
+  await player.mouse.click(x + 52, y + 100)
+  await player.waitForTimeout(400)
+  check('em Mover o clique no token não abre o painel', (await panel.count()) === 0)
+  check('dica do rodapé fala do Mover', (await player.locator('.hint').innerText()).startsWith('Mover'))
+  await player.screenshot({ path: path.join(OUT, 'ferramenta_mover.png') })
+
+  // Ctrl+V é colar, não troca ferramenta; V sozinho volta pra Selecionar
+  await player.keyboard.press('Control+v')
+  check('Ctrl+V não troca a ferramenta', (await on(player)) === 'move')
+  await player.keyboard.press('v')
+  await player.waitForTimeout(300)
+  check('tecla V volta pra Selecionar', (await on(player)) === 'select')
+  await dragToken(player, 'Aria')
+  await player.waitForTimeout(1500)
+  const moved = (await savedTokens(host)).find(t => t.name === 'Aria')!
+  check('em Selecionar o arrasto volta a mover o token', moved.x !== after.x || moved.z !== after.z, `${after.x},${after.z} → ${moved.x},${moved.z}`)
+
+  // clique no botão da barra também troca
+  await host.locator('.tool-btn[data-tool="move"]').click()
+  check('clique no botão da barra troca a ferramenta', (await on(host)) === 'move')
+  await host.screenshot({ path: path.join(OUT, 'barra_ferramentas.png') })
+
+  // celular: sem barra, sempre em Selecionar
+  await player.setViewportSize({ width: 390, height: 800 })
+  await player.waitForTimeout(400)
+  check('no celular a barra some', (await player.locator('.toolbar').count()) === 0)
+  await player.keyboard.press('h')
+  check('no celular a tecla H não troca nada', (await player.locator('.app.tool-select').count()) === 1)
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('banco sem aviso em tempo real (como pode acontecer no Claude)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser, { slowDb: true })
   await dragToken(player, 'Aria')

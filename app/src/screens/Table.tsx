@@ -1,6 +1,6 @@
 // Tela da mesa: junta a cena 3D, as etiquetas e os painéis.
 // Toda mudança na mesa sai daqui como uma ação: session.dispatch({ type, ... }).
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Canvas } from '@react-three/fiber'
 import Scene, { type ControlsRef, type GroundFn, type Selection } from '../scene/Scene'
 import type { LabelRefs } from '../scene/Labels'
@@ -16,12 +16,19 @@ import NewTokenForm from '../ui/NewTokenForm'
 import TokenInspector from '../ui/TokenInspector'
 import AssetInspector from '../ui/AssetInspector'
 import ChatPanel from '../ui/chat/ChatPanel'
+import Toolbar from '../ui/Toolbar'
+import { toolForKey, type Tool } from '../ui/tools'
 import SheetWindow from '../ui/sheet/SheetWindow'
 import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
 import type { AssetRef, Pos, PropKind, TableAsset, TokenInit } from '../table/types'
+
+// tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
+const NARROW = '(max-width: 760px)'
+const subNarrow = (cb: () => void) => { const m = matchMedia(NARROW); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
+const useNarrow = () => useSyncExternalStore(subNarrow, () => matchMedia(NARROW).matches)
 
 const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.code : undefined)
 
@@ -32,6 +39,15 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const [sheetFor, setSheetFor] = useState<string | null>(null) // id do token com a ficha aberta
   // selecionar um token ou objeto na mesa fecha o formulário
   const pick = useCallback((s: Selection) => { setSel(s); if (s) setNewTok(false) }, [])
+  const [toolPick, setToolPick] = useState<Tool>('select') // ferramenta da barra (só deste navegador)
+  const narrow = useNarrow()
+  const tool: Tool = narrow ? 'select' : toolPick
+  const selecting = tool === 'select' // só Selecionar muda coisas na mesa (B-24)
+  const setTool = useCallback((t: Tool) => {
+    setToolPick(t)
+    // Mover não mexe em nada: fecha o painel aberto e tira o cursor de "agarrar" que ficou do token
+    if (t !== 'select') { setSel(null); document.body.style.cursor = '' }
+  }, [])
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
@@ -88,6 +104,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return
       // ficha aberta: Esc fecha a ficha e as teclas da mesa ficam paradas
       if (sheetFor) { if (e.key === 'Escape') setSheetFor(null); return }
+      // atalhos da barra (V, H...); com Ctrl/Cmd/Alt é atalho do navegador (Ctrl+V cola)
+      if (!narrow && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const t = toolForKey(e.key, isHost)
+        if (t) { setTool(t); return }
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel && isHost) removeSel()
       if (e.key === 'Escape') setSel(null)
       if (asset && isHost && (e.key === 'q' || e.key === 'e')) dispatch({ type: 'patchAsset', id: asset.id, patch: { rot: (asset.rot || 0) + (e.key === 'q' ? 1 : -1) * Math.PI / 4 } })
@@ -163,11 +184,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const blankSheet = newSheet(getSystem(state.system))
 
   return (
-    <div className={`app ${chatOpen ? 'chat-open' : ''}`}>
+    <div className={`app ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
-      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => setSel(null)}>
+      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }} onPointerMissed={() => { if (selecting) setSel(null) }}>
         <Scene {...{ map: state.map, tokens, assets, sel, setSel: pick, snap, showGrid, controlsRef, onError, labelRefs, onDrag, onDrop }}
-          onSettle={isHost ? onSettle : null} canDragAssets={isHost} />
+          onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} />
       </Canvas>
 
       <TokenLabels tokens={tokens} sel={sel} labelRefs={labelRefs}
@@ -185,6 +206,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <span className="pill system-pill">{getSystem(state.system).short}</span>
         <span className={`pill ${session.connected ? '' : 'off'}`}>{session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? 'Sem conexão com o mestre' : 'Reconectando…'} <span className="ver">v{session.rev}</span></span>
       </header>
+
+      {!narrow && <Toolbar tool={tool} setTool={setTool} isHost={isHost} />}
 
       <aside className="panel left">
         <PeopleList peers={peers} isHost={isHost} />
@@ -215,7 +238,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {sheetToken && <SheetWindow token={sheetToken} state={state} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} onClose={() => setSheetFor(null)} />}
 
       <footer className="hint">
-        Arraste tokens{isHost ? ' e objetos' : ''} · botão esquerdo no vazio gira a câmera · direito move · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}
+        {selecting
+          ? <>Arraste tokens{isHost ? ' e objetos' : ''} · botão esquerdo no vazio gira a câmera · direito move · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}</>
+          : <>Mover: botão esquerdo arrasta a câmera · direito gira · roda dá zoom · tokens{isHost ? ' e objetos' : ''} travados · V volta pra Selecionar</>}
       </footer>
 
       {busy && <div className="toast info" role="status">{busy}</div>}

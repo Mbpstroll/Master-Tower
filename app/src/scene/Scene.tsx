@@ -1,6 +1,6 @@
 // Cena 3D: luz, mapa, grade, objetos, tokens, etiquetas e câmera
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { OrbitControls, Grid } from '@react-three/drei'
 import MapView from './maps/MapView'
@@ -31,9 +31,15 @@ interface Props {
   canDragAssets: boolean
   onDrag: (k: 't' | 'a', id: string, pos: Pos | null) => void
   onDrop: (k: 't' | 'a', id: string, pos: Pos) => void
+  interactive: boolean // false na ferramenta Mover: tokens e objetos travados, botão esquerdo arrasta a câmera
 }
 
-export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onDrag, onDrop }: Props) {
+// botões do mouse da câmera. Selecionar: como sempre (esquerdo no vazio gira, direito arrasta).
+// Mover: esquerdo arrasta a câmera rente ao chão (como passar a mão no mapa), direito gira.
+const MOUSE_SELECT = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
+
+export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onDrag, onDrop, interactive }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -47,7 +53,7 @@ export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid
     const p = nearestFree(tokens, pos.x, pos.z, id)
     return p.x === pos.x && p.z === pos.z ? pos : { ...p, y: groundAt(mapRef, p.x, p.z) }
   }
-  const common = { mapRef, snap, setDragging }
+  const common = { mapRef, snap, setDragging, interactive }
   return (
     <>
       <color attach="background" args={['#120f0d']} />
@@ -75,6 +81,7 @@ export default function Scene({ map, tokens, assets, sel, setSel, snap, showGrid
       ))}
       <Labels tokens={tokens} labelRefs={labelRefs} />
       <OrbitControls ref={controlsRef} makeDefault enabled={!dragging} enableDamping
+        mouseButtons={interactive ? MOUSE_SELECT : MOUSE_MOVE} screenSpacePanning={interactive}
         maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={45} target={[0, 0, 0]} />
     </>
   )

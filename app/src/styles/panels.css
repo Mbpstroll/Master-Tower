@@ -71,3 +71,16 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .new-token .nt-img img { width: 48px; height: 63px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
 .new-token .nt-actions { display: flex; gap: 8px; margin-top: 16px; }
 .new-token .nt-actions .btn { flex: 1; min-height: 42px; }
+
+/* barra de ferramentas (B-24, B-25): coluna ao lado do painel da esquerda */
+.toolbar { position: absolute; top: 60px; left: 276px; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+.tool-btn { position: relative; width: 40px; height: 40px; display: grid; place-items: center; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; padding: 0; transition: background .15s, color .15s; }
+.tool-btn:hover { color: var(--ink); background: rgba(255, 245, 225, 0.08); }
+.tool-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.tool-btn.on { color: var(--gold); background: rgba(242, 193, 78, 0.12); border-color: rgba(242, 193, 78, 0.45); }
+.tool-btn kbd { position: absolute; right: 3px; bottom: 1px; font: 600 9px/1 'Alegreya Sans', sans-serif; color: var(--dim); opacity: .8; }
+.tool-btn.on kbd { color: var(--gold); }
+/* Mover: cursor de mão aberta na mesa, fechada enquanto arrasta */
+.app.tool-move canvas { cursor: grab; }
+.app.tool-move canvas:active { cursor: grabbing; }
+@media (max-width: 760px) { .toolbar { display: none; } }

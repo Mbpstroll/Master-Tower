@@ -1,0 +1,31 @@
+// Lista das ferramentas da mesa (B-24, B-25...) e seus atalhos.
+// Ferramenta nova: uma entrada em TOOLS (hostOnly: true se só o mestre usa) e o comportamento dela na mesa.
+import type { ReactNode } from 'react'
+
+export type Tool = 'select' | 'move'
+
+interface ToolDef {
+  id: Tool
+  label: string
+  key: string // atalho (letra minúscula)
+  hostOnly?: boolean
+  icon: ReactNode
+}
+
+const svg = (d: ReactNode) => (
+  <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+)
+
+export const TOOLS: ToolDef[] = [
+  { id: 'select', label: 'Selecionar', key: 'v', icon: svg(<path d="M5 3l10 6.2-4.3 1.1 2.6 5-1.9 1-2.6-5L5 14.6z" />) },
+  {
+    id: 'move', label: 'Mover a câmera', key: 'h',
+    icon: svg(<path d="M7 9.5V4.8a1.2 1.2 0 0 1 2.4 0V9m0-.5V3.7a1.2 1.2 0 0 1 2.4 0V9m0-.6V4.6a1.2 1.2 0 0 1 2.4 0v6.2m0-3.2a1.2 1.2 0 0 1 2.4 0v3.9c0 3.3-2.3 5.5-5.4 5.5-2.2 0-3.5-.9-4.7-2.5L3.6 11a1.2 1.2 0 0 1 1.9-1.4L7 11.2" />),
+  },
+]
+
+// atalho de teclado → ferramenta (respeita as ferramentas só do mestre)
+export function toolForKey(key: string, isHost: boolean): Tool | null {
+  const t = TOOLS.find(t => t.key === key.toLowerCase())
+  return t && (!t.hostOnly || isHost) ? t.id : null
+}

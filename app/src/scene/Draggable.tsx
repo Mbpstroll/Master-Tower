@@ -8,6 +8,7 @@ export interface DragProps {
   mapRef: MapRef
   snap: boolean
   canDrag: boolean
+  interactive: boolean // false na ferramenta Mover: o item não reage ao mouse (nem arrasta, nem abre painel)
   setDragging: (v: boolean) => void
   onSelect: () => void
   onDrag: (pos: Pos | null) => void // pré-visualização (null = cancelou)
@@ -23,7 +24,7 @@ interface Props extends DragProps {
 // Clique (soltar sem arrastar) seleciona e abre o painel; arrastar só move, sem abrir painel.
 // Durante o arrasto só avisa onDrag (pré-visualização); ao soltar chama onDrop com a posição final.
 const CLICK_TOLERANCE_PX = 5 // tremida do mouse menor que isso ainda conta como clique
-export default function Draggable({ item, mapRef, snap, canDrag, onSelect, onDrag, onDrop, setDragging, children }: Props) {
+export default function Draggable({ item, mapRef, snap, canDrag, interactive, onSelect, onDrag, onDrop, setDragging, children }: Props) {
   const drag = useRef<{ moved: boolean; last: Pos | null; sx: number; sy: number; captured: boolean } | null>(null)
   const down = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
@@ -60,8 +61,11 @@ export default function Draggable({ item, mapRef, snap, canDrag, onSelect, onDra
     }
     onDrop(pos)
   }
+  const place = { position: [item.x, item.y, item.z] as const, rotation: [0, item.rot || 0, 0] as const }
+  // sem eventos o clique passa direto pra câmera
+  if (!interactive) return <group {...place}>{children}</group>
   return (
-    <group position={[item.x, item.y, item.z]} rotation={[0, item.rot || 0, 0]}
+    <group {...place}
       onPointerDown={down} onPointerMove={move} onPointerUp={up}
       onPointerOver={e => { e.stopPropagation(); document.body.style.cursor = canDrag ? 'grab' : 'pointer' }}
       onPointerOut={() => { document.body.style.cursor = '' }}>
