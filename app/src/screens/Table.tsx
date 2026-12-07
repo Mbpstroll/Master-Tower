@@ -7,6 +7,9 @@ import { pointerHit, selKey, type GroundPickRef, type Moving, type Picked, type 
 import type { PingView, RulerView } from '../scene/Fx'
 import { cellCenter } from '../table/grid'
 import { cleanRuler, colorOf, MAX_PINGS, PING_MS } from '../net/fx'
+import { useDrawTools } from './useDrawTools'
+import { areaLabel } from '../table/draw'
+import ToolOptions from '../ui/ToolOptions'
 import type { LabelRefs } from '../scene/Labels'
 import { newId, tokenDefaults } from '../table/state'
 import { uploadGlb, uploadMapImage, uploadPortrait } from '../assets/claudeSource'
@@ -27,13 +30,15 @@ import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
-import type { AssetRef, Pos, PropKind, TableAsset, TokenInit } from '../table/types'
+import type { AssetRef, Pos, PropKind, TableAsset, TokenInit, Stroke, Area } from '../table/types'
 
 // tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
 const NARROW = '(max-width: 760px)'
 const subNarrow = (cb: () => void) => { const m = matchMedia(NARROW); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
 const useNarrow = () => useSyncExternalStore(subNarrow, () => matchMedia(NARROW).matches)
 
+// listas vazias fixas (evita refazer o desenho a cada render enquanto a mesa carrega)
+const NONE_S: Stroke[] = [], NONE_A: Area[] = []
 const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.code : undefined)
 
 export default function Table({ rt, session }: { rt: Runtime; session: Session }) {
@@ -158,6 +163,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     if (myRuler) out.push({ key: 'me', ...myRuler, color: session.myColor() })
     return out
   }, [peers, myRuler, session])
+
+  // ---- desenho (B-28), borracha e área de efeito (B-29) ----
+  const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
+  const removeArea = (id: string) => { dispatch({ type: 'removeArea', id }); draw.setPickedArea(null) }
   const boxPt = (e: React.PointerEvent) => {
     const r = stageRef.current!.getBoundingClientRect()
     return { x: e.clientX - r.left, y: e.clientY - r.top }
@@ -174,12 +183,29 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       setMyRuler(r); castRuler(r)
       return
     }
-    if (!selecting || e.button !== 0 || e.pointerType !== 'mouse' || onItem) return
+    if ((tool === 'draw' || tool === 'erase' || tool === 'area') && e.button === 0 && e.pointerType === 'mouse') {
+      const p = groundPt(e, false)
+      if (p && draw.down(p)) e.currentTarget.setPointerCapture(e.pointerId)
+      return
+    }
+    if (!selecting || e.button !== 0 || e.pointerType !== 'mouse') return
+    if (onItem) { draw.setPickedArea(null); return }
+    // clique em cima de uma área de efeito: seleciona a área (em vez de começar a caixa)
+    const gp = groundPt(e, false)
+    const hit = gp && !e.shiftKey ? draw.areaAt(gp) : null
+    draw.setPickedArea(hit)
+    if (hit) { setPicked([]); return }
     e.currentTarget.setPointerCapture(e.pointerId)
     const p = boxPt(e)
     setBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, shift: e.shiftKey })
   }
   const onStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (draw.busy()) {
+      if (!(e.buttons & 1)) return
+      const p = groundPt(e, false)
+      if (p) draw.move(p)
+      return
+    }
     const cur = rulerRef.current
     if (cur) {
       if (!(e.buttons & 1)) return // botão já solto: o pointerup vai apagar
@@ -194,6 +220,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const endRuler = () => { setMyRuler(null); castRuler(null) } // a régua some ao soltar
   const onStageUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (rulerRef.current) { endRuler(); return }
+    if (draw.busy()) { draw.up(); return }
     if (!box) return
     const b = box
     setBox(null)
@@ -241,14 +268,18 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return
       // ficha aberta: Esc fecha a ficha e as teclas da mesa ficam paradas
       if (sheetFor) { if (e.key === 'Escape') setSheetFor(null); return }
+      // objeto selecionado (mestre): Q/E giram, antes do atalho da Borracha (E)
+      if (asset && isHost && selecting && (e.key === 'q' || e.key === 'e')) { dispatch({ type: 'patchAsset', id: asset.id, patch: { rot: (asset.rot || 0) + (e.key === 'q' ? 1 : -1) * Math.PI / 4 } }); return }
+      // Área: [ e ] abrem e fecham o cone de 5 em 5
+      if (tool === 'area' && (e.key === '[' || e.key === ']')) { draw.nudgeAngle(e.key === ']' ? 5 : -5); return }
       // atalhos da barra (V, H...); com Ctrl/Cmd/Alt é atalho do navegador (Ctrl+V cola)
       if (!narrow && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const t = toolForKey(e.key, isHost)
         if (t) { setTool(t); return }
       }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && draw.picked) { removeArea(draw.picked.id); return }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length && isHost) removeSel()
-      if (e.key === 'Escape') { setPicked([]); if (myRuler) endRuler() }
-      if (asset && isHost && (e.key === 'q' || e.key === 'e')) dispatch({ type: 'patchAsset', id: asset.id, patch: { rot: (asset.rot || 0) + (e.key === 'q' ? 1 : -1) * Math.PI / 4 } })
+      if (e.key === 'Escape') { setPicked([]); draw.setPickedArea(null); draw.cancel(); if (myRuler) endRuler() }
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
@@ -331,11 +362,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
-      <div className="stage" ref={stageRef} onPointerDown={onStageDown} onPointerMove={onStageMove} onPointerUp={onStageUp} onPointerCancel={() => { setBox(null); if (myRuler) endRuler() }}
-        data-pings={pings.length} data-rulers={rulers.length}>
+      <div className="stage" ref={stageRef} onPointerDown={onStageDown} onPointerMove={onStageMove} onPointerUp={onStageUp} onPointerCancel={() => { setBox(null); draw.cancel(); if (myRuler) endRuler() }}
+        data-pings={pings.length} data-rulers={rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-live={draw.liveCount}>
       <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers, pings }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers, pings, strokes: draw.strokeViews, areas: draw.areaViews }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {box && <div className="marquee" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} />}
@@ -355,6 +386,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         </span>
         <span className="pill system-pill">{getSystem(state.system).short}</span>
         {selected.length > 1 && <span className="pill sel-count">{selected.length} selecionados</span>}
+        {draw.picked && selecting && (
+          <span className="pill area-pill" style={{ borderColor: draw.picked.color }}>{areaLabel(draw.picked)}
+            <button className="mini remove-area" onClick={() => removeArea(draw.picked!.id)}>Remover</button>
+          </span>
+        )}
         <span className={`pill ${session.connected ? '' : 'off'}`}>
           {session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? (session.gaveUp ? 'Sem conexão com o mestre' : 'Sem conexão com o mestre · tentando voltar…') : 'Reconectando…'} <span className="ver">v{session.rev}</span>
         </span>
@@ -362,6 +398,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       </header>
 
       {!narrow && <Toolbar tool={tool} setTool={setTool} isHost={isHost} />}
+      {!narrow && <ToolOptions tool={tool} isHost={isHost} shape={draw.shape} setShape={draw.setShape} angle={draw.angle} setAngle={draw.setAngle}
+        strokeCount={state.strokes.length} onClear={() => dispatch({ type: 'clearStrokes' })} />}
 
       <aside className="panel left">
         <PeopleList peers={peers} isHost={isHost} />
@@ -396,6 +434,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           ? <>Esquerdo no vazio faz a caixa de seleção · Shift soma · arraste tokens{isHost ? ' e objetos' : ''} · direito move a câmera · meio gira · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}</>
           : tool === 'ruler' ? <>Régua: arraste com o esquerdo de um ponto a outro (some ao soltar) · 1 quadrado = 1,5 m, diagonal conta 1 · direito move a câmera · V volta pra Selecionar</>
           : tool === 'ping' ? <>Apontar: clique com o esquerdo pra mostrar um sinal pra todos · direito move a câmera · V volta pra Selecionar</>
+          : tool === 'draw' ? <>Desenhar: arraste com o esquerdo · E é a borracha · direito move a câmera · V volta pra Selecionar</>
+          : tool === 'erase' ? <>Borracha: clique ou passe por cima de um traço pra apagar (qualquer traço) · direito move a câmera · V volta pra Selecionar</>
+          : tool === 'area' ? <>Área: arraste da origem pra direção · [ e ] abrem e fecham o cone · pra remover, clique nela no Selecionar · direito move a câmera</>
           : <>Mover: botão esquerdo arrasta a câmera · direito gira · roda dá zoom · tokens{isHost ? ' e objetos' : ''} travados · V volta pra Selecionar</>}
       </footer>
 

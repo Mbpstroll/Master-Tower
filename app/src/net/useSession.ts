@@ -11,6 +11,7 @@
 //   'patch' jogador -> mestre  { id, patch }          pedido pra editar token
 //   'roll'  jogador -> mestre  { rid, nick, dice, bonus, label?, target? }  pedido de rolagem (o mestre sorteia)
 //   'sheet' jogador -> mestre  { tokenId, op }        pedido de mudança na ficha (src/sheet)
+//   'draw'  jogador -> mestre  { type, ... }          desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
 //   'sync'  jogador -> mestre  { rev }                "me manda a mesa inteira" (pulou uma versão)
 //   'act'   mestre -> todos    { rev, a }             ação aplicada, que gerou a versão rev (B-44)
 //   'st'    mestre -> todos    { rev, i, n, part }    estado em pedaços (limite de 4 KB por mensagem)
@@ -26,7 +27,7 @@ import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
 import type { Action, Pos, Role, TableState } from '../table/types'
 import type { SystemId } from '../system'
-import type { DocRef, DragPresence, Peer, PlayerTopic, Room, RulerPresence, Runtime, WireMessages } from './types'
+import type { AreaDraft, DocRef, DragPresence, Peer, PlayerTopic, Room, RulerPresence, Runtime, WireMessages } from './types'
 import { ID_PREFIX, webrtcRuntime } from './webrtc'
 import { colorOf, LookSchema, PING_GAP, PingSchema, personColor } from './fx'
 
@@ -50,6 +51,7 @@ const toWire = (a: Action): Wire | null => {
   if (a.type === 'patchToken') return ['patch', { id: a.id, patch: a.patch }]
   if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus, label: a.label, target: a.target }]
   if (a.type === 'sheet') return ['sheet', { tokenId: a.tokenId, op: a.op }]
+  if (a.type === 'addStroke' || a.type === 'eraseStroke' || a.type === 'addArea' || a.type === 'removeArea') return ['draw', a]
   return null
 }
 // o que chega vem sem garantia nenhuma: só monta o formato e deixa o cleanAction (Zod) conferir
@@ -58,9 +60,11 @@ const fromWire = (topic: PlayerTopic, d: unknown): unknown => {
   if (topic === 'move') return { type: 'moveToken', id: o.id, pos: o }
   if (topic === 'patch') return { type: 'patchToken', id: o.id, patch: o.patch }
   if (topic === 'sheet') return { type: 'sheet', tokenId: o.tokenId, op: o.op }
+  // desenho: o tipo vem junto, mas só os quatro de jogador passam (o Zod confere; 'clearStrokes' não é de jogador)
+  if (topic === 'draw') return ['addStroke', 'eraseStroke', 'addArea', 'removeArea'].includes(o.type as string) ? o : null
   return { ...o, type: 'roll' }
 }
-const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet']
+const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw']
 
 // ação que o mestre manda (o formato da ação é conferido depois, pelo estado que ela gera)
 const ActSchema = z.object({ rev: z.number().int().min(1), a: z.object({ type: z.string() }).passthrough() })
@@ -335,6 +339,8 @@ export function useSession(baseRt: Runtime) {
 
   // ---- passageiros: régua (presença), ping e câmera do mestre (mensagens) ----
   const setRuler = useCallback((r: RulerPresence | null) => { roomRef.current?.presence({ ruler: r }).catch(() => {}) }, [])
+  // desenho e área ao vivo (B-28, B-29): presença, some quando vira ação
+  const setSketch = useCallback((p: { stroke?: number[] | null; areaDraft?: AreaDraft | null }) => { roomRef.current?.presence(p).catch(() => {}) }, [])
   const myColor = useCallback(() => personColor(nickRef.current), [])
   const ping = useCallback((p: Pos) => {
     const msg: WireMessages['ping'] = { x: p.x, y: p.y, z: p.z }
@@ -379,7 +385,7 @@ export function useSession(baseRt: Runtime) {
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
-    setRuler, ping, look, onPing, onLook, myColor,
+    setRuler, setSketch, ping, look, onPing, onLook, myColor,
   }
 }
 

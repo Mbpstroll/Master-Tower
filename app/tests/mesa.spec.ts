@@ -208,8 +208,8 @@ test('clique abre o painel, arrasto não; tokens não se empilham', async ({ bro
 test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const on = async (page: typeof host) => page.locator('.tool-btn.on').getAttribute('data-tool')
-  check('barra aparece pro mestre e pro jogador com Selecionar, Mover, Régua e Ping',
-    (await host.locator('.tool-btn').count()) === 4 && (await player.locator('.tool-btn').count()) === 4)
+  check('barra aparece pro mestre e pro jogador com as 7 ferramentas',
+    (await host.locator('.tool-btn').count()) === 7 && (await player.locator('.tool-btn').count()) === 7)
   check('começa em Selecionar', (await on(player)) === 'select' && (await on(host)) === 'select')
 
   // painel aberto + tecla H: vai pra Mover e o painel fecha
@@ -344,6 +344,127 @@ test('régua, ping e câmera do mestre (B-26, B-27, B-31)', async ({ browser }) 
   await player.waitForTimeout(600)
   check('depois o jogador mexe a câmera livre', !samePoint(await tagPos(player, 'Kira'), hostTag))
   check('a câmera do jogador não volta sozinha pro mestre', !samePoint(await tagPos(player, 'Kira'), hostTag))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const box = (await player.locator('.stage').boundingBox())!
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+  type Net = { __mesaNet: { state?: { strokes: { id: string }[]; areas: { shape: string; angle: number; size: number }[] }; emit: (t: string, d: unknown) => void } }
+  const num = async (page: typeof host, attr: string) => Number(await page.locator('.stage').getAttribute(attr))
+  const until = async (fn: () => Promise<boolean>, ms = 4000) => {
+    const end = Date.now() + ms
+    while (Date.now() < end) { if (await fn().catch(() => false)) return true; await new Promise(r => setTimeout(r, 100)) }
+    return false
+  }
+  const both = (attr: string, n: number, ms?: number) => until(async () => (await num(host, attr)) === n && (await num(player, attr)) === n, ms)
+  // traço em linha reta, da esquerda pra direita
+  const stroke = async (page: typeof host, x0: number, y0: number, x1: number, y1: number, hold?: () => Promise<void>) => {
+    await page.mouse.move(x0, y0); await page.mouse.down()
+    for (let i = 1; i <= 8; i++) { await page.mouse.move(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8); await page.waitForTimeout(25) }
+    if (hold) await hold()
+    await page.mouse.up()
+  }
+
+  // ---- desenho ----
+  await player.keyboard.press('d')
+  check('tecla D ativa o Desenho', (await player.locator('.tool-btn.on').getAttribute('data-tool')) === 'draw')
+  check('jogador não tem "Limpar tudo"', (await player.locator('.clear-strokes').count()) === 0)
+  let sawLive = false
+  await stroke(player, cx - 260, cy + 140, cx - 60, cy + 170, async () => { sawLive = await until(async () => (await num(host, 'data-live')) >= 1, 2000) })
+  check('o mestre vê o traço sendo feito ao vivo', sawLive)
+  check('traço do jogador fica salvo nos dois', await both('data-strokes', 1))
+  check('o traço ao vivo some quando vira traço salvo', await until(async () => (await num(host, 'data-live')) === 0))
+  const pts = await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.state?.strokes[0] as unknown as { pts: number[] })
+  check('traço simplificado (reta vira poucos pontos)', pts.pts.length / 3 <= 4, `${pts.pts.length / 3} pontos`)
+  await host.keyboard.press('d')
+  await stroke(host, cx + 40, cy + 200, cx + 260, cy + 200)
+  check('traço do mestre também', await both('data-strokes', 2))
+  await host.screenshot({ path: path.join(OUT, 'desenho_mestre.png') })
+
+  // ---- borracha: o jogador apaga o traço do mestre ----
+  await player.keyboard.press('e')
+  check('tecla E ativa a Borracha', (await player.locator('.tool-btn.on').getAttribute('data-tool')) === 'erase')
+  await player.mouse.click(cx + 150, cy + 200)
+  check('qualquer um apaga qualquer traço', await both('data-strokes', 1))
+  await player.mouse.click(cx + 150, cy - 40)
+  await player.waitForTimeout(500)
+  check('clicar longe de traço não apaga nada', (await num(host, 'data-strokes')) === 1)
+
+  // ---- pedido forjado: jogador não limpa tudo ----
+  await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('draw', { type: 'clearStrokes' }))
+  await host.waitForTimeout(800)
+  check('jogador não consegue "Limpar tudo" (pedido forjado ignorado)', (await num(host, 'data-strokes')) === 1)
+  // ---- mestre: Limpar tudo ----
+  await host.locator('.clear-strokes').click()
+  check('"Limpar tudo" do mestre apaga todos', await both('data-strokes', 0))
+
+  // ---- limite: o traço mais antigo sai ----
+  // (51 pedidos de traço do jogador direto pela rede: com o mouse num 3D isso levaria minutos)
+  await player.evaluate(() => {
+    for (let i = 0; i < 51; i++) (globalThis as unknown as Net).__mesaNet.emit('draw', { type: 'addStroke', stroke: { id: 'lim' + i, color: '#4fc3f7', pts: [i * 0.2 - 5, 0, 8, i * 0.2 - 4.5, 0, 8.4] } })
+  })
+  check('no máximo 50 traços: o mais antigo sai', await both('data-strokes', 50, 8000), `${await num(host, 'data-strokes')}`)
+  const ids = await host.evaluate(() => (globalThis as unknown as Net).__mesaNet.state?.strokes.map(st => st.id) ?? [])
+  check('quem saiu foi o primeiro', !ids.includes('lim0') && ids.includes('lim1') && ids.includes('lim50'))
+  await host.locator('.clear-strokes').click()
+  await both('data-strokes', 0)
+
+  // ---- área de efeito: cone com ângulo mudado no meio do arrasto ----
+  await player.keyboard.press('a')
+  check('tecla A ativa a Área', (await player.locator('.tool-btn.on').getAttribute('data-tool')) === 'area')
+  await player.locator('.tool-opts .opt[data-shape="cone"]').click()
+  check('o cone mostra o campo de ângulo', (await player.locator('.cone-angle input').inputValue()) !== '')
+  await player.locator('.tool-opts .opt', { hasText: '53°' }).click()
+  let draftLabel = ''
+  // longe dos tokens (clicar onde tem token pega o token, não a área)
+  await player.mouse.move(cx - 220, cy + 250); await player.mouse.down()
+  await player.mouse.move(cx - 30, cy + 250, { steps: 8 })
+  await player.keyboard.press(']'); await player.keyboard.press(']')
+  await player.mouse.move(cx - 20, cy + 252, { steps: 2 })
+  check('o mestre vê a área sendo puxada', await until(async () => (await num(host, 'data-live')) >= 1, 2000))
+  draftLabel = (await player.locator('.area-label').first().innerText().catch(() => '')) || ''
+  await player.screenshot({ path: path.join(OUT, 'area_cone_puxando.png') })
+  await player.mouse.up()
+  check('enquanto puxa, mostra formato, ângulo e tamanho', /^Cone 63° · \d+ q · [\d,]+ m$/.test(draftLabel), draftLabel)
+  check('área fica salva nos dois', await both('data-areas', 1))
+  const area = await host.evaluate(() => (globalThis as unknown as Net).__mesaNet.state?.areas[0])
+  check('cone salvo com o ângulo mudado por [ e ]', area?.shape === 'cone' && area.angle === 63, JSON.stringify(area))
+  check('o ângulo fica lembrado', (await player.locator('.cone-angle input').inputValue()) === '63')
+
+  // ---- remover: o mestre clica na área no Selecionar ----
+  await host.keyboard.press('v')
+  await host.mouse.click(cx - 150, cy + 250)
+  const pill = host.locator('.area-pill')
+  check('clicar na área seleciona e mostra o tamanho', await until(async () => (await pill.count()) === 1) && (await pill.innerText()).includes('Cone 63°'), await pill.innerText().catch(() => ''))
+  await host.screenshot({ path: path.join(OUT, 'area_selecionada.png') })
+  await host.keyboard.press('Delete')
+  check('Delete remove a área nos dois', await both('data-areas', 0))
+  check('a etiqueta some junto', (await pill.count()) === 0)
+
+  // ---- jogador remove área do mestre pelo botão ----
+  await host.keyboard.press('a')
+  await host.locator('.tool-opts .opt[data-shape="circle"]').click()
+  await host.mouse.move(cx + 160, cy + 250); await host.mouse.down(); await host.mouse.move(cx + 240, cy + 250, { steps: 6 }); await host.mouse.up()
+  check('círculo do mestre', await both('data-areas', 1))
+  await player.keyboard.press('v')
+  await player.mouse.click(cx + 165, cy + 252)
+  await player.locator('.remove-area').click()
+  check('qualquer um remove qualquer área (botão Remover)', await both('data-areas', 0))
+
+  // ---- limite de áreas: 20, a mais antiga sai ----
+  await player.evaluate(() => {
+    for (let i = 0; i < 21; i++) (globalThis as unknown as Net).__mesaNet.emit('draw', { type: 'addArea', area: { id: 'al' + i, shape: 'line', color: '#4fc3f7', o: { x: i - 10, y: 0, z: 9 }, dir: 0, size: 2, angle: 53 } })
+  })
+  check('no máximo 20 áreas: a mais antiga sai', await both('data-areas', 20, 8000), `${await num(host, 'data-areas')}`)
+  // área com tamanho e ângulo fora do limite é ajustada pro limite
+  await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('draw', { type: 'addArea', area: { id: 'big', shape: 'cone', color: '#4fc3f7', o: { x: 0, y: 0, z: 0 }, dir: 0, size: 999, angle: 400 } }))
+  await host.waitForTimeout(800)
+  const big = await host.evaluate(() => (globalThis as unknown as Net).__mesaNet.state?.areas.find(a => (a as unknown as { id: string }).id === 'big'))
+  check('tamanho e ângulo fora do limite são ajustados (40 q, 180°)', big?.size === 40 && big?.angle === 180, JSON.stringify(big))
+  check('nenhum desenho mexeu nos tokens', (await host.locator('.tag').count()) >= 6)
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

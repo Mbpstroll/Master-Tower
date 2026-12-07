@@ -286,6 +286,21 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
     (await A.page.locator('.stage').getAttribute('data-pings')) === '1' && (await host.locator('.stage').getAttribute('data-pings')) === '1', 2500),
     `pings: jogador ${await A.page.locator('.stage').getAttribute('data-pings')}, mestre ${await host.locator('.stage').getAttribute('data-pings')}, quem clicou ${await B.page.locator('.stage').getAttribute('data-pings')}`)
 
+  // desenho e área (B-28, B-29): o do Bruno chega na Ana passando pelo mestre, ao vivo e salvo
+  const n = (p: Page, attr: string) => p.evaluate(a => Number(document.querySelector('.stage')?.getAttribute(a)), attr)
+  await B.page.keyboard.press('d')
+  await B.page.mouse.move(cx - 250, cy + 240); await B.page.mouse.down()
+  await B.page.mouse.move(cx - 120, cy + 250, { steps: 6 })
+  check('direta: traço ao vivo chega no outro jogador', await until(async () => (await n(A.page, 'data-live')) >= 1))
+  await B.page.mouse.move(cx - 40, cy + 240, { steps: 4 }); await B.page.mouse.up()
+  check('direta: traço salvo chega em todos', await until(async () => (await n(A.page, 'data-strokes')) === 1 && (await n(host, 'data-strokes')) === 1))
+  await B.page.keyboard.press('a')
+  await B.page.mouse.move(cx + 100, cy + 240); await B.page.mouse.down(); await B.page.mouse.move(cx + 200, cy + 240, { steps: 6 }); await B.page.mouse.up()
+  check('direta: área chega em todos', await until(async () => (await n(A.page, 'data-areas')) === 1 && (await n(host, 'data-areas')) === 1))
+  await A.page.keyboard.press('e')
+  await A.page.mouse.click(cx - 120, cy + 247)
+  check('direta: borracha de um jogador apaga o traço de outro', await until(async () => (await n(B.page, 'data-strokes')) === 0 && (await n(host, 'data-strokes')) === 0))
+
   // "look" mandado por um jogador é ignorado; o do mestre vale
   const before = await tagPos(B.page, 'Kira')
   await A.page.evaluate(() => (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet.emit('look', { p: [0, 30, 0.01], t: [0, 0, 0] }))

@@ -9,6 +9,12 @@ import { newSheet } from '../sheet/create'
 import { applySheetOp } from '../sheet/ops'
 import type { Action, RollLogEntry, TableState } from './types'
 
+// desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
+export const MAX_STROKES = 50
+export const MAX_STROKE_PTS = 100
+export const MAX_AREAS = 20
+export const MAX_AREA_SIZE = 40 // quadrados
+
 const mapList = <T extends { id: string }>(list: T[], id: string, fn: (it: T) => T): T[] => {
   let changed = false
   const out = list.map(it => { if (it.id !== id) return it; changed = true; return fn(it) })
@@ -63,6 +69,22 @@ export function applyAction(s: TableState, a: Action): TableState {
       const entry: RollLogEntry = { kind: 'roll', id: a.rid || String(a.at), nick: a.nick ?? 'Sem nome', dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at,
         ...(a.label ? { label: a.label } : {}), ...(a.target ? { target: a.target } : {}) }
       return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
+    }
+    case 'addStroke':
+      if (s.strokes.some(it => it.id === a.stroke.id)) return s
+      return { ...s, strokes: [...s.strokes, a.stroke].slice(-MAX_STROKES) }
+    case 'eraseStroke': {
+      const strokes = s.strokes.filter(it => it.id !== a.id)
+      return strokes.length === s.strokes.length ? s : { ...s, strokes }
+    }
+    case 'clearStrokes':
+      return s.strokes.length ? { ...s, strokes: [] } : s
+    case 'addArea':
+      if (s.areas.some(it => it.id === a.area.id)) return s
+      return { ...s, areas: [...s.areas, a.area].slice(-MAX_AREAS) }
+    case 'removeArea': {
+      const areas = s.areas.filter(it => it.id !== a.id)
+      return areas.length === s.areas.length ? s : { ...s, areas }
     }
     case 'setMap':
       return { ...s, map: a.map }

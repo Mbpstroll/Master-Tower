@@ -7,7 +7,7 @@
 // a sinalização e o TURN passam a ser nossos; aqui só muda a config (signalConfig e iceServers).
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs'
 import { rid } from './ids'
-import { cleanRuler, HEX } from './fx'
+import { cleanAreaDraft, cleanLiveStroke, cleanRuler, HEX } from './fx'
 import type { Db, DocRef, DocSnapshot, DragPresence, Peer as RoomPeer, PeersChange, Presence, Room, RoomMessage, Runtime } from './types'
 import type { Role } from '../table/types'
 
@@ -65,6 +65,10 @@ function cleanPresence(p: unknown): Presence {
   if (typeof o.color === 'string' && HEX.test(o.color)) out.color = o.color
   const ruler = cleanRuler(o.ruler)
   if (ruler) out.ruler = ruler
+  const stroke = cleanLiveStroke(o.stroke)
+  if (stroke) out.stroke = stroke
+  const areaDraft = cleanAreaDraft(o.areaDraft)
+  if (areaDraft) out.areaDraft = areaDraft
   if (Array.isArray(o.drag)) {
     const drag: DragPresence[] = []
     for (const it of o.drag.slice(0, MAX_DRAG)) {

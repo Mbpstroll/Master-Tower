@@ -8,6 +8,7 @@ import { isAssetId } from '../assets/src'
 import { MAX_DICE, MAX_BONUS, MAX_LOG, isDieSides } from './dice'
 import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
 import { isSystemId, type SystemId } from '../system'
+import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions'
 import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
 
 const clamp = (lo: number, hi: number) => z.number().transform(n => Math.max(lo, Math.min(hi, n)))
@@ -49,7 +50,30 @@ const RollSchema = z.object({
 
 const SheetSchema = z.object({ type: z.literal('sheet'), tokenId: Id, op: SheetOpSchema })
 
-export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema])
+// ---- desenho (B-28) e área (B-29) ----
+const Hex = z.string().regex(/^#[0-9a-f]{6}$/i)
+const r2 = (n: number) => Math.round(n * 100) / 100
+// pontos x, y, z em sequência: de 2 a MAX_STROKE_PTS pontos, cada número no limite da mesa e com 2 casas
+export const StrokePtsSchema = z.array(z.number().finite()).min(6).max(MAX_STROKE_PTS * 3)
+  .refine(a => a.length % 3 === 0)
+  .transform(a => a.map((n, i) => r2(Math.max(i % 3 === 1 ? -50 : -200, Math.min(200, n)))))
+export const StrokeShape = z.object({ id: Id, color: Hex, pts: StrokePtsSchema })
+export const AreaShape = z.object({
+  id: Id,
+  shape: z.enum(['circle', 'cone', 'line']),
+  color: Hex,
+  o: PosSchema.transform(p => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z) })),
+  dir: z.number().finite().transform(n => r2(Math.atan2(Math.sin(n), Math.cos(n)))),
+  size: clampInt(1, MAX_AREA_SIZE),
+  angle: clampInt(15, 180).catch(53),
+})
+const AddStrokeSchema = z.object({ type: z.literal('addStroke'), stroke: StrokeShape })
+const EraseStrokeSchema = z.object({ type: z.literal('eraseStroke'), id: Id })
+const AddAreaSchema = z.object({ type: z.literal('addArea'), area: AreaShape })
+const RemoveAreaSchema = z.object({ type: z.literal('removeArea'), id: Id })
+
+export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema,
+  AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema])
 
 // Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida)
 export function cleanAction(a: unknown): PlayerAction | null {
@@ -87,6 +111,10 @@ export const TableStateSchema = z.object({
   tokens: z.array(TokenSchema).max(500),
   assets: z.array(TableAssetSchema).max(500),
   sheets: z.record(Id, FullSheetSchema),
+  // mestre de antes do B-28 não manda: vira lista vazia
+  strokes: z.array(z.object({ id: Id, color: z.string().regex(/^#[0-9a-f]{6}$/i), pts: z.array(Num).max(MAX_STROKE_PTS * 3) })).max(MAX_STROKES).default([]),
+  areas: z.array(z.object({ id: Id, shape: z.enum(['circle', 'cone', 'line']), color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    o: z.object({ x: Num, y: Num, z: Num }), dir: Num, size: Num, angle: Num })).max(MAX_AREAS).default([]),
 })
 
 // Estado vindo do mestre: devolve o estado conferido ou null (e avisa no console por quê)

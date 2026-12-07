@@ -1,10 +1,12 @@
-// Régua (B-26) e ping (B-27) na cena: só visual, na cor de quem mede ou aponta.
-import { useRef } from 'react'
+// Régua (B-26), ping (B-27), desenho (B-28) e área de efeito (B-29) na cena, na cor de quem fez.
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Html, Line } from '@react-three/drei'
 import { cellDistance, METERS_PER_CELL } from '../table/grid'
 import { PING_MS } from '../net/fx'
+import { areaLabel, areaPolygon } from '../table/draw'
+import type { AreaView, StrokeView } from '../screens/useDrawTools'
 import type { Pos } from '../table/types'
 
 export interface RulerView { key: string; a: Pos; b: Pos; color: string; nick?: string }
@@ -71,6 +73,51 @@ export function Ping({ p }: { p: PingView }) {
         <circleGeometry args={[0.16, 20]} />
         <meshBasicMaterial ref={dot} color={p.color} transparent depthTest={false} toneMapped={false} />
       </mesh>
+    </group>
+  )
+}
+
+// ---- desenho (B-28) e área de efeito (B-29) ----
+// traço: segue o chão (y de cada ponto), um pouco acima e por cima de tudo
+export function StrokeLine({ s }: { s: StrokeView }) {
+  const points = useMemo(() => {
+    const out: [number, number, number][] = []
+    for (let i = 0; i + 2 < s.pts.length; i += 3) out.push([s.pts[i], s.pts[i + 1] + LIFT, s.pts[i + 2]])
+    return out
+  }, [s.pts])
+  if (points.length < 2) return null
+  return <Line points={points} color={s.color} lineWidth={4} depthTest={false} renderOrder={9} transparent opacity={s.live ? 0.75 : 1} />
+}
+
+// área: preenchida em leque (o contorno é sempre convexo), contorno por cima; semitransparente
+export function AreaMesh({ a }: { a: AreaView }) {
+  const poly = useMemo(() => areaPolygon(a), [a])
+  const y = a.o.y + LIFT * 0.6
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    const cx = poly.reduce((t, p) => t + p[0], 0) / poly.length, cz = poly.reduce((t, p) => t + p[1], 0) / poly.length
+    const v: number[] = []
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length]
+      v.push(cx, y, cz, q[0], y, q[1], p[0], y, p[1])
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
+    return g
+  }, [poly, y])
+  useEffect(() => () => geo.dispose(), [geo])
+  const outline = useMemo(() => [...poly, poly[0]].map(([x, z]) => [x, y, z] as [number, number, number]), [poly, y])
+  const showLabel = a.draft || a.picked
+  return (
+    <group>
+      <mesh geometry={geo} renderOrder={8} raycast={() => null}>
+        <meshBasicMaterial color={a.color} transparent opacity={a.draft ? 0.18 : 0.26} depthTest={false} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
+      <Line points={outline} color={a.color} lineWidth={a.picked ? 4 : 2} depthTest={false} renderOrder={9} dashed={!!a.draft} dashSize={0.3} gapSize={0.15} />
+      {showLabel && (
+        <Html position={[a.o.x, y, a.o.z]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="ruler-label area-label" style={{ borderColor: a.color }} data-area={areaLabel(a)}>{areaLabel(a)}</div>
+        </Html>
+      )}
     </group>
   )
 }

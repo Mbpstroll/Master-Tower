@@ -74,6 +74,13 @@ export interface RollLogEntry {
 // Chat: hoje só rolagens; mensagens de texto (B-22) entram como outro kind nesta união
 export type LogEntry = RollLogEntry
 
+// ---- desenho (B-28) e área de efeito (B-29) ----
+// traço: pontos em sequência x, y, z, x, y, z... (2 casas), na cor de quem desenhou
+export interface Stroke { id: string; color: string; pts: number[] }
+export type AreaShape = 'circle' | 'cone' | 'line'
+// área: origem, direção (radianos, no chão), tamanho em quadrados e abertura do cone (graus)
+export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir: number; size: number; angle: number }
+
 export interface TableState {
   v: number // versão do formato (STATE_VERSION)
   rev: number // número da mudança, sobe a cada ação aplicada pelo mestre
@@ -85,6 +92,8 @@ export interface TableState {
   // ficha de cada token de jogador, pelo id do token. Só existe depois da primeira mudança
   // (antes disso a tela mostra a ficha em branco do sistema). Inimigo não tem ficha.
   sheets: Record<string, Sheet>
+  strokes: Stroke[] // desenhos (B-28), no máximo MAX_STROKES: o mais antigo sai
+  areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
 }
 
 // ---- ações (toda mudança na mesa) ----
@@ -124,8 +133,16 @@ export type Action =
   | { type: 'setMapScale'; scale: number }
   | { type: 'settle'; heights: Record<string, number> }
   | { type: 'sheet'; tokenId: string; op: SheetOp } // mudança na ficha (src/sheet/ops.ts)
+  | { type: 'addStroke'; stroke: Stroke }
+  | { type: 'eraseStroke'; id: string }
+  | { type: 'clearStrokes' } // só o mestre
+  | { type: 'addArea'; area: Area }
+  | { type: 'removeArea'; id: string }
 
 export type ActionType = Action['type']
 
 // ações que um jogador pode pedir (o resto é só do mestre)
-export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' }> | RollRequest
+export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' | DrawActionType }> | RollRequest
+// desenho e área: qualquer um faz (inclusive apagar o dos outros); "Limpar tudo" é só do mestre
+export type DrawActionType = 'addStroke' | 'eraseStroke' | 'addArea' | 'removeArea'
+export type DrawAction = Extract<Action, { type: DrawActionType }>

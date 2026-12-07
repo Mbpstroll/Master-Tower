@@ -1,6 +1,6 @@
 // Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
 // e das mensagens que passam pela sala entre mestre e jogadores.
-import type { Action, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
+import type { Action, AreaShape, DrawAction, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
 import type { SheetOp } from '../sheet/types'
 
 // ---- presença (o que cada pessoa anuncia sobre si) ----
@@ -10,6 +10,8 @@ export interface DragPresence extends Pos {
 }
 // régua ao vivo (B-26): do ponto a ao ponto b, só visual
 export interface RulerPresence { a: Pos; b: Pos }
+// desenho ao vivo (B-28): pontos x, y, z em sequência; área sendo puxada (B-29)
+export interface AreaDraft { shape: AreaShape; o: Pos; dir: number; size: number; angle: number }
 export interface Presence {
   nick?: string
   role?: Role
@@ -17,6 +19,8 @@ export interface Presence {
   color?: string // cor fixa da pessoa (régua, ping), '#rrggbb'
   drag?: DragPresence[] | null // arrasto ao vivo, só visual (um item ou o grupo selecionado)
   ruler?: RulerPresence | null // régua sendo puxada agora (some ao soltar)
+  stroke?: number[] | null // traço sendo desenhado agora (vira ação ao soltar)
+  areaDraft?: AreaDraft | null // área sendo puxada agora (vira ação ao soltar)
 }
 
 export interface Peer {
@@ -104,6 +108,7 @@ export interface WireMessages {
   patch: { id: string; patch: TokenPatch } // jogador -> mestre: editar token
   roll: { rid: string; nick: string; dice: DieSides[]; bonus: number; label?: string; target?: number } // jogador -> mestre: pedido de rolagem
   sheet: { tokenId: string; op: SheetOp } // jogador -> mestre: mudança na ficha
+  draw: DrawAction // jogador -> mestre: desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
   st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
   act: { rev: number; a: Action } // mestre -> todos: a ação que ele aplicou e que gerou a versão rev (B-44)
   sync: { rev: number } // jogador -> mestre: "perdi alguma coisa, me manda a mesa inteira" (rev = a última que tenho)
@@ -112,7 +117,7 @@ export interface WireMessages {
   look: { p: [number, number, number]; t: [number, number, number] } // mestre -> todos: câmera (posição e alvo)
 }
 export type FxTopic = 'ping' | 'look'
-export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet'
+export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw'
 
 // o que fica salvo no banco em 'mesas/<código>'
 export type SavedTable = TableState

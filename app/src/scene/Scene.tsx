@@ -9,7 +9,8 @@ import Asset from './Asset'
 import Token from './Token'
 import Labels, { type LabelRefs } from './Labels'
 import { groundAt, type MapRef } from './ground'
-import { Ping, Ruler, type PingView, type RulerView } from './Fx'
+import { AreaMesh, Ping, Ruler, StrokeLine, type PingView, type RulerView } from './Fx'
+import type { AreaView, StrokeView } from '../screens/useDrawTools'
 import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
@@ -63,6 +64,8 @@ interface Props {
   camLeft: boolean // true só na ferramenta Mover: botão esquerdo arrasta a câmera
   rulers: RulerView[] // réguas ao vivo (minha e dos outros)
   pings: PingView[]
+  strokes: StrokeView[] // desenhos salvos e ao vivo (B-28)
+  areas: AreaView[] // áreas salvas e sendo puxadas (B-29)
 }
 
 // botões do mouse da câmera.
@@ -71,7 +74,7 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -166,6 +169,8 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
           {...dragOf('t', t.id)} />
       ))}
       <Labels tokens={tokens} labelRefs={labelRefs} />
+      {areas.map(a => <AreaMesh key={a.key} a={a} />)}
+      {strokes.map(s => <StrokeLine key={s.key} s={s} />)}
       {rulers.map(r => <Ruler key={r.key} r={r} />)}
       {pings.map(p => <Ping key={p.id} p={p} />)}
       <Projector projRef={projRef} pickRef={pickRef} mapRef={mapRef} />

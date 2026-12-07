@@ -102,3 +102,19 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .look-here { margin-top: 6px; }
 /* jogador na conexão direta que desistiu de voltar sozinho */
 .btn.reconnect { pointer-events: auto; flex: none; padding: 6px 14px; min-height: 32px; font-size: 13px; background: var(--gold, #f2c14e); color: #1a1410; border-color: transparent; }
+
+/* opções da ferramenta ativa (B-28, B-29), ao lado da barra */
+.tool-opts { position: absolute; top: 60px; left: 334px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+.tool-opts .opt { min-height: 32px; padding: 0 12px; font: inherit; font-size: 13px; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.tool-opts .opt.sm { padding: 0 8px; }
+.tool-opts .opt:hover:not(:disabled) { color: var(--ink); background: rgba(255, 245, 225, 0.08); }
+.tool-opts .opt.on { color: var(--gold); background: rgba(242, 193, 78, 0.12); border-color: rgba(242, 193, 78, 0.45); }
+.tool-opts .opt:disabled { opacity: 0.45; cursor: default; }
+.tool-opts .opt:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.cone-angle { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+.cone-angle input { width: 56px; min-height: 32px; padding: 0 6px; font: inherit; font-size: 14px; color: var(--ink); background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); border-radius: 6px; text-align: right; }
+/* área selecionada: etiqueta no topo com Remover */
+.area-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; border-width: 1px; border-style: solid; }
+.area-label { transform: none; }
+.app.tool-draw .stage, .app.tool-area .stage { cursor: crosshair; }
+.app.tool-erase .stage { cursor: cell; }

@@ -3,7 +3,7 @@
 // Tudo que vem da rede é conferido aqui antes de chegar na tela.
 import { z } from 'zod'
 import type { Pos } from '../table/types'
-import type { RulerPresence } from './types'
+import type { AreaDraft, RulerPresence } from './types'
 
 export const HEX = /^#[0-9a-f]{6}$/i
 const LIMIT = 500 // nenhuma coordenada da mesa passa disso
@@ -33,6 +33,22 @@ export function cleanRuler(r: unknown): RulerPresence | null {
   return p.success ? { a: pick(p.data.a), b: pick(p.data.b) } : null
 }
 const pick = (p: Pos): Pos => ({ x: p.x, y: p.y, z: p.z })
+
+// desenho ao vivo (B-28): até 150 pontos enquanto desenha (ao soltar, simplifica pra no máximo 100)
+export const LIVE_STROKE_PTS = 150
+const LiveStrokeSchema = z.array(coord).min(3).max(LIVE_STROKE_PTS * 3).refine(a => a.length % 3 === 0)
+export function cleanLiveStroke(s: unknown): number[] | null {
+  const p = LiveStrokeSchema.safeParse(s)
+  return p.success ? p.data : null
+}
+const AreaDraftSchema = z.object({
+  shape: z.enum(['circle', 'cone', 'line']), o: PosSchema, dir: z.number().finite(),
+  size: z.number().int().min(1).max(40), angle: z.number().int().min(15).max(180),
+})
+export function cleanAreaDraft(a: unknown): AreaDraft | null {
+  const p = AreaDraftSchema.safeParse(a)
+  return p.success ? { shape: p.data.shape, o: pick(p.data.o), dir: p.data.dir, size: p.data.size, angle: p.data.angle } : null
+}
 
 export const PING_MS = 3000 // quanto tempo o sinal fica pulsando
 export const PING_GAP = 250 // de uma mesma pessoa, no máximo um ping nesse intervalo

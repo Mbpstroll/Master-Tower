@@ -2,7 +2,7 @@
 // Ferramenta nova: uma entrada em TOOLS (hostOnly: true se só o mestre usa) e o comportamento dela na mesa.
 import type { ReactNode } from 'react'
 
-export type Tool = 'select' | 'move' | 'ruler' | 'ping'
+export type Tool = 'select' | 'move' | 'ruler' | 'ping' | 'draw' | 'erase' | 'area'
 
 interface ToolDef {
   id: Tool
@@ -29,6 +29,18 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'ping', label: 'Apontar (ping)', key: 'p',
     icon: svg(<><circle cx="10" cy="10" r="1.8" fill="currentColor" /><circle cx="10" cy="10" r="5" /><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4" /></>),
+  },
+  {
+    id: 'draw', label: 'Desenhar', key: 'd',
+    icon: svg(<><path d="M3 17c2.5-.4 3.6-1.6 4-3.4l7.6-7.6a1.9 1.9 0 0 0-2.7-2.7L4.3 10.9C2.5 11.3 2.4 14.6 3 17z" /><path d="M10.6 4.6l2.7 2.7" /></>),
+  },
+  {
+    id: 'erase', label: 'Borracha', key: 'e',
+    icon: svg(<><path d="M7.5 16.5h9" /><path d="M3.6 12.4l7.8-7.8a1.6 1.6 0 0 1 2.3 0l2.6 2.6a1.6 1.6 0 0 1 0 2.3l-6.9 6.9H6.9l-3.3-3.3a.5.5 0 0 1 0-.7z" /><path d="M7.9 8.1l4.9 4.9" /></>),
+  },
+  {
+    id: 'area', label: 'Área de efeito', key: 'a',
+    icon: svg(<><path d="M3.5 16.5L16.5 7.2A7.5 7.5 0 0 0 11 3.5z" /><circle cx="3.5" cy="16.5" r="1.2" fill="currentColor" /></>),
   },
 ]
 
