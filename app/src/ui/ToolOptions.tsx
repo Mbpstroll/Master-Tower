@@ -1,4 +1,4 @@
-// Opções da ferramenta ativa, ao lado da barra: formato e ângulo da Área (B-29), "Limpar tudo" do Desenho (B-28, só o mestre).
+// Opções da ferramenta ativa, ao lado da barra: formato e ângulo da Área (B-29), "Limpar tudo" na Borracha (B-28, só o mestre).
 import { CONE_PRESETS, SHAPE_NAMES } from '../table/draw'
 import type { AreaShape } from '../table/types'
 import type { Tool } from './tools'
@@ -34,7 +34,7 @@ export default function ToolOptions({ tool, isHost, shape, setShape, angle, setA
       </div>
     )
   }
-  if (tool === 'draw' && isHost) {
+  if (tool === 'erase' && isHost) {
     return (
       <div className="tool-opts">
         <button className="opt clear-strokes" disabled={!strokeCount} onClick={onClear}>Limpar tudo</button>

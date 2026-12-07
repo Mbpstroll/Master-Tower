@@ -75,8 +75,9 @@ export interface RollLogEntry {
 export type LogEntry = RollLogEntry
 
 // ---- desenho (B-28) e área de efeito (B-29) ----
-// traço: pontos em sequência x, y, z, x, y, z... (2 casas), na cor de quem desenhou
-export interface Stroke { id: string; color: string; pts: number[] }
+// traço: pontos em sequência x, y, z, x, y, z... (2 casas), na cor de quem desenhou.
+// by = nome de quem desenhou (quem preenche é o mestre, pelo nome de quem mandou): limite por pessoa
+export interface Stroke { id: string; color: string; pts: number[]; by: string }
 export type AreaShape = 'circle' | 'cone' | 'line'
 // área: origem, direção (radianos, no chão), tamanho em quadrados e abertura do cone (graus)
 export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir: number; size: number; angle: number }
@@ -92,7 +93,7 @@ export interface TableState {
   // ficha de cada token de jogador, pelo id do token. Só existe depois da primeira mudança
   // (antes disso a tela mostra a ficha em branco do sistema). Inimigo não tem ficha.
   sheets: Record<string, Sheet>
-  strokes: Stroke[] // desenhos (B-28), no máximo MAX_STROKES: o mais antigo sai
+  strokes: Stroke[] // desenhos (B-28): até MAX_STROKES_EACH por pessoa (o mais antigo dela sai) e MAX_STROKES na mesa
   areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
 }
 

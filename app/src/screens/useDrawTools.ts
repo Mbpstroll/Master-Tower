@@ -118,7 +118,7 @@ export function useDrawTools({ tool, snap, strokes, areas, peers, dispatch, setS
     const s = strokeRef.current
     if (s) {
       strokeRef.current = null; setMyStroke(null)
-      if (s.length >= 2) dispatch({ type: 'addStroke', stroke: { id: newId('s'), color: myColor(), pts: simplifyStroke(s, MAX_STROKE_PTS) } })
+      if (s.length >= 2) dispatch({ type: 'addStroke', stroke: { id: newId('s'), color: myColor(), pts: simplifyStroke(s, MAX_STROKE_PTS), by: '' } })
       cast({ stroke: null }, true)
       return
     }

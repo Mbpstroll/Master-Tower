@@ -59,7 +59,7 @@ export function normalizeState(s: TableState): TableState {
     ...s,
     system: isSystemId(s.system) ? s.system : DEFAULT_SYSTEM,
     sheets: s.sheets && typeof s.sheets === 'object' ? s.sheets : {},
-    strokes: Array.isArray(s.strokes) ? s.strokes : [], // mesa salva antes do B-28
+    strokes: Array.isArray(s.strokes) ? s.strokes.map(st => (typeof st.by === 'string' ? st : { ...st, by: '' })) : [], // mesa salva antes do B-28
     areas: Array.isArray(s.areas) ? s.areas : [],
     tokens: s.tokens.map(t => (t.kind === 'player' || t.kind === 'enemy' ? t : { ...t, kind: 'player' })),
   }

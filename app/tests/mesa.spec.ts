@@ -371,7 +371,7 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   // ---- desenho ----
   await player.keyboard.press('d')
   check('tecla D ativa o Desenho', (await player.locator('.tool-btn.on').getAttribute('data-tool')) === 'draw')
-  check('jogador não tem "Limpar tudo"', (await player.locator('.clear-strokes').count()) === 0)
+  check('"Limpar tudo" não fica no Desenho', (await player.locator('.clear-strokes').count()) === 0)
   let sawLive = false
   await stroke(player, cx - 260, cy + 140, cx - 60, cy + 170, async () => { sawLive = await until(async () => (await num(host, 'data-live')) >= 1, 2000) })
   check('o mestre vê o traço sendo feito ao vivo', sawLive)
@@ -387,6 +387,7 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   // ---- borracha: o jogador apaga o traço do mestre ----
   await player.keyboard.press('e')
   check('tecla E ativa a Borracha', (await player.locator('.tool-btn.on').getAttribute('data-tool')) === 'erase')
+  check('jogador não tem "Limpar tudo" nem na Borracha', (await player.locator('.clear-strokes').count()) === 0)
   await player.mouse.click(cx + 150, cy + 200)
   check('qualquer um apaga qualquer traço', await both('data-strokes', 1))
   await player.mouse.click(cx + 150, cy - 40)
@@ -397,20 +398,29 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('draw', { type: 'clearStrokes' }))
   await host.waitForTimeout(800)
   check('jogador não consegue "Limpar tudo" (pedido forjado ignorado)', (await num(host, 'data-strokes')) === 1)
-  // ---- mestre: Limpar tudo ----
+  // ---- mestre: Limpar tudo fica na Borracha (Miguel), não no Desenho ----
+  check('no Desenho o mestre não vê "Limpar tudo"', (await host.locator('.clear-strokes').count()) === 0)
+  await host.keyboard.press('e')
   await host.locator('.clear-strokes').click()
   check('"Limpar tudo" do mestre apaga todos', await both('data-strokes', 0))
 
-  // ---- limite: o traço mais antigo sai ----
-  // (51 pedidos de traço do jogador direto pela rede: com o mouse num 3D isso levaria minutos)
+  // ---- limite: 10 traços por pessoa; o 11º apaga o mais antigo da própria pessoa ----
+  await host.keyboard.press('d')
+  await stroke(host, cx + 40, cy + 200, cx + 260, cy + 200)
+  check('traço do mestre antes do limite', await both('data-strokes', 1))
+  // (pedidos de traço do jogador direto pela rede: com o mouse num 3D isso levaria minutos; o "by" forjado é trocado pelo mestre)
   await player.evaluate(() => {
-    for (let i = 0; i < 51; i++) (globalThis as unknown as Net).__mesaNet.emit('draw', { type: 'addStroke', stroke: { id: 'lim' + i, color: '#4fc3f7', pts: [i * 0.2 - 5, 0, 8, i * 0.2 - 4.5, 0, 8.4] } })
+    for (let i = 0; i < 11; i++) (globalThis as unknown as Net).__mesaNet.emit('draw', { type: 'addStroke', stroke: { id: 'lim' + i, color: '#4fc3f7', by: 'Mestre', pts: [i * 0.2 - 5, 0, 8, i * 0.2 - 4.5, 0, 8.4] } })
   })
-  check('no máximo 50 traços: o mais antigo sai', await both('data-strokes', 50, 8000), `${await num(host, 'data-strokes')}`)
-  const ids = await host.evaluate(() => (globalThis as unknown as Net).__mesaNet.state?.strokes.map(st => st.id) ?? [])
-  check('quem saiu foi o primeiro', !ids.includes('lim0') && ids.includes('lim1') && ids.includes('lim50'))
+  check('10 traços por pessoa: o 11º do jogador apaga o mais antigo dele', await both('data-strokes', 11, 8000), `${await num(host, 'data-strokes')}`)
+  const strokesNow = await host.evaluate(() => ((globalThis as unknown as Net).__mesaNet.state?.strokes ?? []) as unknown as { id: string; by: string }[])
+  const ids = strokesNow.map(st => st.id)
+  check('quem saiu foi o primeiro traço do jogador', !ids.includes('lim0') && ids.includes('lim1') && ids.includes('lim10'))
+  check('o traço do mestre continua (o limite de um não apaga o do outro)', strokesNow.filter(st => st.by === 'Mestre').length === 1, JSON.stringify(strokesNow.map(st => st.by)))
+  check('o dono do traço vem do mestre, não do pedido', strokesNow.filter(st => st.id.startsWith('lim')).every(st => st.by === 'Ana'))
+  await host.keyboard.press('e')
   await host.locator('.clear-strokes').click()
-  await both('data-strokes', 0)
+  check('"Limpar tudo" apaga os de todo mundo', await both('data-strokes', 0))
 
   // ---- área de efeito: cone com ângulo mudado no meio do arrasto ----
   await player.keyboard.press('a')

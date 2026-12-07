@@ -57,7 +57,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 export const StrokePtsSchema = z.array(z.number().finite()).min(6).max(MAX_STROKE_PTS * 3)
   .refine(a => a.length % 3 === 0)
   .transform(a => a.map((n, i) => r2(Math.max(i % 3 === 1 ? -50 : -200, Math.min(200, n)))))
-export const StrokeShape = z.object({ id: Id, color: Hex, pts: StrokePtsSchema })
+// by vem do mestre (nome de quem mandou); o que o jogador mandar aqui é trocado
+export const StrokeShape = z.object({ id: Id, color: Hex, pts: StrokePtsSchema, by: z.string().catch('').transform(s => s.trim().slice(0, 30)) })
 export const AreaShape = z.object({
   id: Id,
   shape: z.enum(['circle', 'cone', 'line']),
@@ -112,7 +113,7 @@ export const TableStateSchema = z.object({
   assets: z.array(TableAssetSchema).max(500),
   sheets: z.record(Id, FullSheetSchema),
   // mestre de antes do B-28 não manda: vira lista vazia
-  strokes: z.array(z.object({ id: Id, color: z.string().regex(/^#[0-9a-f]{6}$/i), pts: z.array(Num).max(MAX_STROKE_PTS * 3) })).max(MAX_STROKES).default([]),
+  strokes: z.array(z.object({ id: Id, color: z.string().regex(/^#[0-9a-f]{6}$/i), pts: z.array(Num).max(MAX_STROKE_PTS * 3), by: Str(30).catch('') })).max(MAX_STROKES).default([]),
   areas: z.array(z.object({ id: Id, shape: z.enum(['circle', 'cone', 'line']), color: z.string().regex(/^#[0-9a-f]{6}$/i),
     o: z.object({ x: Num, y: Num, z: Num }), dir: Num, size: Num, angle: Num })).max(MAX_AREAS).default([]),
 })

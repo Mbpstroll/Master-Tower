@@ -10,7 +10,9 @@ import { applySheetOp } from '../sheet/ops'
 import type { Action, RollLogEntry, TableState } from './types'
 
 // desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
-export const MAX_STROKES = 50
+// traço: 10 por pessoa (o 11º apaga o mais antigo da própria pessoa, nunca o de outra); a mesa aguenta 10 pessoas × 10
+export const MAX_STROKES_EACH = 10
+export const MAX_STROKES = 100
 export const MAX_STROKE_PTS = 100
 export const MAX_AREAS = 20
 export const MAX_AREA_SIZE = 40 // quadrados
@@ -70,9 +72,16 @@ export function applyAction(s: TableState, a: Action): TableState {
         ...(a.label ? { label: a.label } : {}), ...(a.target ? { target: a.target } : {}) }
       return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
     }
-    case 'addStroke':
+    case 'addStroke': {
       if (s.strokes.some(it => it.id === a.stroke.id)) return s
-      return { ...s, strokes: [...s.strokes, a.stroke].slice(-MAX_STROKES) }
+      let list = s.strokes
+      const mine = list.filter(it => it.by === a.stroke.by)
+      if (mine.length >= MAX_STROKES_EACH) {
+        const drop = new Set(mine.slice(0, mine.length - MAX_STROKES_EACH + 1).map(it => it.id))
+        list = list.filter(it => !drop.has(it.id))
+      }
+      return { ...s, strokes: [...list, a.stroke].slice(-MAX_STROKES) }
+    }
     case 'eraseStroke': {
       const strokes = s.strokes.filter(it => it.id !== a.id)
       return strokes.length === s.strokes.length ? s : { ...s, strokes }

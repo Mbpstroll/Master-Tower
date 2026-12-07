@@ -205,6 +205,11 @@ export function useSession(baseRt: Runtime) {
           const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
           if (typeof who === 'string' && who.trim()) action.nick = who.trim().slice(0, 30)
         }
+        // dono do traço (limite de 10 por pessoa): o nome de quem mandou, nunca o que veio no pedido
+        if (action.type === 'addStroke') {
+          const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
+          action.stroke = { ...action.stroke, by: typeof who === 'string' && who.trim() ? who.trim().slice(0, 30) : 'peer:' + msg.peer.slice(0, 24) }
+        }
         if (canDo('jogador', action, stateRef.current)) hostApply(action)
       }))
     }
@@ -327,6 +332,7 @@ export function useSession(baseRt: Runtime) {
   // ---- a porta única pra mudar a mesa: o mestre aplica, o jogador pede ----
   const dispatch = useCallback((action: Action) => {
     if (action.type === 'roll') action = { ...action, nick: nickRef.current }
+    if (action.type === 'addStroke') action = { ...action, stroke: { ...action.stroke, by: nickRef.current.trim().slice(0, 30) } }
     const r = roleRef.current
     if (!r || !canDo(r, action, stateRef.current)) return
     if (r === 'mestre') { hostApply(action); return }
