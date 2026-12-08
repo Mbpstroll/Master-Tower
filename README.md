@@ -58,6 +58,7 @@ app/
       local.ts           transporte entre abas (teste)
       webrtc.ts          conexão direta (WebRTC + PeerJS): o mestre é o centro e repassa tudo
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
+      dice/              dados 3D (B-17): formatos, física (cannon-es), numeração das faces e a camada por cima da tela
     assets/              de onde vêm os arquivos (.glb, imagens, texturas)
     ui/                  painéis e componentes da interface
       chat/              chat com rolagens e caixa de dados
@@ -85,5 +86,6 @@ app/
 - **Nomes de mensagens da sala (`move`, `patch`, `roll`, `sheet`, `draw`, `sync`, `st`, `act`, `ping`, `look`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles. Mensagem nova que jogador manda precisa ser liberada na declaração da página do Claude (`room.topics` com `interact`); `look` fica de fora de propósito, só o mestre manda.
 - **Coisas passageiras (régua, ping, câmera do mestre) ficam em `net/fx.ts`:** não mudam a mesa nem ficam salvas. A régua vai na presença; ping e câmera são mensagens. A cor de cada pessoa sai do nome (`personColor`).
 - **Desenho e área de efeito (B-28, B-29) ficam salvos na mesa** (`strokes`, `areas`), como ações (`addStroke`, `eraseStroke`, `clearStrokes` só do mestre, `addArea`, `removeArea`) que o jogador pede pelo tópico `draw`. Limites em `table/actions.ts` (10 traços por pessoa, o 11º apaga o mais antigo dela, 100 na mesa, até 100 pontos cada; 20 áreas na mesa, a mais antiga sai). O dono do traço (`by`) é o nome de quem mandou, preenchido pelo mestre. Contas puras em `table/draw.ts`; comportamento na tela em `screens/useDrawTools.ts`; opções da ferramenta em `ui/ToolOptions.tsx`.
+- **Dados 3D (B-17) não vão pela rede.** Cada pessoa anima a rolagem que chega pela ação `roll` (`screens/useDice3d.ts`). A queda é simulada inteira antes de aparecer (`scene/dice/simulate.ts`) e a numeração das faces é trocada pra face de cima mostrar o número que o mestre sorteou (d100 = dois d10). Enquanto rolam, a rolagem fica fora do chat e do pé da ficha; sai quando os dados param ou depois de 6 s (`REVEAL_MS`). Parados ficam 3 s (`HOLD_MS`). Desenho numa camada própria por cima de tudo (`scene/dice/DiceOverlay.tsx`). Interruptor "Dados 3D" no painel Visão, lembrado em `mesa-dice3d`. Nos testes vem desligado, menos no cenário "dados 3D".
 - **TypeScript em modo estrito em todo o app.** Nada de `any` solto; dado de fora (rede, banco, arquivo) entra como `unknown` e é conferido.
 - Nomes no código em inglês, comentários em português.

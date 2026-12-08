@@ -5,10 +5,12 @@ interface Props {
   setShowGrid: (v: boolean) => void
   snap: boolean
   setSnap: (v: boolean) => void
+  dice3d: boolean // dados 3D ligados (B-17): só deste navegador
+  setDice3d: (v: boolean) => void
   onLookHere?: () => void // só o mestre: leva a câmera de todos pra visão dele (B-31)
 }
 
-export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, onLookHere }: Props) {
+export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, dice3d, setDice3d, onLookHere }: Props) {
   return (
     <section>
       <h2>Visão</h2>
@@ -20,6 +22,7 @@ export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, o
       <div className="row toggles">
         <label><input type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> Grade</label>
         <label><input type="checkbox" checked={snap} onChange={e => setSnap(e.target.checked)} /> Encaixar na grade</label>
+        <label title="Mostra os dados rolando no meio da tela. Desligado, o resultado sai direto no chat"><input type="checkbox" className="dice3d-toggle" checked={dice3d} onChange={e => setDice3d(e.target.checked)} /> Dados 3D</label>
       </div>
     </section>
   )

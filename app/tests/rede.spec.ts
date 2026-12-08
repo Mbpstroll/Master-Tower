@@ -48,6 +48,8 @@ test('estado completo conferido (B-40, sem navegador)', () => {
 // abre uma página de "outro computador" (contexto próprio) já com a conexão direta escolhida
 async function openDirect(browser: Browser, hash = '') {
   const ctx = await browser.newContext()
+  // dados 3D (B-17) desligados: as rolagens daqui aparecem no chat na hora
+  await ctx.addInitScript(() => { if (localStorage.getItem('mesa-dice3d') === null) localStorage.setItem('mesa-dice3d', '0') })
   const page = await ctx.newPage()
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))

@@ -72,13 +72,16 @@ export interface Pair {
 }
 
 // Mestre cria a mesa numa aba (no sistema escolhido), jogador entra com o código em outra
-export async function openPair(browser: Browser, { slowDb = false, system = 'Livre' } = {}): Promise<Pair> {
+// dice3d: dados 3D (B-17) ligados. Desligados por padrão: as rolagens aparecem no chat na hora
+// e os cenários antigos não esperam animação. O cenário dos dados 3D liga.
+export async function openPair(browser: Browser, { slowDb = false, system = 'Livre', dice3d = false } = {}): Promise<Pair> {
   const ctx = await browser.newContext()
   const host = await ctx.newPage(), player = await ctx.newPage()
   const errors: string[] = []
   for (const [n, pg] of [['mestre', host], ['jogador', player]] as const) pg.on('pageerror', e => errors.push(`${n}: ${e.message}`))
   await host.goto('./')
   await host.evaluate(() => localStorage.clear())
+  if (!dice3d) await host.evaluate(() => localStorage.setItem('mesa-dice3d', '0'))
   if (slowDb) await host.evaluate(() => localStorage.setItem('mesa-test-nosnap', '1'))
   await host.waitForTimeout(300)
   await host.fill('.field input', 'Mestre')

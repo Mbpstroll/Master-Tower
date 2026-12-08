@@ -629,6 +629,128 @@ test('mapa .glb enviado pelo mestre', async ({ browser }) => {
   await ctx.close()
 })
 
+// número que cada dado 3D tem que mostrar pra uma rolagem do chat (d100 = dezena + unidade)
+function expectedFaces(values: [number, number][]): string {
+  return values.flatMap(([s, v]) => s === 100 ? [String(Math.floor((v % 100) / 10) * 10).padStart(2, '0'), String(v % 10)] : [String(v)]).join(',')
+}
+const lastShown = async (page: import('@playwright/test').Page) => ((await page.locator('.dice3d').getAttribute('data-shown')) ?? '').split(';').filter(Boolean).pop()?.split('=')[1] ?? ''
+// mede dentro da página (sem o atraso do Playwright) quanto tempo a próxima entrada leva pra aparecer no chat
+async function armChatTimer(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __t0: number; __t1: number | null; __diceAtReveal: boolean }
+    const n = document.querySelectorAll('.panel.chat li.entry').length
+    w.__t0 = performance.now(); w.__t1 = null
+    const obs = new MutationObserver(() => {
+      if (w.__t1 === null && document.querySelectorAll('.panel.chat li.entry').length > n) {
+        w.__t1 = performance.now(); w.__diceAtReveal = !!document.querySelector('.dice3d canvas'); obs.disconnect()
+      }
+    })
+    obs.observe(document.body, { childList: true, subtree: true })
+  })
+}
+const chatDelay = (page: import('@playwright/test').Page) => page.evaluate(() => { const w = window as unknown as { __t0: number; __t1: number | null }; return w.__t1 === null ? -1 : Math.round(w.__t1 - w.__t0) })
+const shownCount = async (page: import('@playwright/test').Page) => ((await page.locator('.dice3d').getAttribute('data-shown')) ?? '').split(';').filter(Boolean).length
+
+test('dados 3D (B-17)', async ({ browser }) => {
+  test.setTimeout(480_000) // duas abas com duas cenas 3D desenhando por software: cada passo é lento aqui
+  const { ctx, host, player, errors } = await openPair(browser, { dice3d: true })
+  check('"Dados 3D" vem ligado', await player.locator('.dice3d-toggle').isChecked() && await host.locator('.dice3d-toggle').isChecked())
+  check('sem rolagem, nenhuma camada 3D desenhando', (await player.locator('.dice3d canvas').count()) === 0)
+  const chat = player.locator('.panel.chat'), hc = host.locator('.panel.chat')
+
+  // jogador rola 2d6 + 1d20 + 2
+  await chat.locator('[aria-label="Adicionar d6"]').click()
+  await chat.locator('[aria-label="Adicionar d6"]').click()
+  await chat.locator('[aria-label="Adicionar d20"]').click()
+  for (let i = 0; i < 2; i++) await chat.locator('[aria-label="Aumentar bônus"]').click()
+  await armChatTimer(player)
+  await chat.locator("button:has-text('Rolar')").click()
+  await player.waitForSelector('.dice3d canvas', { timeout: 5000 })
+  await host.waitForSelector('.dice3d canvas', { timeout: 5000 })
+  check('dados aparecem nas duas telas', true)
+  await player.waitForSelector('.panel.chat li.entry', { timeout: 10000 })
+  await player.screenshot({ path: path.join(OUT, 'dados3d_parados_jogador.png') })
+  await host.waitForSelector('.panel.chat li.entry', { timeout: 10000 })
+  const dt = await chatDelay(player), why = (await player.locator('.dice3d').getAttribute('data-last')) ?? ''
+  // medido dentro da página: a entrada não apareceu (nem piscou) enquanto os dados rolavam
+  check('enquanto rolam, o chat não mostra o resultado', dt > 700, `${dt} ms desde o clique`)
+  check('o resultado sai no chat porque os dados pararam (não pelo tempo limite)', why.startsWith('parou:'), why)
+  check('no momento em que o resultado sai, os dados continuam na tela, parados', await player.evaluate(() => (window as unknown as { __diceAtReveal: boolean }).__diceAtReveal))
+  const rp = await readResult(player), rh = await readResult(host)
+  const fp = await lastShown(player), fh = await lastShown(host)
+  check('cada dado parou mostrando o número sorteado (jogador)', fp === expectedFaces(rp.values), `${fp} / ${JSON.stringify(rp.values)}`)
+  check('cada dado parou mostrando o número sorteado (mestre)', fh === expectedFaces(rh.values), `${fh} / ${JSON.stringify(rh.values)}`)
+  check('mestre e jogador veem o mesmo resultado', rp.total === rh.total && JSON.stringify(rp.values) === JSON.stringify(rh.values))
+  // ficam parados 3 s e somem
+  await player.waitForFunction(() => document.querySelector('.dice3d')?.getAttribute('data-rolling') === '0', undefined, { timeout: 8000 }).catch(() => {})
+  check('depois de uns 3 s parados, os dados somem', (await player.locator('.dice3d canvas').count()) === 0)
+
+  // d100 vira dois d10 (dezena e unidade) e vários dados de uma vez
+  await hc.locator('[aria-label="Adicionar d100"]').click()
+  for (const d of [4, 8, 10, 12]) await hc.locator(`[aria-label="Adicionar d${d}"]`).click()
+  const before = await shownCount(player)
+  await hc.locator("button:has-text('Rolar')").click()
+  await player.waitForFunction(n => ((document.querySelector('.dice3d')?.getAttribute('data-shown') ?? '').split(';').filter(Boolean).length) > n, before, { timeout: 8000 })
+  await player.screenshot({ path: path.join(OUT, 'dados3d_varios.png') })
+  const r2 = await readResult(player), f2 = await lastShown(player)
+  check('d100, d4, d8, d10 e d12 param no número sorteado', f2 === expectedFaces(r2.values), `${f2} / ${JSON.stringify(r2.values)}`)
+  await player.waitForFunction(() => document.querySelector('.dice3d')?.getAttribute('data-rolling') === '0', undefined, { timeout: 8000 }).catch(() => {})
+
+  // rolagem pela ficha: os dados passam por cima da ficha e o resultado no pé dela espera os dados
+  const [kx, ky] = await tagPos(player, 'Kira')
+  await player.mouse.click(kx + 52, ky + 100)
+  await player.waitForSelector('.open-sheet')
+  await player.click('.open-sheet')
+  await player.waitForSelector('.sheet')
+  await player.locator('[aria-label^="Rolar teste de"]').first().click()
+  await player.waitForSelector('.dice3d canvas', { timeout: 5000 })
+  check('ficha mostra "Rolando…" enquanto os dados rolam', (await player.locator('.sheet-toast').innerText()).includes('Rolando'))
+  await player.screenshot({ path: path.join(OUT, 'dados3d_ficha.png') })
+  await player.waitForSelector('.sheet-toast .sheet-toast-total', { timeout: 8000 })
+  check('resultado aparece no pé da ficha quando os dados param', (await player.locator('.sheet-toast .sheet-toast-total').count()) === 1)
+  await player.keyboard.press('Escape')
+  await player.waitForFunction(() => document.querySelector('.dice3d')?.getAttribute('data-rolling') === '0', undefined, { timeout: 8000 }).catch(() => {})
+
+  // animação travada: o resultado sai no chat no tempo limite mesmo assim
+  await player.evaluate(() => { (globalThis as { __mesaDiceFreeze?: boolean }).__mesaDiceFreeze = true })
+  const n0 = await chat.locator('li.entry').count()
+  await armChatTimer(player)
+  await chat.locator("button:has-text('Rolar')").click()
+  await player.waitForTimeout(4800)
+  check('rolando há mais de 4 s: o chat não diz que o mestre sumiu', !(await chat.locator('.composer').innerText()).includes('não respondeu'))
+  await player.waitForFunction(n => document.querySelectorAll('.panel.chat li.entry').length > n, n0, { timeout: 10000 }).catch(() => {})
+  const why2 = (await player.locator('.dice3d').getAttribute('data-last')) ?? ''
+  const ms2 = Number(why2.split(':')[1])
+  check('animação travada: resultado sai no chat pelo tempo limite (6 s)', why2.startsWith('tempo:') && ms2 >= 5900 && ms2 < 9000, why2)
+  await player.evaluate(() => { (globalThis as { __mesaDiceFreeze?: boolean }).__mesaDiceFreeze = false })
+  await player.waitForFunction(() => document.querySelector('.dice3d')?.getAttribute('data-rolling') === '0', undefined, { timeout: 8000 }).catch(() => {})
+
+  // desligado: o resultado sai na hora e nenhum dado aparece (só pra quem desligou)
+  await player.locator('.dice3d-toggle').uncheck()
+  const n1 = await chat.locator('li.entry').count()
+  await hc.locator("button:has-text('Rolar')").click()
+  await player.waitForFunction(n => document.querySelectorAll('.panel.chat li.entry').length > n, n1, { timeout: 3000 }).catch(() => {})
+  check('desligado: resultado no chat na hora', (await chat.locator('li.entry').count()) === n1 + 1)
+  check('desligado: nenhum dado na tela de quem desligou', (await player.locator('.dice3d canvas').count()) === 0)
+  check('quem deixou ligado continua vendo os dados', (await host.locator('.dice3d canvas').count()) === 1)
+  const rejoin = async () => {
+    await player.reload()
+    await player.waitForTimeout(300)
+    await player.fill('.field input', 'Ana')
+    await player.click("button:has-text('Entrar')")
+    await player.waitForSelector('.tag', { timeout: 20000 })
+  }
+  await player.waitForTimeout(5000) // a última rolagem fica mais velha que a folga de 5 s do relógio
+  await rejoin()
+  check('"Dados 3D" desligado fica lembrado depois de recarregar', !(await player.locator('.dice3d-toggle').isChecked()))
+  await player.locator('.dice3d-toggle').check()
+  await rejoin()
+  await player.waitForTimeout(1500)
+  check('rolagens que já estavam na mesa não rolam de novo ao entrar', (await player.locator('.dice3d canvas').count()) === 0)
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('dados no chat', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const chat = player.locator('.panel.chat')

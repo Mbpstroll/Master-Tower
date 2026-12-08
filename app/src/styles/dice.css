@@ -1,0 +1,3 @@
+/* Dados 3D (B-17): camada transparente por cima de tudo, inclusive da ficha, sem pegar clique */
+.dice3d { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.dice3d-canvas, .dice3d-canvas canvas { pointer-events: none !important; }

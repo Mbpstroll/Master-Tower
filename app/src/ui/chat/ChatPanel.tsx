@@ -8,7 +8,8 @@ import { myRolls } from './myRolls'
 import type { Action, DieSides, LogEntry } from '../../table/types'
 
 interface Props {
-  log?: LogEntry[]
+  log?: readonly LogEntry[]
+  rolling?: ReadonlySet<string> // rolagens que já chegaram, com os dados 3D ainda rolando (B-17)
   dispatch: (a: Action) => void
   hostHere: boolean
   open: boolean
@@ -17,7 +18,7 @@ interface Props {
 
 const WAIT_MS = 4000
 
-export default function ChatPanel({ log = [], dispatch, hostHere, open, setOpen }: Props) {
+export default function ChatPanel({ log = [], rolling, dispatch, hostHere, open, setOpen }: Props) {
   const listRef = useRef<HTMLOListElement>(null)
   const [toggled, setToggled] = useState<Record<string, boolean>>({}) // id -> aberto/fechado escolhido à mão
   const [waiting, setWaiting] = useState<string | null>(null)
@@ -33,8 +34,8 @@ export default function ChatPanel({ log = [], dispatch, hostHere, open, setOpen 
   useEffect(() => { if (open && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight }, [lastId, open])
   // não lidas enquanto o chat está fechado
   useEffect(() => { if (open) setSeen(log.length) }, [open, log.length])
-  // minha rolagem chegou?
-  useEffect(() => { if (waiting && log.some(e => e.id === waiting)) { setWaiting(null); setLate(false) } }, [log, waiting])
+  // minha rolagem chegou? (com dados 3D, chegou e está rolando na tela também conta)
+  useEffect(() => { if (waiting && (rolling?.has(waiting) || log.some(e => e.id === waiting))) { setWaiting(null); setLate(false) } }, [log, rolling, waiting])
   useEffect(() => {
     if (!waiting) return
     const t = setTimeout(() => setLate(true), WAIT_MS)

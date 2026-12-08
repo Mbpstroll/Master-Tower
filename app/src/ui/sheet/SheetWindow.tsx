@@ -16,7 +16,7 @@ import InventoryPage from './pages/InventoryPage'
 import NotesPage from './pages/NotesPage'
 import type { PageProps } from './types'
 import type { ListKey, SheetOp } from '../../sheet/types'
-import type { Action, TableState, Token, TokenPatch } from '../../table/types'
+import type { Action, LogEntry, TableState, Token, TokenPatch } from '../../table/types'
 
 const PAGES = [
   { id: 'char', label: 'Personagem', Page: CharacterPage },
@@ -29,12 +29,14 @@ type PageId = (typeof PAGES)[number]['id']
 interface Props {
   token: Token
   state: TableState
+  log: readonly LogEntry[] // chat sem as rolagens com dados 3D ainda rolando (B-17)
+  rolling: ReadonlySet<string> // rolagens com dados 3D rolando
   dispatch: (a: Action) => void
   hostHere: boolean // tem mestre na mesa pra sortear?
   onClose: () => void
 }
 
-export default function SheetWindow({ token, state, dispatch, hostHere, onClose }: Props) {
+export default function SheetWindow({ token, state, log, rolling, dispatch, hostHere, onClose }: Props) {
   const [page, setPage] = useState<PageId>('char')
   const sys = getSystem(state.system)
   const saved = state.sheets?.[token.id]
@@ -86,7 +88,7 @@ export default function SheetWindow({ token, state, dispatch, hostHere, onClose 
         <div className="sheet-body" role="tabpanel">
           <Page {...props} />
         </div>
-        {lastRoll && <RollToast key={lastRoll} rollId={lastRoll} log={state.log} hostHere={hostHere} onClose={() => setLastRoll(null)} />}
+        {lastRoll && <RollToast key={lastRoll} rollId={lastRoll} log={log} rolling={rolling.has(lastRoll)} hostHere={hostHere} onClose={() => setLastRoll(null)} />}
       </section>
     </div>
   )

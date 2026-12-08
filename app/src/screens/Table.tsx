@@ -8,6 +8,8 @@ import type { PingView, RulerView } from '../scene/Fx'
 import { cellCenter } from '../table/grid'
 import { cleanRuler, colorOf, MAX_PINGS, PING_MS } from '../net/fx'
 import { useDrawTools } from './useDrawTools'
+import { useDice3d } from './useDice3d'
+import DiceOverlay from '../scene/dice/DiceOverlay'
 import { areaLabel } from '../table/draw'
 import ToolOptions from '../ui/ToolOptions'
 import type { LabelRefs } from '../scene/Labels'
@@ -31,7 +33,7 @@ import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
-import type { AssetRef, Pos, PropKind, TableAsset, TokenInit, Stroke, Area } from '../table/types'
+import type { AssetRef, Pos, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry } from '../table/types'
 
 // tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
 const NARROW = '(max-width: 760px)'
@@ -39,7 +41,7 @@ const subNarrow = (cb: () => void) => { const m = matchMedia(NARROW); m.addEvent
 const useNarrow = () => useSyncExternalStore(subNarrow, () => matchMedia(NARROW).matches)
 
 // listas vazias fixas (evita refazer o desenho a cada render enquanto a mesa carrega)
-const NONE_S: Stroke[] = [], NONE_A: Area[] = []
+const NONE_S: Stroke[] = [], NONE_A: Area[] = [], NONE_L: LogEntry[] = []
 const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.code : undefined)
 
 export default function Table({ rt, session }: { rt: Runtime; session: Session }) {
@@ -169,6 +171,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   }, [peers, myRuler, session])
 
   // ---- desenho (B-28), borracha e área de efeito (B-29) ----
+  // dados 3D (B-17): a rolagem só aparece no chat e na ficha quando os dados param
+  const fullLog = state?.log ?? NONE_L
+  const dice = useDice3d(fullLog)
+  const visibleLog = useMemo(() => (dice.hidden.size ? fullLog.filter(e => !dice.hidden.has(e.id)) : fullLog), [fullLog, dice.hidden])
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
   const removeArea = (id: string) => { dispatch({ type: 'removeArea', id }); draw.setPickedArea(null) }
   const boxPt = (e: React.PointerEvent) => {
@@ -414,7 +420,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
         <PeopleList peers={peers} isHost={isHost} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
-        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} onLookHere={isHost ? lookHere : undefined} />
+        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>
@@ -435,9 +441,13 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onRemove={removeSel} onClose={clearSel} />
       )}
 
-      <ChatPanel log={state.log} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} open={chatOpen} setOpen={setChatOpen} />
+      <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} open={chatOpen} setOpen={setChatOpen} />
 
-      {sheetToken && <SheetWindow token={sheetToken} state={state} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} onClose={() => setSheetFor(null)} />}
+      {sheetToken && <SheetWindow token={sheetToken} state={state} log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} onClose={() => setSheetFor(null)} />}
+
+      <div className="dice3d" data-rolling={dice.batches.length} data-hidden={dice.hidden.size} data-shown={dice.shown.join(';')} data-last={dice.last}>
+        <DiceOverlay batches={dice.batches} onSettled={dice.onSettled} onDone={dice.onDone} />
+      </div>
 
       <footer className="hint">
         {selecting

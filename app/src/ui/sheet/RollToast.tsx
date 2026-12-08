@@ -6,9 +6,10 @@ import type { LogEntry } from '../../table/types'
 
 const WAIT_MS = 4000
 
-interface Props { rollId: string; log: LogEntry[]; hostHere: boolean; onClose: () => void }
+// rolling: já chegou do mestre, mas os dados 3D ainda estão rolando (B-17)
+interface Props { rollId: string; log: readonly LogEntry[]; rolling: boolean; hostHere: boolean; onClose: () => void }
 
-export default function RollToast({ rollId, log, hostHere, onClose }: Props) {
+export default function RollToast({ rollId, log, rolling, hostHere, onClose }: Props) {
   const [late, setLate] = useState(false)
   useEffect(() => { const t = setTimeout(() => setLate(true), WAIT_MS); return () => clearTimeout(t) }, [])
   const e = log.find(it => it.id === rollId)
@@ -27,7 +28,7 @@ export default function RollToast({ rollId, log, hostHere, onClose }: Props) {
           <span className="sheet-toast-total">{e.total}</span>
         </>
       ) : (
-        <span className="sheet-toast-text">{late ? (hostHere ? 'O mestre ainda não respondeu…' : 'O mestre não está na mesa, então ninguém sorteia agora.') : 'Rolando…'}</span>
+        <span className="sheet-toast-text">{late && !rolling ? (hostHere ? 'O mestre ainda não respondeu…' : 'O mestre não está na mesa, então ninguém sorteia agora.') : 'Rolando…'}</span>
       )}
       <button className="x" onClick={onClose} aria-label="Fechar resultado">×</button>
     </div>
