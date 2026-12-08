@@ -479,6 +479,46 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   await ctx.close()
 })
 
+test('painel da esquerda recolhível (mestre e jogador)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  for (const [page, who] of [[host, 'mestre'], [player, 'jogador']] as const) {
+    const panel = page.locator('aside.panel.left'), tab = page.locator('.left-tab'), bar = page.locator('.toolbar')
+    const barX0 = (await bar.boundingBox())!.x
+    check(`${who}: painel aberto no começo, sem aba`, await panel.isVisible() && (await tab.count()) === 0)
+    await page.locator('.left-close').click()
+    check(`${who}: recolher esconde o painel e mostra a aba`, !(await panel.isVisible()) && await tab.isVisible())
+    check(`${who}: a aba mostra quantos estão na mesa`, /Na mesa\s*2\/10/.test(await tab.innerText()), await tab.innerText())
+    const barX1 = (await bar.boundingBox())!.x
+    check(`${who}: a barra encosta na esquerda`, barX1 < 40 && barX1 < barX0, `${barX0} → ${barX1}`)
+    check(`${who}: a escolha fica guardada no navegador`, (await page.evaluate(() => localStorage.getItem('mesa-left-open'))) === '0')
+    if (who === 'mestre') await page.screenshot({ path: path.join(OUT, 'painel_recolhido.png') })
+    // a mesa continua funcionando com o painel recolhido
+    await page.keyboard.press('r'); await page.keyboard.press('v')
+    check(`${who}: atalhos seguem funcionando`, (await page.locator('.tool-btn.on').getAttribute('data-tool')) === 'select')
+    await tab.click()
+    check(`${who}: a aba abre o painel de novo`, await panel.isVisible() && (await tab.count()) === 0)
+    check(`${who}: a barra volta pro lugar`, Math.abs((await bar.boundingBox())!.x - barX0) < 2)
+  }
+  // recarregar com o painel recolhido: continua recolhido
+  await player.locator('.left-close').click()
+  await player.reload()
+  await player.waitForTimeout(300)
+  await player.fill('.field input', 'Ana')
+  await player.click("button:has-text('Entrar')")
+  await player.waitForSelector('.tag', { timeout: 20000 })
+  check('depois de recarregar, continua recolhido', (await player.locator('.left-tab').count()) === 1 && !(await player.locator('aside.panel.left').isVisible()))
+  // celular: a aba aparece e abre o painel
+  await player.setViewportSize({ width: 390, height: 780 })
+  await player.waitForTimeout(400)
+  const tb = await player.locator('.left-tab').boundingBox()
+  check('no celular a aba aparece inteira na tela', !!tb && tb.x >= 0 && tb.x + tb.width <= 390, JSON.stringify(tb))
+  await player.screenshot({ path: path.join(OUT, 'painel_recolhido_celular.png') })
+  await player.locator('.left-tab').click()
+  check('no celular a aba abre o painel', await player.locator('aside.panel.left').isVisible())
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('caixa de seleção e mover em grupo', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const base = async (page: typeof host, name: string) => { const [x, y] = await tagPos(page, name); return [x + 52, y + 100] }

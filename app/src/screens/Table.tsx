@@ -16,6 +16,7 @@ import { uploadGlb, uploadMapImage, uploadPortrait } from '../assets/claudeSourc
 import { useLivePositions } from './useLivePositions'
 import TokenLabels from '../ui/TokenLabels'
 import PeopleList from '../ui/PeopleList'
+import { MAX_PEOPLE } from '../table/state'
 import MapPanel from '../ui/MapPanel'
 import ViewPanel from '../ui/ViewPanel'
 import AddPanel from '../ui/AddPanel'
@@ -74,6 +75,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   }, [sendRuler, setMyRuler])
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
+  // painel da esquerda recolhível (pedido do Miguel), lembrado no navegador de cada um
+  const [leftOpen, setLeftOpenState] = useState(() => { try { return localStorage.getItem('mesa-left-open') !== '0' } catch { return true } })
+  const setLeftOpen = (v: boolean) => { setLeftOpenState(v); try { localStorage.setItem('mesa-left-open', v ? '1' : '0') } catch { /* sem armazenamento */ } }
   const [toast, setToast] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
@@ -360,7 +364,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const blankSheet = newSheet(getSystem(state.system))
 
   return (
-    <div className={`app ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
+    <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
       <div className="stage" ref={stageRef} onPointerDown={onStageDown} onPointerMove={onStageMove} onPointerUp={onStageUp} onPointerCancel={() => { setBox(null); draw.cancel(); if (myRuler) endRuler() }}
         data-pings={pings.length} data-rulers={rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-live={draw.liveCount}>
@@ -401,7 +405,13 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {!narrow && <ToolOptions tool={tool} isHost={isHost} shape={draw.shape} setShape={draw.setShape} angle={draw.angle} setAngle={draw.setAngle}
         strokeCount={state.strokes.length} onClear={() => dispatch({ type: 'clearStrokes' })} />}
 
-      <aside className="panel left">
+      {!leftOpen && (
+        <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
+          Na mesa <span className="count">{peers.length}/{MAX_PEOPLE}</span> <span className="chev" aria-hidden>›</span>
+        </button>
+      )}
+      <aside className="panel left" hidden={!leftOpen}>
+        <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
         <PeopleList peers={peers} isHost={isHost} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} onLookHere={isHost ? lookHere : undefined} />

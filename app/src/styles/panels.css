@@ -118,3 +118,16 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .area-label { transform: none; }
 .app.tool-draw .stage, .app.tool-area .stage { cursor: crosshair; }
 .app.tool-erase .stage { cursor: cell; }
+
+/* painel da esquerda recolhível (mestre e jogador) */
+.panel.left[hidden] { display: none; }
+.left-close { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: grid; place-items: center; font-size: 20px; line-height: 1; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.left-close:hover { color: var(--ink); background: rgba(255, 245, 225, 0.08); }
+.left-close:focus-visible, .left-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.left-tab { position: absolute; top: 60px; left: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; font: 700 15px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); backdrop-filter: blur(6px); }
+.left-tab:hover { border-color: rgba(242, 193, 78, 0.5); }
+.left-tab .count { font-weight: 400; color: var(--dim); font-size: 13px; }
+.left-tab .chev { font-size: 18px; color: var(--gold); }
+/* recolhido: a barra e as opções descem pra baixo da aba, encostadas na esquerda */
+.app.left-closed .toolbar { top: 112px; left: 16px; }
+.app.left-closed .tool-opts { top: 112px; left: 74px; }
