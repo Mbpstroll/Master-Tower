@@ -14,6 +14,41 @@ export function check(name: string, ok: boolean, detail = '') {
   expect.soft(ok, `${name}${detail ? ` (${detail})` : ''}`).toBe(true)
 }
 
+// Espera até a condição valer, conferindo a cada 50 ms; devolve false se o limite estourar (B-46).
+// Use no lugar de "espere N ms" quando o teste espera algo ACONTECER: segue assim que acontece.
+// Pra provar que algo NÃO aconteceu não tem como esperar até mudar: ali a espera fixa continua,
+// marcada com o comentário "fixa de propósito".
+export async function until(fn: () => Promise<boolean> | boolean, ms = 8000): Promise<boolean> {
+  const end = Date.now() + ms
+  for (;;) {
+    if (await Promise.resolve().then(fn).catch(() => false)) return true
+    if (Date.now() > end) return false
+    await new Promise(r => setTimeout(r, 50))
+  }
+}
+
+// espera a etiqueta do token parar de se mexer na tela (câmera ou token animando):
+// a mesma posição em 3 leituras seguidas, com 150 ms entre elas
+export async function steady(page: Page, name: string, ms = 8000): Promise<boolean> {
+  const end = Date.now() + ms
+  let last = '', same = 0
+  while (Date.now() < end) {
+    const p = (await tagPos(page, name).catch(() => [NaN, NaN])).join()
+    same = p === last ? same + 1 : 0
+    last = p
+    if (same >= 2) return true
+    await new Promise(r => setTimeout(r, 150))
+  }
+  return false
+}
+
+// versão da mesa que cada aba mostra no topo ("v3")
+export const verOf = (page: Page) => page.locator('.ver').innerText()
+// espera o jogador estar com a mesma versão da mesa que o mestre (a última mudança já chegou nele)
+export async function synced(host: Page, player: Page, ms = 8000): Promise<boolean> {
+  return until(async () => (await verOf(host)) === (await verOf(player)), ms)
+}
+
 type Point = [number, number]
 
 export async function tagPos(page: Page, name: string): Promise<Point> {
@@ -83,19 +118,20 @@ export async function openPair(browser: Browser, { slowDb = false, system = 'Liv
   await host.evaluate(() => localStorage.clear())
   if (!dice3d) await host.evaluate(() => localStorage.setItem('mesa-dice3d', '0'))
   if (slowDb) await host.evaluate(() => localStorage.setItem('mesa-test-nosnap', '1'))
-  await host.waitForTimeout(300)
   await host.fill('.field input', 'Mestre')
   await host.locator('.system-opt', { hasText: system }).click()
   await host.click('text=Criar mesa nova')
   await host.waitForSelector('.code-pill b')
-  await host.waitForTimeout(1500)
   const code = await host.locator('.code-pill b').innerText()
+  // a mesa nova já está salva (o jogador lê dali ao entrar)
+  await until(() => host.evaluate(c => localStorage.getItem('mesa-db:mesas/' + c) !== null, code))
   await player.goto('./#' + code)
-  await player.waitForTimeout(300)
   await player.fill('.field input', 'Ana')
   await player.click("button:has-text('Entrar')")
   await player.waitForSelector('.tag')
-  await player.waitForTimeout(1500)
+  // os dois se veem na lista de pessoas e estão na mesma versão da mesa
+  await until(async () => (await host.locator('.people li').count()) === 2 && (await player.locator('.people li').count()) === 2)
+  await synced(host, player)
   return { ctx, host, player, code, errors }
 }
 
@@ -123,6 +159,18 @@ export async function readResult(page: Page, nth = -1): Promise<RollRead> {
 // estado inteiro salvo da mesa (modo local)
 export async function savedState(page: Page): Promise<Record<string, unknown> & { rev: number; sheets: Record<string, Record<string, unknown>> }> {
   return page.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null'))
+}
+
+// ficha de um token na mesa salva (modo local), só com os campos que os testes leem
+export interface SavedSheet {
+  alignment?: string
+  attrs?: { name: string; value: number }[]
+  weapons?: { name: string; attack: string }[]
+  skills?: { name: string; damage: string }[]
+  items?: { name: string; desc: string }[]
+}
+export async function savedSheet(page: Page, tokenId: string): Promise<SavedSheet> {
+  return ((await savedState(page))?.sheets?.[tokenId] ?? {}) as SavedSheet
 }
 
 // clica no token (pela etiqueta) e abre a ficha dele

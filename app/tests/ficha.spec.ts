@@ -1,7 +1,7 @@
 // Testes da ficha (B-02, entrega a): regras puras da ficha e a ficha em mestre + jogador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, openSheet, OUT, readResult, results, savedState, typeInto } from './helpers'
+import { check, openPair, openSheet, OUT, readResult, results, savedSheet, savedState, synced, typeInto, until } from './helpers'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
 import { cleanAction } from '../src/table/validate'
@@ -75,16 +75,16 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
   check('atributos do D&D sem campo de nome (fixos)', (await player.locator('.sheet-grid.attrs .num-card').count()) === 6 && (await player.locator('.sheet-grid.attrs .num-card-row').count()) === 0)
   await typeInto(player, '[aria-label="Força"]', '16')
   await typeInto(player, '[aria-label="Título ou descrição curta"]', 'O prodígio da família')
-  await player.waitForTimeout(1200)
-  check('modificador do D&D (16 → +3)', (await player.locator('[aria-label="Modificador de Força"]').innerText()) === '+3')
+  check('modificador do D&D (16 → +3)', await until(async () => (await player.locator('[aria-label="Modificador de Força"]').innerText()) === '+3'))
   await openSheet(host, 'Aria')
-  check('mestre vê o atributo e o modificador', (await host.locator('[aria-label="Força"]').inputValue()) === '16' && (await host.locator('[aria-label="Modificador de Força"]').innerText()) === '+3')
-  check('mestre vê o título', (await host.locator('[aria-label="Título ou descrição curta"]').inputValue()) === 'O prodígio da família')
+  check('mestre vê o atributo e o modificador', await until(async () => (await host.locator('[aria-label="Força"]').inputValue()) === '16' && (await host.locator('[aria-label="Modificador de Força"]').innerText()) === '+3'))
+  check('mestre vê o título', await until(async () => (await host.locator('[aria-label="Título ou descrição curta"]').inputValue()) === 'O prodígio da família'))
 
   // digitação vira poucas ações (uma por pausa), não uma por tecla
   const r0 = (await savedState(host)).rev
   await typeInto(player, '[aria-label="Alinhamento"]', 'Caótico e bondoso', { delay: 30 })
-  await player.waitForTimeout(1200)
+  // espera o texto inteiro chegar no mestre: depois dele não vem mais mudança dessa digitação
+  await until(async () => (await savedSheet(host, 't1')).alignment === 'Caótico e bondoso')
   const r1 = (await savedState(host)).rev
   check('17 teclas viram no máximo 2 mudanças', r1 - r0 >= 1 && r1 - r0 <= 2, `${r1 - r0} mudanças`)
   check('vida na ficha é a do token', (await player.locator('.sheet .stat').first().locator('input').first().inputValue()) === '34')
@@ -92,35 +92,31 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
 
   // barra extra
   await player.locator('.sheet-section.bars .sheet-add').click()
-  await player.waitForTimeout(800)
+  await player.locator('[aria-label="Nome da barra"]').first().waitFor()
   await typeInto(player, '[aria-label="Nome da barra"]', 'Proteção')
-  await player.waitForTimeout(1200)
-  check('barra extra criada pelo jogador chega no mestre', (await host.locator('.extra-bar[data-name="Proteção"]').count()) === 1)
+  check('barra extra criada pelo jogador chega no mestre', await until(async () => (await host.locator('.extra-bar[data-name="Proteção"]').count()) === 1))
 
   // ---- Combate ----
   await player.click('.sheet-tab:has-text("Combate")')
   await host.click('.sheet-tab:has-text("Combate")')
   await player.click('button:has-text("+ Arma")')
-  await player.waitForTimeout(800)
+  await player.locator('[aria-label="Nome da arma"]').first().waitFor()
   await typeInto(player, '[aria-label="Nome da arma"]', 'Adaga')
   await typeInto(player, '[aria-label="Dados de ataque"]', '1d20+5')
   await typeInto(player, '[aria-label="Tipo de dano"]', 'perfurante')
   await player.click('button:has-text("+ Habilidade")')
-  await player.waitForTimeout(800)
+  await player.locator('[aria-label="Nome da habilidade"]').first().waitFor()
   await typeInto(player, '[aria-label="Nome da habilidade"]', 'Lâmina Circular')
   check('custo, recarga e usos começam desligados', (await player.locator('.skill [aria-label="Custo"]').count()) === 0)
   await player.locator('.skill .sheet-switch', { hasText: 'Custo' }).click()
-  await player.waitForTimeout(800)
+  await player.locator('.skill [aria-label="Custo"]').waitFor()
   await typeInto(player, '.skill [aria-label="Custo"]', '10 + uma carga de sangue')
-  await player.waitForTimeout(1200)
-  check('mestre vê a arma', (await host.locator('.weapon[data-name="Adaga"] [aria-label="Dados de ataque"]').inputValue()) === '1d20+5')
-  check('mestre vê o custo ligado', (await host.locator('.skill [aria-label="Custo"]').inputValue()) === '10 + uma carga de sangue')
+  check('mestre vê a arma', await until(async () => (await host.locator('.weapon[data-name="Adaga"] [aria-label="Dados de ataque"]').inputValue()) === '1d20+5'))
+  check('mestre vê o custo ligado', await until(async () => (await host.locator('.skill [aria-label="Custo"]').inputValue()) === '10 + uma carga de sangue'))
   await player.locator('.skill .sheet-switch', { hasText: 'Custo' }).click()
-  await player.waitForTimeout(1200)
-  check('desligar o custo esconde o campo', (await host.locator('.skill [aria-label="Custo"]').count()) === 0)
+  check('desligar o custo esconde o campo', await until(async () => (await host.locator('.skill [aria-label="Custo"]').count()) === 0))
   await player.locator('.skill .sheet-switch', { hasText: 'Custo' }).click()
-  await player.waitForTimeout(1200)
-  check('religar traz o texto de volta', (await host.locator('.skill [aria-label="Custo"]').inputValue()) === '10 + uma carga de sangue')
+  check('religar traz o texto de volta', await until(async () => (await host.locator('.skill [aria-label="Custo"]').inputValue()) === '10 + uma carga de sangue'))
   await player.screenshot({ path: path.join(OUT, 'ficha_combate.png') })
 
   // ---- Inventário ----
@@ -128,14 +124,15 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
   await host.click('.sheet-tab:has-text("Inventário")')
   check('D&D: moedas PC a PL', (await player.locator('.coin').count()) === 5)
   await typeInto(player, '.coin[data-name="PO"] input', '50')
+  const items = player.locator('.sheet-sortable li')
   for (const name of ['Corda', 'Tocha', 'Poção']) {
+    const n = await items.count()
     await player.click('button:has-text("+ Item")')
-    await player.waitForTimeout(700)
+    await until(async () => (await items.count()) === n + 1) // o item novo já está na tela (o "last" pega ele)
     await typeInto(player, '.sheet-sortable li [aria-label="Nome do item"]', name, { last: true })
   }
-  await player.waitForTimeout(1200)
   const order = (pg: typeof host) => pg.locator('.sheet-sortable .sheet-item').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
-  check('três itens na ordem em que entraram', (await order(host)) === 'Corda,Tocha,Poção', await order(host))
+  check('três itens na ordem em que entraram', await until(async () => (await order(host)) === 'Corda,Tocha,Poção'), await order(host))
 
   // arrasta a Poção pela alça até o lugar do primeiro item (a lista tem 2 colunas: a Poção está na da direita)
   const handle = player.locator('[aria-label="Arrastar Poção"]')
@@ -151,49 +148,52 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
     await player.mouse.up()
   }
   check('jogador vê a ordem nova na hora', (await order(player)) === 'Poção,Corda,Tocha', await order(player))
-  await player.waitForTimeout(1500)
-  check('mestre recebe a ordem nova', (await order(host)) === 'Poção,Corda,Tocha', await order(host))
+  check('mestre recebe a ordem nova', await until(async () => (await order(host)) === 'Poção,Corda,Tocha'), await order(host))
+  // a confirmação do mestre chegou no jogador e mesmo assim a ordem não voltou
+  await synced(host, player)
   check('ordem do jogador não volta depois de soltar', (await order(player)) === 'Poção,Corda,Tocha')
-  check('mestre vê 50 PO', (await host.locator('.coin[data-name="PO"] input').inputValue()) === '50')
+  check('mestre vê 50 PO', await until(async () => (await host.locator('.coin[data-name="PO"] input').inputValue()) === '50'))
 
   // limite de 20
   // clique direto no botão (o clique "humano" do Playwright espera a cena 3D a cada vez e fica lento demais)
   const addBtn = player.locator('button:has-text("+ Item")')
-  for (let i = 0; i < 17; i++) { await addBtn.evaluate(el => (el as HTMLButtonElement).click()); await player.waitForTimeout(120) }
-  await player.waitForTimeout(1500)
-  check('inventário chega em 20/20 e trava o botão', (await player.locator('.sheet-section:has(h3:has-text("Itens")) .sheet-count').innerText()) === '20/20'
-    && await player.locator('button:has-text("+ Item")').isDisabled())
+  for (let i = 0; i < 17; i++) {
+    const n = await items.count()
+    await addBtn.evaluate(el => (el as HTMLButtonElement).click())
+    await until(async () => (await items.count()) === n + 1)
+  }
+  check('inventário chega em 20/20 e trava o botão', await until(async () => (await player.locator('.sheet-section:has(h3:has-text("Itens")) .sheet-count').innerText()) === '20/20'
+    && await player.locator('button:has-text("+ Item")').isDisabled()))
   await player.screenshot({ path: path.join(OUT, 'ficha_inventario.png') })
 
   // tirar em dois cliques
   // (clique direto: o botão desarma sozinho em 3 s, e o clique do Playwright com a cena 3D por software pode demorar mais que isso)
   await player.locator('[aria-label="Tirar Corda"]').evaluate(el => (el as HTMLButtonElement).click())
-  await player.waitForTimeout(300)
+  // o botão virou "Confirmar" (o clique foi tratado) e a Corda continua lá
+  await player.locator('[aria-label="Confirmar: tirar Corda"]').waitFor()
   check('primeiro clique só arma o tirar', (await player.locator('.sheet-item[data-name="Corda"]').count()) === 1)
   await player.locator('[aria-label="Confirmar: tirar Corda"]').evaluate(el => (el as HTMLButtonElement).click())
-  await player.waitForTimeout(1500)
-  check('segundo clique tira o item (pro mestre também)', (await host.locator('.sheet-item[data-name="Corda"]').count()) === 0)
+  check('segundo clique tira o item (pro mestre também)', await until(async () => (await host.locator('.sheet-item[data-name="Corda"]').count()) === 0))
 
   // ---- Anotações ----
   await player.click('.sheet-tab:has-text("Anotações")')
   await host.click('.sheet-tab:has-text("Anotações")')
   await typeInto(player, '[aria-label="Anotações"]', 'Deve 3 PO ao ferreiro.')
-  await player.waitForTimeout(1200)
-  check('anotação chega no mestre', (await host.locator('[aria-label="Anotações"]').inputValue()) === 'Deve 3 PO ao ferreiro.')
+  check('anotação chega no mestre', await until(async () => (await host.locator('[aria-label="Anotações"]').inputValue()) === 'Deve 3 PO ao ferreiro.'))
 
   // ficha salva e fecha com Esc
-  const saved = await savedState(host)
-  check('ficha fica salva na mesa', (saved.sheets.t1 as { notes?: string }).notes === 'Deve 3 PO ao ferreiro.')
+  // a gravação no banco vem um pouco depois da tela do mestre atualizar
+  check('ficha fica salva na mesa', await until(async () => ((await savedState(host)).sheets.t1 as { notes?: string }).notes === 'Deve 3 PO ao ferreiro.'))
   await player.keyboard.press('Escape')
   check('Esc fecha a ficha', (await player.locator('.sheet').count()) === 0)
   await player.keyboard.press('Escape') // fecha o painel do token (ele fica por cima do Goblin)
-  await player.waitForTimeout(300)
+  await until(async () => (await player.locator('.panel.right').count()) === 0)
   check('inimigo não tem botão de ficha', await (async () => {
     const goblin = await player.locator('.tag', { hasText: 'Goblin' }).first().boundingBox()
     if (!goblin) return false
     await player.mouse.click(goblin.x + 52, goblin.y + 100)
-    await player.waitForTimeout(400)
-    return (await player.locator('.panel.right').count()) === 1 && (await player.locator('.open-sheet').count()) === 0
+    // o painel abre junto com o resto dele: se o botão de ficha existisse, já estaria ali
+    return await until(async () => (await player.locator('.panel.right').count()) === 1) && (await player.locator('.open-sheet').count()) === 0
   })())
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
@@ -205,19 +205,17 @@ test('ficha no sistema Livre e d100', async ({ browser }) => {
   check('Livre começa com os atributos do Miguel', (await player.locator('.sheet-grid.attrs .num-card').count()) === 8 && (await player.locator('.sheet-grid.attrs .num-card[data-name="Vontade"]').count()) === 1)
   check('Livre não mostra modificador', (await player.locator('.num-card-mod').count()) === 0)
   await player.click('button:has-text("+ Atributo")')
-  await player.waitForTimeout(800)
+  await until(async () => (await player.locator('.sheet-grid.attrs .num-card').count()) === 9)
   await typeInto(player, '.sheet-grid.attrs .num-card:last-child [aria-label="Nome"]', 'Sorte')
-  await player.waitForTimeout(1200)
   await openSheet(host, 'Kira')
-  check('atributo criado no Livre chega no mestre', (await host.locator('.sheet-grid.attrs .num-card').count()) === 9)
+  check('atributo criado no Livre chega no mestre', await until(async () => (await host.locator('.sheet-grid.attrs .num-card').count()) === 9 && (await host.locator('.sheet-grid.attrs .num-card[data-name="Sorte"]').count()) === 1))
   await player.screenshot({ path: path.join(OUT, 'ficha_livre.png') })
   await player.keyboard.press('Escape'); await host.keyboard.press('Escape')
 
   const chat = player.locator('.panel.chat')
   await chat.locator('[aria-label="Adicionar d100"]').click()
   await chat.locator("button:has-text('Rolar')").click()
-  await player.waitForSelector('.panel.chat li.entry')
-  await player.waitForTimeout(500)
+  await player.waitForSelector('.panel.chat li.entry[data-values]')
   const r = await readResult(player)
   check('d100 rola de 1 a 100', r.values.length === 1 && r.values[0][0] === 100 && r.values[0][1] >= 1 && r.values[0][1] <= 100, JSON.stringify(r.values))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
@@ -228,12 +226,13 @@ test('mobile: ficha ocupa a tela', async ({ browser }) => {
   const { ctx, player, errors } = await openPair(browser)
   await openSheet(player, 'Bram') // abre no tamanho normal (no celular o painel de baixo cobre os tokens)
   await player.setViewportSize({ width: 390, height: 800 })
-  await player.waitForTimeout(500)
+  const sheetFits = async () => { const b = await player.locator('.sheet').boundingBox(); return !!b && b.width <= 391 && b.x >= -1 }
+  const okFit = await until(sheetFits)
   const b = await player.locator('.sheet').boundingBox()
-  check('ficha na largura do celular', !!b && b.width <= 391 && b.x >= -1, `${Math.round(b?.width ?? 0)}px`)
+  check('ficha na largura do celular', okFit, `${Math.round(b?.width ?? 0)}px`)
   await player.click('.sheet-tab:has-text("Inventário")')
-  for (let i = 0; i < 2; i++) { await player.locator('button:has-text("+ Item")').evaluate(el => (el as HTMLButtonElement).click()); await player.waitForTimeout(700) }
-  await player.waitForTimeout(800)
+  for (let i = 0; i < 2; i++) await player.locator('button:has-text("+ Item")').evaluate(el => (el as HTMLButtonElement).click())
+  await until(async () => (await player.locator('.sheet-sortable li').count()) === 2)
   const mx = await player.locator('.sheet-sortable li').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().x)))
   check('no celular a lista fica numa coluna só', mx.length === 2 && mx[0] === mx[1], JSON.stringify(mx))
   await player.screenshot({ path: path.join(OUT, 'ficha_mobile_inventario.png') })
@@ -251,13 +250,14 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   check('Livre: barra Proteção do modelo já aparece na etiqueta do token', (await host.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Proteção"]').count()) === 1)
   check('inimigo não ganha barra extra', (await host.locator('.tag.enemy .bar.extra').count()) === 0)
   await openSheet(player, 'Kira')
+  const extraBars = player.locator('.sheet .extra-bar')
+  const nBars = await extraBars.count()
   await click(player, '.sheet-section.bars .sheet-add')
-  await player.waitForTimeout(800)
+  await until(async () => (await extraBars.count()) === nBars + 1)
   // a última barra extra (Vida e Mana vêm depois dela)
   await typeInto(player, '.extra-bar:nth-last-child(3) [aria-label="Nome da barra"]', 'Fôlego')
-  await player.waitForTimeout(1500)
   const kiraTag = (pg: typeof host) => pg.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Fôlego"]')
-  check('barra nova aparece no token pro jogador e pro mestre', (await kiraTag(player).count()) === 1 && (await kiraTag(host).count()) === 1)
+  check('barra nova aparece no token pro jogador e pro mestre', await until(async () => (await kiraTag(player).count()) === 1 && (await kiraTag(host).count()) === 1))
   check('barra do token usa a cor e o valor da ficha', (await kiraTag(host).innerText()) === '10/10')
   const tagOrder = await host.locator('.tag', { hasText: 'Kira' }).locator('.bar').evaluateAll(els => els.map(e => e.classList.contains('extra') ? e.getAttribute('data-name') : e.classList.contains('hp') ? 'vida' : 'mana').join(','))
   check('no token, barras extras ficam acima da vida', tagOrder === 'Proteção,Fôlego,vida,mana', tagOrder)
@@ -265,27 +265,26 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   check('na ficha, barras extras ficam acima da vida', sheetOrder === 'Proteção,Fôlego,Vida,Mana', sheetOrder)
   check('sem botões de somar/subtrair nas barras da ficha', (await player.locator('.sheet .steps').count()) === 0)
   await player.keyboard.press('Escape')
-  await player.waitForTimeout(300)
+  await until(async () => (await player.locator('.sheet').count()) === 0)
   const ins = player.locator('.panel.right')
   const insOrder = await ins.locator('.stat').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
   check('painel do token mostra as barras extras acima da vida', insOrder === 'Proteção,Fôlego,Vida,Mana', insOrder)
   check('painel do token sem botões de somar/subtrair', (await ins.locator('.steps').count()) === 0)
   await ins.locator('[aria-label="Fôlego atual"]').fill('4')
-  await player.waitForTimeout(1500)
-  check('mudar a barra extra no painel atualiza o token pro mestre', (await kiraTag(host).innerText()) === '4/10')
+  check('mudar a barra extra no painel atualiza o token pro mestre', await until(async () => (await kiraTag(host).innerText()) === '4/10'))
   await player.click('.open-sheet')
   await player.waitForSelector('.sheet')
   check('e a ficha também', (await player.locator('.sheet [aria-label="Fôlego atual"]').inputValue()) === '4')
 
   // ---- combate: esticar a descrição de um card não mexe no vizinho ----
   await player.click('.sheet-tab:has-text("Combate")')
-  await click(player, 'button:has-text("+ Arma")'); await player.waitForTimeout(600)
-  await click(player, 'button:has-text("+ Arma")'); await player.waitForTimeout(1200)
   const cards = player.locator('.sheet-card.weapon')
+  await click(player, 'button:has-text("+ Arma")'); await until(async () => (await cards.count()) === 1)
+  await click(player, 'button:has-text("+ Arma")'); await until(async () => (await cards.count()) === 2)
   const before = await cards.nth(1).boundingBox()
   const nameBefore = await cards.nth(1).locator('[aria-label="Nome da arma"]').boundingBox()
   await cards.nth(0).locator('[aria-label="Descrição da arma"]').evaluate(el => { (el as HTMLElement).style.height = '320px' })
-  await player.waitForTimeout(200)
+  await until(async () => ((await cards.nth(0).boundingBox())?.height ?? 0) > (before?.height ?? 0) + 100) // o card esticado já cresceu
   const after = await cards.nth(1).boundingBox()
   const nameAfter = await cards.nth(1).locator('[aria-label="Nome da arma"]').boundingBox()
   check('dois cards lado a lado', !!before && !!(await cards.nth(0).boundingBox()) && Math.abs((await cards.nth(0).boundingBox())!.y - before.y) < 2)
@@ -295,19 +294,23 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
 
   // ---- inventário em blocos ----
   await player.click('.sheet-tab:has-text("Inventário")')
+  const items = player.locator('.sheet-sortable li')
   for (const name of ['Corda', 'Tocha', 'Poção', 'Mapa']) {
+    const n = await items.count()
     await click(player, 'button:has-text("+ Item")')
-    await player.waitForTimeout(700)
+    await until(async () => (await items.count()) === n + 1) // o item novo já está na tela (o "last" pega ele)
     await typeInto(player, '.sheet-sortable li [aria-label="Nome do item"]', name, { last: true })
   }
-  await player.waitForTimeout(1200)
+  // o nome do último item já foi gravado (data-name vem da mesa)
+  await until(async () => (await player.locator('.sheet-item[data-name="Mapa"]').count()) === 1)
   check('começa em lista de 2 colunas', (await player.locator('.sheet-sortable.columns > ol').count()) === 2)
   const lb = await player.locator('.sheet-sortable li').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y) } }))
   check('lista continua na coluna da direita (1-2 na esquerda, 3-4 na direita)', lb.length === 4 && lb[0].x === lb[1].x && lb[1].y > lb[0].y && lb[2].x > lb[0].x && lb[2].y === lb[0].y, JSON.stringify(lb))
   check('descrição começa recolhida', (await player.locator('.item-desc').count()) === 0)
   await player.click('[aria-label="Abrir descrição de Tocha"]')
   await typeInto(player, '[aria-label="Descrição de Tocha"]', 'Queima por 1 hora')
-  await player.waitForTimeout(1200)
+  // a descrição foi gravada na mesa (é o que marca o item como "com descrição" mais abaixo)
+  await until(async () => (await savedSheet(host, 't3')).items?.some((i) => i.name === 'Tocha' && i.desc === 'Queima por 1 hora') === true)
   check('abrir mostra a descrição só daquele item', (await player.locator('.item-desc').count()) === 1)
   const mapaY = (await player.locator('.sheet-item[data-name="Mapa"]').boundingBox())?.y
   check('abrir não empurra a outra coluna', mapaY !== undefined && Math.abs(mapaY - lb[3].y) < 2, `${mapaY} x ${lb[3].y}`)
@@ -317,7 +320,7 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
     && (await player.locator('.sheet-item[data-name="Corda"] .sheet-expand.has-desc').count()) === 0)
   await player.screenshot({ path: path.join(OUT, 'ficha_inventario_lista.png') })
   await player.click('.sheet-seg button:has-text("Blocos")')
-  await player.waitForTimeout(300)
+  await until(async () => (await player.locator('.sheet-sortable.columns').count()) === 0)
   const boxes = await player.locator('.sheet-sortable li').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y) } }))
   check('em blocos, os itens ficam lado a lado', boxes.length === 4 && boxes[0].y === boxes[1].y && boxes[1].x > boxes[0].x, JSON.stringify(boxes))
   check('escolha fica lembrada no navegador', (await player.evaluate(() => localStorage.getItem('mesa-inv-view'))) === 'grid')
@@ -339,9 +342,8 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   check('arrastar em blocos reordena na hora', (await order(player)) === 'Mapa,Corda,Tocha,Poção', await order(player))
   await openSheet(host, 'Kira')
   await host.click('.sheet-tab:has-text("Inventário")')
-  await host.waitForTimeout(1200)
   // (mestre e jogador dividem o mesmo navegador no teste, então a escolha Lista/Blocos é a mesma nas duas abas)
-  check('mestre recebe a ordem nova', (await order(host)) === 'Mapa,Corda,Tocha,Poção', await order(host))
+  check('mestre recebe a ordem nova', await until(async () => (await order(host)) === 'Mapa,Corda,Tocha,Poção'), await order(host))
   await player.click('.sheet-seg button:has-text("Lista")')
   check('volta pra lista', (await player.locator('.sheet-sortable.columns').count()) === 1)
   await player.keyboard.press('Escape')
@@ -386,7 +388,8 @@ test('rolagens da ficha entre mestre e jogador', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
   await openSheet(player, 'Aria')
   await typeInto(player, '[aria-label="Força"]', '16')
-  await player.waitForTimeout(1000)
+  // a Força nova já está na mesa (o teste de atributo usa o valor de lá)
+  await until(async () => (await savedSheet(host, 't1')).attrs?.[0]?.value === 16)
 
   // teste de atributo
   await player.click('[aria-label="Rolar teste de Força"]')
@@ -400,11 +403,12 @@ test('rolagens da ficha entre mestre e jogador', async ({ browser }) => {
   // arma: ataque com atributo, dano vazio não rola, fórmula errada não rola
   await player.click('.sheet-tab:has-text("Combate")')
   await player.locator('button:has-text("+ Arma")').evaluate(el => (el as HTMLButtonElement).click())
-  await player.waitForTimeout(800)
+  await player.locator('[aria-label="Nome da arma"]').first().waitFor()
   await typeInto(player, '[aria-label="Nome da arma"]', 'Adaga')
   await typeInto(player, '[aria-label="Dados de ataque"]', '1d20+FOR+2')
-  await player.waitForTimeout(1200)
-  check('fórmula mostra o que vai rolar (= 1d20 + 5)', (await player.locator('.weapon .sheet-formula').first().locator('.sheet-formula-hint').innerText()) === '= 1d20 + 5')
+  // a fórmula foi gravada na mesa (o botão de rolar usa a de lá)
+  await until(async () => (await savedSheet(host, 't1')).weapons?.[0]?.attack === '1d20+FOR+2')
+  check('fórmula mostra o que vai rolar (= 1d20 + 5)', await until(async () => (await player.locator('.weapon .sheet-formula').first().locator('.sheet-formula-hint').innerText()) === '= 1d20 + 5'))
   check('dano vazio: botão de rolar desligado', await player.locator('[aria-label="Rolar Adaga: Dano"]').isDisabled())
   await player.click('[aria-label="Rolar Adaga: Ataque"]')
   await host.waitForFunction(() => document.querySelector('.panel.chat li.entry:last-child .roll-card-label')?.textContent === 'Aria · Adaga: Ataque', undefined, { timeout: 15_000 }).catch(() => {})
@@ -412,15 +416,15 @@ test('rolagens da ficha entre mestre e jogador', async ({ browser }) => {
   check('Adaga: Ataque rola 1d20 + 5 no mestre', a.values[0]?.[0] === 20 && a.bonus === 5, JSON.stringify(a))
   check('jogador vê "você" na rolagem da ficha', (await readResult(player)).who.includes('você'))
   await typeInto(player, '[aria-label="Dados de dano"]', '1d8+XYZ')
-  await player.waitForTimeout(1200)
-  check('fórmula errada mostra o erro e não rola', (await player.locator('.weapon .sheet-formula.bad [role="alert"]').innerText()).includes('XYZ') && await player.locator('[aria-label="Rolar Adaga: Dano"]').isDisabled())
+  check('fórmula errada mostra o erro e não rola', await until(async () => (await player.locator('.weapon .sheet-formula.bad [role="alert"]').innerText()).includes('XYZ') && await player.locator('[aria-label="Rolar Adaga: Dano"]').isDisabled()))
 
   // habilidade com dano
   await player.locator('button:has-text("+ Habilidade")').evaluate(el => (el as HTMLButtonElement).click())
-  await player.waitForTimeout(800)
+  await player.locator('[aria-label="Nome da habilidade"]').first().waitFor()
   await typeInto(player, '[aria-label="Nome da habilidade"]', 'Lâmina Circular')
   await typeInto(player, '[aria-label="Dados de dano da habilidade"]', '4d6+Inteligência')
-  await player.waitForTimeout(1200)
+  // a habilidade (com o nome que vai no chat) foi gravada na mesa
+  await until(async () => { const k = (await savedSheet(host, 't1')).skills?.[0]; return k?.name === 'Lâmina Circular' && k?.damage === '4d6+Inteligência' })
   await player.click('[aria-label="Rolar Lâmina Circular: Dano"]')
   await host.waitForFunction(() => document.querySelector('.panel.chat li.entry:last-child .roll-card-label')?.textContent === 'Aria · Lâmina Circular: Dano', undefined, { timeout: 15_000 }).catch(() => {})
   const d = await readResult(host)

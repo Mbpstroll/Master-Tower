@@ -5,13 +5,13 @@ import type { Pos, TableState } from '../table/types'
 import type { DragPresence, Peer } from '../net/types'
 
 const near = (a: Pos, b: Pos) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.z - b.z) < 0.01
-const PENDING_MS = 3000
+export const PENDING_MS = 3000
 
 // chave = `${'t' | 'a'}:${id}`
 type Layer = Record<string, Pos>
 // pos: onde eu soltei; from: onde o item estava na mesa do mestre quando soltei;
 // sent: soltadas anteriores do mesmo item que o mestre ainda pode estar confirmando
-type PendingMove = { pos: Pos; from: Pos | null; sent: Pos[]; t: number }
+export type PendingMove = { pos: Pos; from: Pos | null; sent: Pos[]; t: number }
 type Pending = Record<string, PendingMove>
 
 const findItem = (s: TableState, key: string): Pos | undefined => {
@@ -22,7 +22,7 @@ const findItem = (s: TableState, key: string): Pos | undefined => {
 
 // B-43: a espera acaba quando o mestre mexeu no item, mesmo que pra outro quadrado
 // (ele ajusta o lugar quando dois pedem o mesmo quadrado ao mesmo tempo)
-function settle(it: Pos | undefined, v: PendingMove, now: number): PendingMove | null {
+export function settle(it: Pos | undefined, v: PendingMove, now: number): PendingMove | null {
   if (!it || now - v.t >= PENDING_MS || near(it, v.pos)) return null
   if (!v.from || near(it, v.from)) return v // o mestre ainda não respondeu
   // chegou a confirmação de uma soltada anterior: continua esperando a última

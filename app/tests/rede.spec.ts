@@ -6,7 +6,7 @@ import path from 'node:path'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, hpText, openPair, openSheet, OUT, readResult, results, samePoint, tagPos } from './helpers'
+import { check, dragToken, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -76,7 +76,8 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   const player = P.page
   await joinAs(player, 'Ana')
   await player.waitForSelector('.tag', { timeout: 20000 })
-  await player.waitForTimeout(1000)
+  // os dois já se veem na lista de pessoas
+  await until(async () => (await host.locator('.people li').count()) === 2 && (await player.locator('.people li').count()) === 2)
   check('jogador em outro "computador" recebe a mesa (6 tokens)', (await player.locator('.tag').count()) === 6)
   const names = await host.locator('.people li').allInnerTexts()
   check('mestre vê o jogador na lista de pessoas', names.length === 2 && names.some(n => n.includes('Ana')), names.join(' | '))
@@ -85,19 +86,18 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
 
   const before = await tagPos(host, 'Aria')
   await dragToken(player, 'Aria', { release: false })
-  await player.waitForTimeout(400)
-  check('mestre vê o arrasto ao vivo', !samePoint(await tagPos(host, 'Aria'), before))
+  check('mestre vê o arrasto ao vivo', await until(async () => !samePoint(await tagPos(host, 'Aria'), before)))
   await player.mouse.up()
-  await player.waitForTimeout(1500)
+  // o movimento foi gravado (versão 1) e chegou de volta no jogador
+  await until(async () => (await host.locator('.ver').innerText()) === 'v1' && (await player.locator('.ver').innerText()) === 'v1')
+  const same = await until(async () => samePoint(await tagPos(host, 'Aria'), await tagPos(player, 'Aria')))
   const a = await tagPos(host, 'Aria'), b = await tagPos(player, 'Aria')
-  check('posição final igual nas duas telas', samePoint(a, b), `mestre ${a} jogador ${b}`)
+  check('posição final igual nas duas telas', same, `mestre ${a} jogador ${b}`)
 
   const [x, y] = await tagPos(player, 'Kira')
   await player.mouse.click(x + 52, y + 100)
-  await player.waitForTimeout(400)
   await player.locator('.panel.right [aria-label="Vida atual"]').fill('20')
-  await player.waitForTimeout(1500)
-  check('vida editada pelo jogador chega no mestre', (await hpText(host, 'Kira')) === '20/26')
+  check('vida editada pelo jogador chega no mestre', await until(async () => (await hpText(host, 'Kira')) === '20/26'))
 
   const chat = player.locator('.panel.chat')
   await chat.locator('[aria-label="Adicionar d20"]').click()
@@ -120,8 +120,8 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
 
   await host.click('text=+ Token')
   await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
-  await player.waitForTimeout(1500)
-  check('token novo do mestre aparece pro jogador', (await player.locator('.tag').count()) === 7)
+  check('token novo do mestre aparece pro jogador', await until(async () => (await player.locator('.tag').count()) === 7))
+  await until(async () => (await host.locator('.ver').innerText()) === (await player.locator('.ver').innerText()))
   const vh = await host.locator('.ver').innerText(), vp = await player.locator('.ver').innerText()
   check('mesma versão nas duas telas', vh === vp, `mestre ${vh} jogador ${vp}`)
   await host.screenshot({ path: path.join(OUT, 'direta_mestre.png') })
@@ -131,9 +131,8 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   const P2 = await openDirect(browser, '#' + code)
   await joinAs(P2.page, 'Bia')
   await P2.page.waitForSelector('.tag', { timeout: 20000 })
-  await P2.page.waitForTimeout(1500)
-  check('segundo jogador entra e vê a mesa atual', (await P2.page.locator('.tag').count()) === 7 && (await hpText(P2.page, 'Kira')) === '20/26')
-  check('lista de pessoas com 3 no primeiro jogador', (await player.locator('.people li').count()) === 3)
+  check('segundo jogador entra e vê a mesa atual', await until(async () => (await P2.page.locator('.tag').count()) === 7 && (await hpText(P2.page, 'Kira')) === '20/26'))
+  check('lista de pessoas com 3 no primeiro jogador', await until(async () => (await player.locator('.people li').count()) === 3))
 
   // mestre abrindo a mesma mesa em outro lugar: aviso em vez de dois mestres (B-11 no modo direto)
   const H2 = await openDirect(browser)
@@ -156,9 +155,10 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   for (let i = 0; i < 2; i++) { // a primeira "se perde", a segunda revela o buraco
     await host.click('text=+ Token')
     await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
-    await host.waitForTimeout(400)
+    await until(async () => (await host.locator('.tag').count()) === 8 + i) // um token de cada vez: a primeira ação sai sozinha
   }
-  await player.waitForTimeout(2500)
+  // o jogador se recuperou (o buraco foi preenchido pela mesa inteira)
+  await until(async () => await sameState(host, player) && (await player.locator('.tag').count()) === 9)
   const dn = await net(player), dh = await net(host)
   // normalmente o jogador pede a mesa; se o reenvio de segurança (30 s) cair bem no meio, ele conserta antes
   check('direta: mestre mandou a mesa inteira (a pedido do jogador ou no reenvio de segurança)', dh.stCount >= 1, `${dn.syncs} pedidos do jogador, ${dh.stCount} mesas inteiras`)
@@ -206,27 +206,27 @@ const sameState = async (a: Page, b: Page) => JSON.stringify(canon((await net(a)
 
 test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
-  await player.waitForTimeout(800)
+  await player.waitForTimeout(800) // fixa de propósito: deixa a troca inicial (mesa inteira de quem entra) terminar antes de zerar os contadores
   const fullSize = JSON.stringify((await net(host)).state).length
   await zeroNet(host); await zeroNet(player)
 
   // uma rodada normal: mover, editar vida, rolar, ficha, token novo
+  const aria0 = (await savedTokens(host)).find(t => t.id === 't1')!
   await dragToken(player, 'Aria')
-  await player.waitForTimeout(500)
+  await until(async () => { const t = (await savedTokens(host)).find(t => t.id === 't1')!; return t.x !== aria0.x || t.z !== aria0.z })
   const [x, y] = await tagPos(player, 'Kira')
   await player.mouse.click(x + 52, y + 100)
-  await player.waitForTimeout(300)
   await player.locator('.panel.right [aria-label="Vida atual"]').fill('15')
-  await player.waitForTimeout(500)
+  await until(async () => (await hpText(host, 'Kira')) === '15/26')
   const chat = player.locator('.panel.chat')
   for (let i = 0; i < 3; i++) {
     await chat.locator('[aria-label="Adicionar d20"]').click()
     await chat.locator("button:has-text('Rolar')").click()
-    await player.waitForTimeout(250)
+    await until(async () => (await host.locator('.panel.chat li.entry').count()) === i + 1)
   }
   await host.click('text=+ Token')
   await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
-  await player.waitForTimeout(1500)
+  await until(async () => (await player.locator('.tag').count()) === 7 && await sameState(host, player))
   const n1 = await net(host)
   check('mudanças foram como ações', n1.actCount >= 6, `${n1.actCount} ações, ${n1.actBytes} bytes`)
   // (no máximo uma mesa inteira: o reenvio de segurança de 30 s pode cair no meio)
@@ -239,7 +239,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   await player.evaluate(() => { (globalThis as unknown as { __mesaNet: Net }).__mesaNet.dropNextAct = true })
   await host.click('text=+ Token')
   await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
-  await player.waitForTimeout(2000)
+  await until(async () => await sameState(host, player) && (await player.locator('.tag').count()) === 8)
   check('jogador se recupera de uma ação perdida', await sameState(host, player) && (await player.locator('.tag').count()) === 8)
 
   // ação grande demais (anotações longas) vai como mesa inteira
@@ -250,20 +250,13 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   const long = 'Diário da campanha. '.repeat(200)
   await player.locator('[aria-label="Anotações"]').fill(long)
   await player.locator('[aria-label="Anotações"]').blur()
-  await player.waitForTimeout(1500)
+  await until(async () => (await net(host)).stCount >= 1 && await sameState(host, player))
   const nb = await net(host)
   check('anotação longa foi como mesa inteira', nb.stCount >= 1 && nb.actCount === 0, `${nb.stCount} mesas, ${nb.actCount} ações`)
   check('mesa idêntica depois da anotação longa', await sameState(host, player))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
-
-// espera uma condição ficar verdadeira (até ms); devolve se ficou
-async function until(fn: () => Promise<boolean>, ms = 5000) {
-  const end = Date.now() + ms
-  while (Date.now() < end) { if (await fn().catch(() => false)) return true; await new Promise(r => setTimeout(r, 100)) }
-  return false
-}
 
 test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', async ({ browser }) => {
   const H = await openDirect(browser)
@@ -275,7 +268,8 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
   const A = await openDirect(browser, '#' + code), B = await openDirect(browser, '#' + code)
   await joinAs(A.page, 'Ana'); await joinAs(B.page, 'Bruno')
   for (const p of [A.page, B.page]) await p.waitForSelector('.tag', { timeout: 20000 })
-  await A.page.waitForTimeout(1200)
+  // os três se veem na lista de pessoas
+  await until(async () => { for (const p of [host, A.page, B.page]) if ((await p.locator('.people li').count()) !== 3) return false; return true })
 
   // régua da Ana chega no Bruno passando pelo mestre
   const box = (await A.page.locator('.stage').boundingBox())!
@@ -317,13 +311,13 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
   // "look" mandado por um jogador é ignorado; o do mestre vale
   const before = await tagPos(B.page, 'Kira')
   await A.page.evaluate(() => (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet.emit('look', { p: [0, 30, 0.01], t: [0, 0, 0] }))
-  await B.page.waitForTimeout(1000)
+  await B.page.waitForTimeout(1000) // fixa de propósito: prova que a câmera do Bruno NÃO se mexe
   check('direta: câmera mandada por jogador é ignorada', samePoint(before, await tagPos(B.page, 'Kira')))
   await host.locator('button', { hasText: 'De cima' }).click()
-  await host.waitForTimeout(500)
+  await steady(host, 'Kira') // a câmera do mestre terminou de ir pra cima
   const hostTag = await tagPos(host, 'Kira')
   await host.locator('.look-here').click()
-  await B.page.waitForTimeout(1200)
+  await until(async () => { const p = await tagPos(B.page, 'Kira'); return Math.abs(p[0] - hostTag[0]) <= 6 && Math.abs(p[1] - hostTag[1]) <= 6 })
   const after = await tagPos(B.page, 'Kira')
   check('direta: "Olhem pra cá" do mestre leva a câmera dos jogadores',
     Math.abs(after[0] - hostTag[0]) <= 6 && Math.abs(after[1] - hostTag[1]) <= 6, `mestre ${hostTag}, jogador ${before} → ${after}`)
@@ -344,7 +338,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   const player = P.page
   await joinAs(player, 'Ana')
   await player.waitForSelector('.tag', { timeout: 20000 })
-  await player.waitForTimeout(1000)
+  await until(async () => (await host.locator('.people li').count()) === 2 && (await player.locator('.people li').count()) === 2)
   const pill = player.locator('.pill.off')
   const people = (p: Page) => p.locator('.people li').count()
 
@@ -377,7 +371,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   await player.screenshot({ path: path.join(OUT, 'reconectar.png') })
   await host.click('text=Retomar mesa')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
-  await host.waitForTimeout(1500)
+  await host.waitForTimeout(1500) // fixa de propósito: prova que o jogador NÃO volta sem clicar
   check('sem clicar, continua desconectado', (await btn.count()) === 1)
   await btn.click({ timeout: 8000 })
   check('"Reconectar" traz o jogador de volta', await until(async () => (await pill.count()) === 0 && (await btn.count()) === 0, 15000))
