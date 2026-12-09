@@ -205,6 +205,64 @@ test('clique abre o painel, arrasto não; tokens não se empilham', async ({ bro
   await ctx.close()
 })
 
+test('token ajustado pelo mestre aparece no lugar certo na hora (B-43)', async ({ browser }) => {
+  // banco sem aviso em tempo real: o jogador só fica sabendo das mudanças pelas ações do mestre
+  const { ctx, host, player, code, errors } = await openPair(browser, { slowDb: true })
+  const room = 'mesa-' + code
+  const world = async (name: string) => (await savedTokens(host)).find(t => t.name === name)!
+  // olha as etiquetas de Thalos e Kira na tela do jogador a cada 50 ms, dentro da página
+  const watch = (ms: number) => player.evaluate(async (ms: number) => {
+    const box = (n: string) => { const el = [...document.querySelectorAll('.tag')].find(e => e.textContent?.includes(n)); const r = el?.getBoundingClientRect(); return r ? [Math.round(r.x + r.width / 2), Math.round(r.bottom)] : null } // base da etiqueta: as alturas mudam com as barras
+    const out: { t: number; th: number[] | null; ki: number[] | null }[] = []
+    const t0 = performance.now()
+    while (performance.now() - t0 < ms) { out.push({ t: Math.round(performance.now() - t0), th: box('Thalos'), ki: box('Kira') }); await new Promise(r => setTimeout(r, 50)) }
+    return out
+  }, ms)
+
+  // 1) descobre um quadrado vazio W: leva Thalos até lá e traz de volta
+  const start = await world('Thalos')
+  const [p0x, p0y] = await tagPos(player, 'Thalos')
+  const target = [p0x + 52, p0y + 100 - 11 * 14] // onde o mouse solta no fim do dragToken abaixo
+  await dragToken(player, 'Thalos', { dx: 0, dy: -14 })
+  await player.waitForTimeout(1200)
+  const w = await world('Thalos')
+  check('Thalos foi pro quadrado vazio', w.x !== start.x || w.z !== start.z, `${w.x},${w.z}`)
+  await dragToken(player, 'Thalos', { dx: 0, dy: 14 })
+  await player.waitForTimeout(1200)
+
+  // 2) corrida: Kira (outro jogador) pede W e, no mesmo instante, este jogador solta Thalos em W.
+  // A ação do mestre com a Kira "se perde" no caminho, então o jogador ainda vê W livre ao soltar
+  // pega Thalos de onde ele está e leva até o mesmo ponto da tela do passo 1 (W)
+  const [q0x, q0y] = await tagPos(player, 'Thalos')
+  const from = [q0x + 52, q0y + 100]
+  await player.mouse.move(from[0], from[1])
+  await player.mouse.down()
+  for (let i = 1; i <= 12; i++) { await player.mouse.move(from[0] + ((target[0] - from[0]) * i) / 12, from[1] + ((target[1] - from[1]) * i) / 12); await player.waitForTimeout(40) }
+  await player.evaluate(({ room, w }) => {
+    (globalThis as unknown as { __mesaNet: { dropNextAct: boolean } }).__mesaNet.dropNextAct = true
+    const bc = new BroadcastChannel('mesa-rpg-local')
+    bc.postMessage({ room, from: 'poutro', t: 'ev', msg: { topic: 'move', data: { id: 't3', x: w.x, y: 0, z: w.z }, peer: 'poutro', by: 'poutro', kind: 'viewer', guest: false } })
+    bc.close()
+  }, { room, w: { x: w.x, z: w.z } })
+  await player.waitForTimeout(300)
+  await player.mouse.up()
+  // a Kira só aparece em W quando o jogador pede a mesa inteira (pulou uma versão), uns 1 s depois.
+  // Antes da correção, Thalos ficava em cima dela até a espera de 3 s acabar
+  const seen = await watch(4000)
+  const same = (a: number[] | null, b: number[] | null) => !!a && !!b && Math.abs(a[0] - b[0]) < 6 && Math.abs(a[1] - b[1]) < 6
+  const th = await world('Thalos'), ki = await world('Kira')
+  check('o mestre ajustou Thalos (Kira ficou com o quadrado)', ki.x === w.x && ki.z === w.z && (th.x !== w.x || th.z !== w.z), `Thalos ${th.x},${th.z} Kira ${ki.x},${ki.z} W ${w.x},${w.z}`)
+  // quando a Kira saiu do lugar dela na tela (mesa nova chegou) e quando Thalos saiu de W
+  const kiAt = seen.find(s => !same(s.ki, seen[0].ki))?.t ?? -1
+  const thAt = seen.find(s => !same(s.th, seen[0].th))?.t ?? -1
+  check('a mesa nova chegou no jogador (Kira andou)', kiAt >= 0, `em ${kiAt} ms`)
+  check('Thalos sai de W junto com a mesa nova (não espera os 3 s)', thAt >= 0 && thAt - kiAt < 600, `Kira andou aos ${kiAt} ms, Thalos saiu de W aos ${thAt} ms`)
+  await player.screenshot({ path: path.join(OUT, 'b43_ajustado.png') })
+
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const on = async (page: typeof host) => page.locator('.tool-btn.on').getAttribute('data-tool')
