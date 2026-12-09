@@ -63,3 +63,25 @@
 .roll-check { display: inline-block; justify-self: start; font: 700 12px 'Alegreya Sans', sans-serif; padding: 1px 8px; border-radius: 99px; margin-top: 3px; }
 .roll-check.pass { color: #bfe8c9; background: rgba(61, 138, 90, 0.35); }
 .roll-check.fail { color: #ffd0cb; background: rgba(208, 71, 63, 0.35); }
+
+/* abas Chat e Dados (B-22), logo acima da área de envio */
+.chat-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px 12px 0; border-top: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); }
+.chat-tab { font: 700 14px 'Alegreya Sans', sans-serif; color: var(--dim); background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 8px 6px 7px; cursor: pointer; }
+.chat-tab:hover { color: var(--ink); }
+.chat-tab.on { color: var(--gold); border-bottom-color: var(--gold); }
+.chat-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 6px; }
+.chat-tab .badge { margin-left: 6px; background: var(--hp); color: #fff; border-radius: 99px; padding: 0 6px; font-size: 11px; }
+.chat-tabs + .composer { border-top: 0; }
+
+/* mensagens de texto (B-22) */
+.log-chat { gap: 8px; }
+.entry.msg.cont { margin-top: -5px; }
+.msg-bubble { background: #0f0c0a; border: 1px solid rgba(233, 220, 195, 0.18); border-radius: 9px; padding: 7px 10px 5px; }
+.entry.msg.mine .msg-bubble { border-color: rgba(242, 193, 78, 0.45); }
+.msg-text { margin: 0; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-when { display: block; text-align: right; font-size: 11px; color: var(--dim); opacity: 0.8; }
+.msg-row { display: flex; gap: 8px; align-items: flex-end; }
+.msg-input { flex: 1; min-width: 0; resize: none; field-sizing: content; min-height: 40px; max-height: 120px; font: 400 16px/1.35 'Alegreya Sans', sans-serif; color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+.msg-input:focus { outline: 2px solid var(--gold); outline-offset: 0; }
+.msg-composer .send { flex: 0 0 auto; width: auto; padding-inline: 14px; min-height: 40px; }
+.msg-err { color: #ffb4ab; }

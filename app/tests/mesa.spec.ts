@@ -751,6 +751,118 @@ test('dados 3D (B-17)', async ({ browser }) => {
   await ctx.close()
 })
 
+test('mensagens no chat (B-22)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const pc = player.locator('.panel.chat'), hc = host.locator('.panel.chat')
+  const tab = (c: import('@playwright/test').Locator, name: string) => c.locator('.chat-tab', { hasText: name })
+  check('abas Chat e Dados logo acima da área de envio, começa em Dados', await pc.locator('.chat-tabs + .composer .dice-buttons').count() === 1 && await tab(pc, 'Dados').getAttribute('aria-selected') === 'true')
+  await tab(pc, 'Chat').click()
+  check('aba Chat: campo de digitar no lugar dos dados', await pc.locator('.msg-input').count() === 1 && await pc.locator('.dice-buttons').count() === 0)
+  check('Chat vazio explica o /r', (await pc.locator('.log .empty').innerText()).includes('/r'))
+  check('Enviar desligado com campo vazio ou só espaço', await pc.locator('button.send').isDisabled())
+  await pc.locator('.msg-input').fill('   ')
+  check('só espaço também não envia', await pc.locator('button.send').isDisabled())
+
+  // jogador manda; mestre vê na aba Chat, com contador de não lidas
+  await pc.locator('.msg-input').fill('Olá, mestre!')
+  await pc.locator('.msg-input').press('Enter')
+  await host.waitForFunction(() => /1/.test(document.querySelectorAll('.panel.chat .chat-tab')[0]?.textContent ?? ''), undefined, { timeout: 5000 }).catch(() => {})
+  check('mestre em Dados: aba Chat ganha 1 não lida', (await tab(hc, 'Chat').locator('.badge').innerText().catch(() => '')) === '1')
+  await tab(hc, 'Chat').click()
+  const hm = hc.locator('li.entry.msg').last()
+  check('mestre vê a mensagem com o nome de quem mandou', (await hm.locator('.msg-text').innerText()) === 'Olá, mestre!' && (await hm.locator('.who').innerText()).includes('Ana'))
+  check('não lida some ao abrir a aba', await tab(hc, 'Chat').locator('.badge').count() === 0)
+  const pm = pc.locator('li.entry.msg').last()
+  check('quem mandou vê "você" e o campo limpa', (await pm.locator('.who').innerText()).includes('você') && (await pc.locator('.msg-input').inputValue()) === '')
+  check('mensagem não aparece na aba Dados', await pc.locator('li.entry.roll').count() === 0)
+
+  // Shift+Enter quebra linha; mensagem seguida da mesma pessoa não repete o nome
+  await pc.locator('.msg-input').fill('linha 1')
+  await pc.locator('.msg-input').press('Shift+Enter')
+  await pc.locator('.msg-input').pressSequentially('linha 2')
+  check('Shift+Enter quebra a linha sem enviar', (await pc.locator('.msg-input').inputValue()) === 'linha 1\nlinha 2')
+  await pc.locator('.msg-input').press('Enter')
+  await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry.msg').length === 2, undefined, { timeout: 5000 }).catch(() => {})
+  check('mensagem de duas linhas chega inteira', (await hc.locator('li.entry.msg .msg-text').last().innerText()) === 'linha 1\nlinha 2')
+  check('mensagem seguida da mesma pessoa não repete o nome', (await hc.locator('li.entry.msg').last().getAttribute('class'))!.includes('cont'))
+
+  // texto puro: HTML vira texto
+  await pc.locator('.msg-input').fill('<b>negrito</b><img src=x onerror="window.__xss=1">')
+  await pc.locator('button.send').click()
+  await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry.msg').length === 3, undefined, { timeout: 5000 }).catch(() => {})
+  const last = hc.locator('li.entry.msg .msg-text').last()
+  check('HTML na mensagem aparece como texto, sem virar elemento', (await last.innerText()).startsWith('<b>negrito</b>') && await last.locator('b, img').count() === 0 && !(await host.evaluate(() => (window as unknown as { __xss?: number }).__xss)))
+
+  // limite de 500 caracteres
+  await pc.locator('.msg-input').fill('x'.repeat(600))
+  check('campo para em 500 caracteres e avisa quanto falta', (await pc.locator('.msg-input').inputValue()).length === 500 && (await pc.locator('.msg-left').innerText()).startsWith('0'))
+  await pc.locator('.msg-input').fill('')
+
+  // pedido forjado: nome e hora vêm do mestre, texto longo é cortado, texto vazio é ignorado
+  await player.evaluate(() => {
+    const net = (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet
+    net.emit('say', { id: 'forjada1', text: 'fingindo ser o mestre ' + 'y'.repeat(700), nick: 'Mestre', at: 1 })
+    net.emit('say', { id: 'vazia1', text: '    ' })
+  })
+  await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry.msg').length >= 4, undefined, { timeout: 5000 }).catch(() => {})
+  await host.waitForTimeout(500)
+  const forged = await host.evaluate(() => {
+    const st = (globalThis as unknown as { __mesaNet: { state: { log: { kind: string; id: string; nick?: string; text?: string; at: number }[] } } }).__mesaNet.state
+    return { f: st.log.find(e => e.id === 'forjada1'), empty: st.log.some(e => e.id === 'vazia1') }
+  })
+  check('mensagem forjada: nome é o de quem mandou, não o que veio no pedido', forged.f?.nick === 'Ana')
+  check('mensagem forjada: hora é a do mestre', !!forged.f && Math.abs(Date.now() - forged.f.at) < 60000)
+  check('mensagem forjada: cortada em 500 caracteres', forged.f?.text?.length === 500)
+  check('mensagem vazia não entra', !forged.empty)
+
+  // mais de 5 mensagens em 5 s da mesma pessoa: o mestre ignora o resto
+  await player.waitForTimeout(5200)
+  await player.evaluate(() => {
+    const net = (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet
+    for (let i = 0; i < 8; i++) net.emit('say', { id: 'rajada' + i, text: 'rajada ' + i })
+  })
+  await host.waitForTimeout(1500)
+  const burst = await host.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { log: { id: string }[] } } }).__mesaNet.state.log.filter(e => e.id.startsWith('rajada')).length)
+  check('rajada de 8 mensagens: só 5 entram', burst === 5, String(burst))
+
+  // /r no campo de mensagem
+  await pc.locator('.msg-input').fill('/r 2d6+3')
+  await pc.locator('.msg-input').press('Enter')
+  await player.waitForFunction(() => (document.querySelectorAll('.panel.chat .chat-tab')[1]?.textContent ?? '').match(/\d/), undefined, { timeout: 5000 }).catch(() => {})
+  check('/r rola e a aba Dados avisa com não lida', (await tab(pc, 'Dados').locator('.badge').innerText().catch(() => '')) === '1')
+  await tab(pc, 'Dados').click()
+  const r = pc.locator('li.entry.roll').last()
+  check('/r 2d6+3 vira 2 dados de 6 com bônus 3', (await r.getAttribute('data-values'))?.split(',').every(v => v.startsWith('6:')) === true
+    && (await r.getAttribute('data-values'))?.split(',').length === 2 && (await r.getAttribute('data-bonus')) === '3')
+  await tab(pc, 'Chat').click()
+  for (const [cmd, want] of [['/r 2d7', 'Não existe d7'], ['/x oi', 'Comando desconhecido'], ['/r 5', 'Faltou pelo menos um dado'], ['/r 1d20-1d4', 'não pode ser subtraído'], ['/roll', 'Faltou a rolagem']] as const) {
+    await pc.locator('.msg-input').fill(cmd)
+    await pc.locator('.msg-input').press('Enter')
+    const err = await pc.locator('.msg-err').innerText().catch(() => '')
+    check(`"${cmd}" mostra erro e o texto fica no campo`, err.includes(want) && (await pc.locator('.msg-input').inputValue()) === cmd, err)
+  }
+  await pc.locator('.msg-input').fill('/roll d20 + d4 - 1')
+  await pc.locator('.msg-input').press('Enter')
+  await player.waitForTimeout(1200)
+  await tab(pc, 'Dados').click()
+  const r2 = pc.locator('li.entry.roll').last()
+  check('"/roll d20 + d4 - 1" também funciona', (await r2.getAttribute('data-values'))?.replace(/:\d+/g, '') === '20,4' && (await r2.getAttribute('data-bonus')) === '-1')
+
+  // aba escolhida fica lembrada
+  await tab(pc, 'Chat').click()
+  await player.reload()
+  await player.waitForTimeout(300)
+  await player.fill('.field input', 'Ana')
+  await player.click("button:has-text('Entrar')")
+  await player.waitForSelector('.tag', { timeout: 20000 })
+  check('aba Chat fica lembrada depois de recarregar', await tab(pc, 'Chat').getAttribute('aria-selected') === 'true')
+  check('mensagens continuam na mesa depois de recarregar', (await pc.locator('li.entry.msg').count()) >= 4)
+  await player.screenshot({ path: path.join(OUT, 'chat_mensagens_jogador.png') })
+  await host.screenshot({ path: path.join(OUT, 'chat_mensagens_mestre.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('dados no chat', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const chat = player.locator('.panel.chat')
@@ -794,14 +906,14 @@ test('dados no chat', async ({ browser }) => {
   check('chat fechado mostra rolagem não lida', badge === '1', badge)
   await player.locator('.chat-fab').click()
 
-  // passa do limite de 60 entradas. Clique direto no botão: o clique de verdade já foi testado acima,
-  // e 62 cliques do Playwright com a cena 3D desenhando por software levavam uns 2 minutos
+  // passa do limite de 150 entradas (B-22: rolagens e mensagens juntas). Clique direto no botão: o clique de verdade
+  // já foi testado acima, e muitos cliques do Playwright com a cena 3D desenhando por software levam minutos
   const rollBtn = hc.locator("button:has-text('Rolar')")
-  for (let i = 0; i < 62; i++) await rollBtn.evaluate(el => (el as HTMLButtonElement).click())
-  await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry').length >= 60, undefined, { timeout: 15_000 }).catch(() => {})
+  for (let i = 0; i < 150; i++) await rollBtn.evaluate(el => (el as HTMLButtonElement).click())
+  await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry').length >= 150, undefined, { timeout: 30_000 }).catch(() => {})
   await host.waitForTimeout(1000) // dá tempo de uma entrada a mais aparecer, se o limite falhasse
   const n = await host.locator('.panel.chat li.entry').count()
-  check('chat guarda no máximo 60 entradas', n === 60, String(n))
+  check('chat guarda no máximo 150 entradas', n === 150, String(n))
   await host.screenshot({ path: path.join(OUT, 'chat_mestre.png') })
   await player.screenshot({ path: path.join(OUT, 'chat_jogador.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))

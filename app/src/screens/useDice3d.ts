@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { simulate, specsFor } from '../scene/dice/simulate'
 import { trayFor, HOLD_MS, type DiceBatch } from '../scene/dice/tray'
 import { personColor } from '../net/fx'
-import type { LogEntry } from '../table/types'
+import type { LogEntry, RollLogEntry } from '../table/types'
 
 export const REVEAL_MS = 6000 // tempo limite da animação: passou disso, o resultado sai no chat mesmo assim
 const FRESH_MS = 5000 // rolagem feita antes de abrir a mesa (ao entrar ou recarregar) não rola; 5 s de folga pro relógio de cada computador
@@ -35,7 +35,7 @@ export function useDice3d(log: readonly LogEntry[]) {
     const fresh = log.filter(e => !known.has(e.id))
     if (fresh.length) {
       setKnown(new Set([...known, ...fresh.map(e => e.id)]))
-      const todo = on ? fresh.filter(e => e.kind === 'roll' && e.results.length > 0 && e.at > openedAt - FRESH_MS).slice(-MAX_BATCHES) : []
+      const todo = on ? fresh.filter((e): e is RollLogEntry => e.kind === 'roll' && e.results.length > 0 && e.at > openedAt - FRESH_MS).slice(-MAX_BATCHES) : []
       if (todo.length) {
         // a queda inteira é simulada aqui (leva poucos milissegundos) e a tela só toca a gravação
         const aspect = window.innerWidth / Math.max(1, window.innerHeight)

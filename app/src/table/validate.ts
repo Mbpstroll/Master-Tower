@@ -5,7 +5,7 @@
 // ação sem nada aproveitável vira null.
 import { z } from 'zod'
 import { isAssetId } from '../assets/src'
-import { MAX_DICE, MAX_BONUS, MAX_LOG, isDieSides } from './dice'
+import { MAX_DICE, MAX_BONUS, MAX_LOG, MAX_MSG, isDieSides } from './dice'
 import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
 import { isSystemId, type SystemId } from '../system'
 import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions'
@@ -73,8 +73,15 @@ const EraseStrokeSchema = z.object({ type: z.literal('eraseStroke'), id: Id })
 const AddAreaSchema = z.object({ type: z.literal('addArea'), area: AreaShape })
 const RemoveAreaSchema = z.object({ type: z.literal('removeArea'), id: Id })
 
+// mensagem de texto (B-22): texto puro, sem vazio, até MAX_MSG; nick e at do jogador são descartados (o mestre preenche)
+const SaySchema = z.object({
+  type: z.literal('say'),
+  id: z.string().min(1).max(24),
+  text: z.string().transform(s => s.replace(/\r/g, '').trim().slice(0, MAX_MSG)).refine(s => s.length > 0),
+})
+
 export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema,
-  AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema])
+  AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema, SaySchema])
 
 // Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida)
 export function cleanAction(a: unknown): PlayerAction | null {
@@ -101,11 +108,13 @@ const MapSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('glb'), src: Asset, name: Str(80), scale: Num }),
   z.object({ kind: z.literal('image'), src: Asset, name: Str(80), scale: Num }),
 ])
-const LogSchema = z.object({
+const RollLogSchema = z.object({
   kind: z.literal('roll'), id: Str(40), nick: Str(30), dice: z.array(z.custom<DieSides>(isDieSides)).max(MAX_DICE),
   bonus: Num, results: z.array(z.object({ s: z.custom<DieSides>(isDieSides), v: Num })).max(MAX_DICE), total: Num, at: Num,
   label: Str(80).optional(), target: Num.optional(),
 })
+const MsgLogSchema = z.object({ kind: z.literal('msg'), id: Str(40), nick: Str(30), text: Str(MAX_MSG), at: Num })
+const LogSchema = z.discriminatedUnion('kind', [RollLogSchema, MsgLogSchema])
 export const TableStateSchema = z.object({
   v: Num, rev: Num, system: z.custom<SystemId>(isSystemId), map: MapSchema,
   log: z.array(LogSchema).max(MAX_LOG),

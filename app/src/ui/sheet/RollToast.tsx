@@ -2,7 +2,7 @@
 // Some sozinho depois de uns segundos (SheetWindow) ou no ×.
 import { useEffect, useState } from 'react'
 import { formula } from '../../table/dice'
-import type { LogEntry } from '../../table/types'
+import type { LogEntry, RollLogEntry } from '../../table/types'
 
 const WAIT_MS = 4000
 
@@ -12,7 +12,7 @@ interface Props { rollId: string; log: readonly LogEntry[]; rolling: boolean; ho
 export default function RollToast({ rollId, log, rolling, hostHere, onClose }: Props) {
   const [late, setLate] = useState(false)
   useEffect(() => { const t = setTimeout(() => setLate(true), WAIT_MS); return () => clearTimeout(t) }, [])
-  const e = log.find(it => it.id === rollId)
+  const e = log.find((it): it is RollLogEntry => it.id === rollId && it.kind === 'roll')
   return (
     <div className="sheet-toast" role="status" aria-live="polite">
       {e ? (

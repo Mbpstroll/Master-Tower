@@ -11,6 +11,7 @@
 //   'patch' jogador -> mestre  { id, patch }          pedido pra editar token
 //   'roll'  jogador -> mestre  { rid, nick, dice, bonus, label?, target? }  pedido de rolagem (o mestre sorteia)
 //   'sheet' jogador -> mestre  { tokenId, op }        pedido de mudança na ficha (src/sheet)
+//   'say'   jogador -> mestre  { id, text }           mensagem de texto do chat (B-22); o mestre põe nome e hora
 //   'draw'  jogador -> mestre  { type, ... }          desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
 //   'sync'  jogador -> mestre  { rev }                "me manda a mesa inteira" (pulou uma versão)
 //   'act'   mestre -> todos    { rev, a }             ação aplicada, que gerou a versão rev (B-44)
@@ -52,6 +53,7 @@ const toWire = (a: Action): Wire | null => {
   if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus, label: a.label, target: a.target }]
   if (a.type === 'sheet') return ['sheet', { tokenId: a.tokenId, op: a.op }]
   if (a.type === 'addStroke' || a.type === 'eraseStroke' || a.type === 'addArea' || a.type === 'removeArea') return ['draw', a]
+  if (a.type === 'say') return ['say', { id: a.id, text: a.text }]
   return null
 }
 // o que chega vem sem garantia nenhuma: só monta o formato e deixa o cleanAction (Zod) conferir
@@ -60,11 +62,13 @@ const fromWire = (topic: PlayerTopic, d: unknown): unknown => {
   if (topic === 'move') return { type: 'moveToken', id: o.id, pos: o }
   if (topic === 'patch') return { type: 'patchToken', id: o.id, patch: o.patch }
   if (topic === 'sheet') return { type: 'sheet', tokenId: o.tokenId, op: o.op }
+  if (topic === 'say') return { type: 'say', id: o.id, text: o.text }
   // desenho: o tipo vem junto, mas só os quatro de jogador passam (o Zod confere; 'clearStrokes' não é de jogador)
   if (topic === 'draw') return ['addStroke', 'eraseStroke', 'addArea', 'removeArea'].includes(o.type as string) ? o : null
   return { ...o, type: 'roll' }
 }
-const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw']
+const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw', 'say']
+const SAY_MAX = 5, SAY_WINDOW = 5000 // mais de 5 mensagens em 5 s da mesma pessoa: o mestre ignora (B-22)
 
 // ação que o mestre manda (o formato da ação é conferido depois, pelo estado que ela gera)
 const ActSchema = z.object({ rev: z.number().int().min(1), a: z.object({ type: z.string() }).passthrough() })
@@ -148,6 +152,7 @@ export function useSession(baseRt: Runtime) {
   // ---- mestre: aplica uma ação; cada mudança real ganha um número de versão ----
   const hostApply = useCallback((action: Action) => {
     if (action.type === 'roll' && !('results' in action)) action = resolveRoll(action)
+    if (action.type === 'say' && !action.at) action = { ...action, at: Date.now() } // hora da mensagem: a do mestre
     const cur = stateRef.current
     if (!cur) return
     const next = applyAction(cur, action)
@@ -195,6 +200,7 @@ export function useSession(baseRt: Runtime) {
     cleanup.current.push(() => clearInterval(keep))
     // jogador que pulou uma versão pede a mesa inteira
     cleanup.current.push(room.on('sync', msg => { if (!(msg.isMe && msg.sameTab)) scheduleCast() }))
+    const said = new Map<string, number[]>() // peer -> horas das últimas mensagens (limite de mensagens seguidas)
     for (const topic of PLAYER_TOPICS) {
       cleanup.current.push(room.on(topic, msg => {
         if (msg.isMe && msg.sameTab) return // a minha própria mensagem (o mestre aplica direto)
@@ -209,6 +215,14 @@ export function useSession(baseRt: Runtime) {
         if (action.type === 'addStroke') {
           const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
           action.stroke = { ...action.stroke, by: typeof who === 'string' && who.trim() ? who.trim().slice(0, 30) : 'peer:' + msg.peer.slice(0, 24) }
+        }
+        // mensagem: nome de quem mandou e limite de 5 em 5 s por pessoa
+        if (action.type === 'say') {
+          const now = Date.now(), recent = (said.get(msg.peer) ?? []).filter(t => now - t < SAY_WINDOW)
+          if (recent.length >= SAY_MAX) return
+          said.set(msg.peer, [...recent, now])
+          const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
+          action.nick = typeof who === 'string' && who.trim() ? who.trim().slice(0, 30) : 'Sem nome'
         }
         if (canDo('jogador', action, stateRef.current)) hostApply(action)
       }))
@@ -331,7 +345,7 @@ export function useSession(baseRt: Runtime) {
 
   // ---- a porta única pra mudar a mesa: o mestre aplica, o jogador pede ----
   const dispatch = useCallback((action: Action) => {
-    if (action.type === 'roll') action = { ...action, nick: nickRef.current }
+    if (action.type === 'roll' || action.type === 'say') action = { ...action, nick: nickRef.current }
     if (action.type === 'addStroke') action = { ...action, stroke: { ...action.stroke, by: nickRef.current.trim().slice(0, 30) } }
     const r = roleRef.current
     if (!r || !canDo(r, action, stateRef.current)) return

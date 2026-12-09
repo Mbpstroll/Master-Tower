@@ -2,12 +2,12 @@
 // applyAction é pura: recebe o estado e devolve o novo (ou o mesmo, se nada mudou).
 // O mestre aplica; o jogador só pede (ver net/useSession.ts e table/permissions.ts).
 import { newToken, newAsset } from './state'
-import { MAX_LOG } from './dice'
+import { MAX_LOG, MAX_MSG } from './dice'
 import { nearestFree } from './grid'
 import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import { applySheetOp } from '../sheet/ops'
-import type { Action, RollLogEntry, TableState } from './types'
+import type { Action, RollLogEntry, TableState, MsgLogEntry } from './types'
 
 // desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
 // traço: 10 por pessoa (o 11º apaga o mais antigo da própria pessoa, nunca o de outra); a mesa aguenta 10 pessoas × 10
@@ -70,6 +70,13 @@ export function applyAction(s: TableState, a: Action): TableState {
       if (!('results' in a) || !Array.isArray(a.results)) return s
       const entry: RollLogEntry = { kind: 'roll', id: a.rid || String(a.at), nick: a.nick ?? 'Sem nome', dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at,
         ...(a.label ? { label: a.label } : {}), ...(a.target ? { target: a.target } : {}) }
+      return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
+    }
+    case 'say': {
+      // mensagem de texto (B-22): só entra já carimbada pelo mestre (at); repetida não entra de novo
+      const text = a.text.trim().slice(0, MAX_MSG)
+      if (!a.at || !text || (s.log || []).some(e => e.id === a.id)) return s
+      const entry: MsgLogEntry = { kind: 'msg', id: a.id, nick: a.nick ?? 'Sem nome', text, at: a.at }
       return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
     }
     case 'addStroke': {

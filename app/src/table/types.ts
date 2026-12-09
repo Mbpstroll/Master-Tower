@@ -71,8 +71,17 @@ export interface RollLogEntry {
   target?: number // teste com alvo (Call of Cthulhu): passa se total <= target
 }
 
-// Chat: hoje só rolagens; mensagens de texto (B-22) entram como outro kind nesta união
-export type LogEntry = RollLogEntry
+// mensagem de texto do chat (B-22). Quem preenche nick e at é o mestre
+export interface MsgLogEntry {
+  kind: 'msg'
+  id: string
+  nick: string
+  text: string
+  at: number
+}
+
+// Chat: rolagens e mensagens, num registro só (a tela separa em abas Chat e Dados)
+export type LogEntry = RollLogEntry | MsgLogEntry
 
 // ---- desenho (B-28) e área de efeito (B-29) ----
 // traço: pontos em sequência x, y, z, x, y, z... (2 casas), na cor de quem desenhou.
@@ -139,11 +148,15 @@ export type Action =
   | { type: 'clearStrokes' } // só o mestre
   | { type: 'addArea'; area: Area }
   | { type: 'removeArea'; id: string }
+  | SayAction
+
+// mensagem de texto (B-22): o jogador manda id e texto; nick e at são do mestre
+export interface SayAction { type: 'say'; id: string; text: string; nick?: string; at?: number }
 
 export type ActionType = Action['type']
 
 // ações que um jogador pode pedir (o resto é só do mestre)
-export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' | DrawActionType }> | RollRequest
+export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' | DrawActionType }> | RollRequest | SayAction
 // desenho e área: qualquer um faz (inclusive apagar o dos outros); "Limpar tudo" é só do mestre
 export type DrawActionType = 'addStroke' | 'eraseStroke' | 'addArea' | 'removeArea'
 export type DrawAction = Extract<Action, { type: DrawActionType }>

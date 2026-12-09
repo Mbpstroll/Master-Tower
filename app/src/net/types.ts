@@ -108,6 +108,7 @@ export interface WireMessages {
   patch: { id: string; patch: TokenPatch } // jogador -> mestre: editar token
   roll: { rid: string; nick: string; dice: DieSides[]; bonus: number; label?: string; target?: number } // jogador -> mestre: pedido de rolagem
   sheet: { tokenId: string; op: SheetOp } // jogador -> mestre: mudança na ficha
+  say: { id: string; text: string } // jogador -> mestre: mensagem de texto do chat (B-22)
   draw: DrawAction // jogador -> mestre: desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
   st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
   act: { rev: number; a: Action } // mestre -> todos: a ação que ele aplicou e que gerou a versão rev (B-44)
@@ -117,7 +118,7 @@ export interface WireMessages {
   look: { p: [number, number, number]; t: [number, number, number] } // mestre -> todos: câmera (posição e alvo)
 }
 export type FxTopic = 'ping' | 'look'
-export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw'
+export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say'
 
 // o que fica salvo no banco em 'mesas/<código>'
 export type SavedTable = TableState

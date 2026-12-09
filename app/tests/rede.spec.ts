@@ -107,6 +107,17 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   const rh = await readResult(host), rp = await readResult(player)
   check('rolagem do jogador: mestre sorteia e os dois veem igual', rh.total === rp.total && rh.who === 'Ana' && rh.values[0]?.[0] === 20)
 
+  // mensagem de texto (B-22) pela conexão direta: tópico novo 'say'
+  await chat.locator('.chat-tab', { hasText: 'Chat' }).click()
+  await chat.locator('.msg-input').fill('Oi pela internet')
+  await chat.locator('.msg-input').press('Enter')
+  await host.locator('.panel.chat .chat-tab', { hasText: 'Chat' }).click()
+  await host.waitForSelector('.panel.chat li.entry.msg', { timeout: 8000 }).catch(() => {})
+  const hm = await host.locator('.panel.chat li.entry.msg').last().innerText().catch(() => '')
+  check('mensagem do jogador chega no mestre pela conexão direta, com o nome dele', hm.includes('Oi pela internet') && hm.includes('Ana'), hm)
+  await chat.locator('.chat-tab', { hasText: 'Dados' }).click()
+  await host.locator('.panel.chat .chat-tab', { hasText: 'Dados' }).click()
+
   await host.click('text=+ Token')
   await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
   await player.waitForTimeout(1500)
