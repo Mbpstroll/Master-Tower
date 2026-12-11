@@ -6,6 +6,7 @@ import './styles/lobby.css'
 import './styles/chat.css'
 import './styles/sheet.css'
 import './styles/dice.css'
+import './styles/music.css'
 import './styles/responsive.css'
 import App from './App'
 

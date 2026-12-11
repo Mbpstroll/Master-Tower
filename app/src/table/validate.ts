@@ -80,8 +80,28 @@ const SaySchema = z.object({
   text: z.string().transform(s => s.replace(/\r/g, '').trim().slice(0, MAX_MSG)).refine(s => s.length > 0),
 })
 
+// ---- música (B-04) ----
+const AssetRefSchema = z.object({ id: z.string().refine(isAssetId), enc: z.enum(['raw', 'b64']) })
+export const YT_ID = /^[A-Za-z0-9_-]{11}$/
+const MusicSrcSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('yt'), id: z.string().regex(YT_ID) }),
+  z.object({ kind: z.literal('file'), src: AssetRefSchema }),
+])
+export const MAX_TRACK_S = 24 * 3600 // nenhuma faixa passa de 24 h
+const TrackPos = z.number().finite().transform(n => Math.round(Math.max(0, Math.min(MAX_TRACK_S, n)) * 100) / 100)
+const MusicOpSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('set'), src: MusicSrcSchema, name: z.string().transform(s => s.trim().slice(0, 80) || 'Música') }),
+  z.object({ op: z.literal('play'), pos: TrackPos }),
+  z.object({ op: z.literal('pause'), pos: TrackPos }),
+  z.object({ op: z.literal('seek'), pos: TrackPos }),
+  z.object({ op: z.literal('loop'), on: z.boolean(), pos: TrackPos }),
+  z.object({ op: z.literal('stop') }),
+])
+// by e at do jogador são descartados: o mestre preenche
+const MusicActionSchema = z.object({ type: z.literal('music'), m: MusicOpSchema })
+
 export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema,
-  AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema, SaySchema])
+  AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema, SaySchema, MusicActionSchema])
 
 // Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida)
 export function cleanAction(a: unknown): PlayerAction | null {
@@ -125,6 +145,8 @@ export const TableStateSchema = z.object({
   strokes: z.array(z.object({ id: Id, color: z.string().regex(/^#[0-9a-f]{6}$/i), pts: z.array(Num).max(MAX_STROKE_PTS * 3), by: Str(30).catch('') })).max(MAX_STROKES).default([]),
   areas: z.array(z.object({ id: Id, shape: z.enum(['circle', 'cone', 'line']), color: z.string().regex(/^#[0-9a-f]{6}$/i),
     o: z.object({ x: Num, y: Num, z: Num }), dir: Num, size: Num, angle: Num })).max(MAX_AREAS).default([]),
+  // mestre de antes do B-04 não manda: sem música
+  music: z.object({ src: MusicSrcSchema, name: Str(80), by: Str(30), playing: z.boolean(), pos: Num, at: Num, loop: z.boolean() }).nullable().default(null),
 })
 
 // Estado vindo do mestre: devolve o estado conferido ou null (e avisa no console por quê)

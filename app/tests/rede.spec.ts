@@ -6,7 +6,7 @@ import path from 'node:path'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -46,8 +46,11 @@ test('estado completo conferido (B-40, sem navegador)', () => {
 })
 
 // abre uma página de "outro computador" (contexto próprio) já com a conexão direta escolhida
-async function openDirect(browser: Browser, hash = '') {
+// musicFake: player falso do YouTube (B-04); skew: relógio deste "computador" adiantado em ms
+async function openDirect(browser: Browser, hash = '', { musicFake, skew = 0 }: { musicFake?: object; skew?: number } = {}) {
   const ctx = await browser.newContext()
+  if (musicFake) await ctx.addInitScript(f => { (globalThis as unknown as { __mesaMusicFake: object }).__mesaMusicFake = f }, musicFake)
+  if (skew) await ctx.addInitScript(off => { const real = Date.now.bind(Date); Date.now = () => real() + off }, skew)
   // dados 3D (B-17) desligados: as rolagens daqui aparecem no chat na hora
   await ctx.addInitScript(() => { if (localStorage.getItem('mesa-dice3d') === null) localStorage.setItem('mesa-dice3d', '0') })
   const page = await ctx.newPage()
@@ -379,4 +382,41 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   const errors = [...H.errors, ...P.errors]
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   for (const c of [H.ctx, P.ctx]) await c.close()
+})
+
+test('música na conexão direta (B-04)', async ({ browser }) => {
+  // dois "computadores", o do jogador com o relógio 2 min atrasado
+  const H = await openDirect(browser, '', { musicFake: { dur: 60 } })
+  const host = H.page
+  await host.fill('.field input', 'Mestre')
+  await host.click('text=Criar mesa nova')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  const P = await openDirect(browser, '#' + code, { musicFake: { dur: 60 }, skew: -120_000 })
+  const player = P.page
+  await joinAs(player, 'Ana')
+  await player.waitForSelector('.tag', { timeout: 20000 })
+  await until(async () => (await host.locator('.people li').count()) === 2 && (await player.locator('.people li').count()) === 2)
+  const sec = (p: Page) => p.locator('section.music')
+  const st = (p: Page) => sec(p).getAttribute('data-status')
+  const tm = async (p: Page) => Number(await sec(p).getAttribute('data-time'))
+
+  const off = await until(async () => Math.abs(((await player.evaluate(() => (globalThis as unknown as { __mesaNet: { clock?: number } }).__mesaNet.clock)) ?? 0) - 120_000) < 500, 10_000)
+  check('direta: jogador acerta o relógio com o do mestre', off, String(await player.evaluate(() => (globalThis as unknown as { __mesaNet: { clock?: number } }).__mesaNet.clock)))
+  await sec(player).locator('.music-link input').fill('https://youtu.be/dQw4w9WgXcQ')
+  await sec(player).locator('.music-link button').click()
+  check('direta: música do jogador toca pros dois', await until(async () => (await st(host)) === 'playing' && (await st(player)) === 'playing', 10_000))
+  await until(async () => (await tm(host)) > 1.5)
+  const [a, b] = await Promise.all([tm(host), tm(player)])
+  check('direta: mesmo ponto da música nos dois', Math.abs(a - b) < 1, `mestre ${a} jogador ${b}`)
+  await sec(host).locator('.music-pause').click()
+  check('direta: pausa do mestre chega no jogador', await until(async () => (await st(player)) === 'paused', 10_000))
+
+  // arquivo do mestre: na conexão direta ainda não chega no jogador (B-47), e a tela avisa
+  await sec(host).locator('input[type=file]').setInputFiles(path.join(FIXTURES, 'musica.wav'))
+  check('direta: arquivo toca pro mestre', await until(async () => (await st(host)) === 'playing', 15_000), String(await st(host)))
+  check('direta: jogador vê o aviso do arquivo que não chega', await until(async () => (await st(player)) === 'error'
+    && (await sec(player).locator('.music-err').allInnerTexts()).join(' ').includes('conexão direta'), 10_000))
+  check('direta: sem erros de JavaScript', !H.errors.length && !P.errors.length, [...H.errors, ...P.errors].join('; '))
+  await P.ctx.close(); await H.ctx.close()
 })

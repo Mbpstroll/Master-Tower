@@ -59,7 +59,9 @@ app/
       webrtc.ts          conexão direta (WebRTC + PeerJS): o mestre é o centro e repassa tudo
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
       dice/              dados 3D (B-17): formatos, física (cannon-es), numeração das faces e a camada por cima da tela
-    assets/              de onde vêm os arquivos (.glb, imagens, texturas)
+    music/               música (B-04): onde a faixa deveria estar (sync.ts), players do YouTube e de arquivo
+                         (youtube.ts, file.ts) com a mesma forma (device.ts) e o player falso dos testes (fake.ts)
+    assets/              de onde vêm os arquivos (.glb, imagens, texturas, áudio)
     ui/                  painéis e componentes da interface
       chat/              chat com rolagens e caixa de dados
       sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
@@ -68,7 +70,7 @@ app/
     sheet/               a ficha sem tela: formato (types.ts), limites, ficha nova, mudanças (ops.ts), conferência (Zod)
                          e fórmulas de rolagem (formula.ts: dados, números e nomes da ficha)
     styles/              CSS por área
-  tests/                 testes em Playwright (mesa.spec.ts, helpers.ts) e arquivos de exemplo (fixtures/)
+  tests/                 testes em Playwright (mesa, ficha, rede, musica .spec.ts; helpers.ts) e arquivos de exemplo (fixtures/)
   tsconfig.json          TypeScript do app (modo estrito em tudo)
   tsconfig.node.json     TypeScript da config do Vite, do Playwright e dos testes
   playwright.config.ts   como os testes rodam (build servido pelo vite preview)

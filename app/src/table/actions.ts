@@ -102,6 +102,19 @@ export function applyAction(s: TableState, a: Action): TableState {
       const areas = s.areas.filter(it => it.id !== a.id)
       return areas.length === s.areas.length ? s : { ...s, areas }
     }
+    case 'music': {
+      // só entra carimbada pelo mestre (at); a hora e o nome vêm dentro da ação, então todo mundo aplica igual
+      if (!a.at) return s
+      const m = a.m, cur = s.music
+      if (m.op === 'set') return { ...s, music: { src: m.src, name: m.name, by: a.by ?? 'Sem nome', playing: true, pos: 0, at: a.at, loop: cur?.loop ?? false } }
+      if (!cur) return s
+      if (m.op === 'stop') return { ...s, music: null }
+      if (m.op === 'play') return { ...s, music: { ...cur, playing: true, pos: m.pos, at: a.at } }
+      if (m.op === 'pause') return { ...s, music: { ...cur, playing: false, pos: m.pos, at: a.at } }
+      if (m.op === 'seek') return { ...s, music: { ...cur, pos: m.pos, at: a.at } }
+      // repetir: o ponto da faixa é recalculado por quem pediu (sabe a duração), pra ligar/desligar não pular de lugar
+      return { ...s, music: { ...cur, loop: m.on, pos: m.pos, at: a.at } }
+    }
     case 'setMap':
       return { ...s, map: a.map }
     case 'setMapScale':

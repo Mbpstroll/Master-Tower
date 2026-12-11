@@ -12,6 +12,9 @@
 //   'roll'  jogador -> mestre  { rid, nick, dice, bonus, label?, target? }  pedido de rolagem (o mestre sorteia)
 //   'sheet' jogador -> mestre  { tokenId, op }        pedido de mudança na ficha (src/sheet)
 //   'say'   jogador -> mestre  { id, text }           mensagem de texto do chat (B-22); o mestre põe nome e hora
+//   'music' jogador -> mestre  { m }                  música (B-04): set, play, pause, seek, loop, stop; o mestre põe nome e hora
+//   'time'  jogador -> mestre  { q, t }               "que horas são aí?" (acerto de relógio pra música, B-04)
+//   'clock' mestre -> todos    { q, t, h }            resposta: h = relógio do mestre (só quem perguntou usa)
 //   'draw'  jogador -> mestre  { type, ... }          desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
 //   'sync'  jogador -> mestre  { rev }                "me manda a mesa inteira" (pulou uma versão)
 //   'act'   mestre -> todos    { rev, a }             ação aplicada, que gerou a versão rev (B-44)
@@ -38,7 +41,7 @@ const KEEP_EVERY = 30000 // reenvio de segurança da mesa inteira
 const SYNC_GAP = 1500 // jogador pede a mesa inteira no máximo uma vez nesse intervalo
 
 // números da rede pros testes (quanto o mestre mandou de cada tipo) e gancho pra simular perda
-type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState; emit?: (topic: string, data: unknown) => void; retryFor?: number }
+type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState; emit?: (topic: string, data: unknown) => void; retryFor?: number; clock?: number }
 const netStats = (): NetStats => {
   const w = globalThis as unknown as { __mesaNet?: NetStats }
   return (w.__mesaNet ||= { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0, dropNextAct: false })
@@ -54,6 +57,7 @@ const toWire = (a: Action): Wire | null => {
   if (a.type === 'sheet') return ['sheet', { tokenId: a.tokenId, op: a.op }]
   if (a.type === 'addStroke' || a.type === 'eraseStroke' || a.type === 'addArea' || a.type === 'removeArea') return ['draw', a]
   if (a.type === 'say') return ['say', { id: a.id, text: a.text }]
+  if (a.type === 'music') return ['music', { m: a.m }]
   return null
 }
 // o que chega vem sem garantia nenhuma: só monta o formato e deixa o cleanAction (Zod) conferir
@@ -63,12 +67,19 @@ const fromWire = (topic: PlayerTopic, d: unknown): unknown => {
   if (topic === 'patch') return { type: 'patchToken', id: o.id, patch: o.patch }
   if (topic === 'sheet') return { type: 'sheet', tokenId: o.tokenId, op: o.op }
   if (topic === 'say') return { type: 'say', id: o.id, text: o.text }
+  if (topic === 'music') return { type: 'music', m: o.m }
   // desenho: o tipo vem junto, mas só os quatro de jogador passam (o Zod confere; 'clearStrokes' não é de jogador)
   if (topic === 'draw') return ['addStroke', 'eraseStroke', 'addArea', 'removeArea'].includes(o.type as string) ? o : null
   return { ...o, type: 'roll' }
 }
-const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw', 'say']
+const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw', 'say', 'music']
 const SAY_MAX = 5, SAY_WINDOW = 5000 // mais de 5 mensagens em 5 s da mesma pessoa: o mestre ignora (B-22)
+
+// acerto de relógio (B-04)
+const TimeSchema = z.object({ q: z.string().min(1).max(24), t: z.number().finite() })
+const ClockSchema = z.object({ q: z.string().min(1).max(24), t: z.number().finite(), h: z.number().finite() })
+const CLOCK_EVERY = 20000 // o jogador refaz a pergunta de tempos em tempos (o relógio do computador anda diferente)
+const CLOCK_SAMPLES = 5 // perguntas seguidas ao entrar: fica a de resposta mais rápida (a mais precisa)
 
 // ação que o mestre manda (o formato da ação é conferido depois, pelo estado que ela gera)
 const ActSchema = z.object({ rev: z.number().int().min(1), a: z.object({ type: z.string() }).passthrough() })
@@ -110,6 +121,11 @@ export function useSession(baseRt: Runtime) {
   const cleanup = useRef<(() => void)[]>([])
   const saver = useRef<{ busy: boolean; dirty: boolean; timer: ReturnType<typeof setTimeout> | null }>({ busy: false, dirty: false, timer: null })
   const caster = useRef<{ timer: ReturnType<typeof setTimeout> | null; last: number }>({ timer: null, last: 0 })
+  const clockOffset = useRef(0) // hora do mestre - hora daqui, em ms (B-04); no mestre é sempre 0
+
+  // a mensagem veio do mestre? (conexão direta: a própria conexão dele; página do Claude e abas: quem está na sala como mestre)
+  const fromHost = useCallback((room: Room, peer: string) => (directRef.current ? peer === ID_PREFIX + codeRef.current
+    : room.peers().some(x => x.peer === peer && x.presence?.role === 'mestre')), [])
 
   // ---- mestre: grava no banco, uma escrita por vez ----
   const flush = useCallback(async () => {
@@ -153,6 +169,7 @@ export function useSession(baseRt: Runtime) {
   const hostApply = useCallback((action: Action) => {
     if (action.type === 'roll' && !('results' in action)) action = resolveRoll(action)
     if (action.type === 'say' && !action.at) action = { ...action, at: Date.now() } // hora da mensagem: a do mestre
+    if (action.type === 'music' && !action.at) action = { ...action, at: Date.now() } // hora da música: a do mestre
     const cur = stateRef.current
     if (!cur) return
     const next = applyAction(cur, action)
@@ -200,6 +217,14 @@ export function useSession(baseRt: Runtime) {
     cleanup.current.push(() => clearInterval(keep))
     // jogador que pulou uma versão pede a mesa inteira
     cleanup.current.push(room.on('sync', msg => { if (!(msg.isMe && msg.sameTab)) scheduleCast() }))
+    // acerto de relógio: responde na hora com o relógio daqui
+    cleanup.current.push(room.on('time', msg => {
+      if (msg.isMe && msg.sameTab) return
+      const p = TimeSchema.safeParse(msg.data)
+      if (!p.success) return
+      const reply: WireMessages['clock'] = { q: p.data.q, t: p.data.t, h: Date.now() }
+      room.emit('clock', reply).catch(() => {})
+    }))
     const said = new Map<string, number[]>() // peer -> horas das últimas mensagens (limite de mensagens seguidas)
     for (const topic of PLAYER_TOPICS) {
       cleanup.current.push(room.on(topic, msg => {
@@ -215,6 +240,11 @@ export function useSession(baseRt: Runtime) {
         if (action.type === 'addStroke') {
           const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
           action.stroke = { ...action.stroke, by: typeof who === 'string' && who.trim() ? who.trim().slice(0, 30) : 'peer:' + msg.peer.slice(0, 24) }
+        }
+        // música: nome de quem mexeu
+        if (action.type === 'music') {
+          const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
+          action.by = typeof who === 'string' && who.trim() ? who.trim().slice(0, 30) : 'Sem nome'
         }
         // mensagem: nome de quem mandou e limite de 5 em 5 s por pessoa
         if (action.type === 'say') {
@@ -251,6 +281,38 @@ export function useSession(baseRt: Runtime) {
       stateRef.current = d; setState(d); setRev(r); setError(null)
       netStats().state = d
     }
+    // acerto de relógio (B-04): pergunta a hora pro mestre e guarda a diferença da resposta mais rápida.
+    // diferença = hora do mestre no meio do caminho - hora daqui; a hora do mestre agora é Date.now() + diferença
+    const asked = new Map<string, number>()
+    let best = { rtt: Infinity, at: 0 }
+    const ask = () => {
+      const q = Math.random().toString(36).slice(2, 10)
+      const t = Date.now()
+      asked.set(q, t)
+      if (asked.size > 20) asked.delete(asked.keys().next().value!)
+      const msg: WireMessages['time'] = { q, t }
+      room.emit('time', msg).catch(() => {})
+    }
+    cleanup.current.push(room.on('clock', msg => {
+      const p = ClockSchema.safeParse(msg.data)
+      if (!p.success) return
+      const { q, t, h } = p.data
+      if (asked.get(q) !== t) return // não é resposta a uma pergunta minha
+      asked.delete(q)
+      if (!fromHost(room, msg.peer)) return
+      const now = Date.now(), rtt = now - t
+      // a amostra vale se foi mais rápida que a melhor, ou se a melhor já está velha (o relógio anda)
+      if (rtt <= best.rtt || now - best.at > 3 * CLOCK_EVERY) {
+        best = { rtt, at: now }
+        clockOffset.current = h + rtt / 2 - now
+        netStats().clock = clockOffset.current // testes conferem o acerto
+      }
+    }))
+    const askBurst = () => { for (let i = 0; i < CLOCK_SAMPLES; i++) setTimeout(ask, i * 300) }
+    askBurst()
+    const clockTimer = setInterval(ask, CLOCK_EVERY)
+    cleanup.current.push(() => clearInterval(clockTimer))
+
     // voltou a falar com o mestre depois de cair: a mesa dele é a que vale, mesmo com versão menor
     // (ele pode ter recarregado de um salvamento um pouco anterior), e peço a mesa inteira na hora
     let wasDown = false
@@ -260,6 +322,8 @@ export function useSession(baseRt: Runtime) {
       wasDown = false
       lastRev.v = -1; lastSync = 0
       askSync()
+      best = { rtt: Infinity, at: 0 } // o mestre pode ter voltado em outro computador: acerta o relógio de novo
+      askBurst()
     }))
     // ação do mestre: aplica na cópia daqui se for exatamente a próxima versão
     cleanup.current.push(room.on('act', msg => {
@@ -307,7 +371,7 @@ export function useSession(baseRt: Runtime) {
       if (idx >= MAX_PEOPLE) leave().then(() => setPhase('full'))
     }, 2500)
     cleanup.current.push(() => clearTimeout(t2))
-  }, [leave])
+  }, [leave, fromHost])
 
   // direct: conexão direta (WebRTC) em vez do transporte padrão (página do Claude ou abas)
   const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId, useDirect = false) => {
@@ -346,6 +410,7 @@ export function useSession(baseRt: Runtime) {
   // ---- a porta única pra mudar a mesa: o mestre aplica, o jogador pede ----
   const dispatch = useCallback((action: Action) => {
     if (action.type === 'roll' || action.type === 'say') action = { ...action, nick: nickRef.current }
+    if (action.type === 'music') action = { ...action, by: nickRef.current.trim().slice(0, 30) || 'Sem nome' }
     if (action.type === 'addStroke') action = { ...action, stroke: { ...action.stroke, by: nickRef.current.trim().slice(0, 30) } }
     const r = roleRef.current
     if (!r || !canDo(r, action, stateRef.current)) return
@@ -392,20 +457,20 @@ export function useSession(baseRt: Runtime) {
     if (!room) return () => {}
     return room.on('look', msg => {
       if ((msg.isMe && msg.sameTab) || roleRef.current === 'mestre') return
-      const fromHost = directRef.current ? msg.peer === ID_PREFIX + codeRef.current
-        : room.peers().some(x => x.peer === msg.peer && x.presence?.role === 'mestre')
-      if (!fromHost) return
+      if (!fromHost(room, msg.peer)) return
       const l = LookSchema.safeParse(msg.data)
       if (l.success) fn(l.data)
     })
-  }, [])
+  }, [fromHost])
+  // hora do mestre agora (B-04): a música de todo mundo é calculada por ela
+  const hostNow = useCallback(() => Date.now() + (roleRef.current === 'mestre' ? 0 : clockOffset.current), [])
 
   return {
     phase, error, role, code, state, peers, connected, saveErr, rev, direct, gaveUp,
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
-    setRuler, setSketch, ping, look, onPing, onLook, myColor,
+    setRuler, setSketch, ping, look, onPing, onLook, myColor, hostNow,
   }
 }
 

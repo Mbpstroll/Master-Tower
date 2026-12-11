@@ -5,9 +5,11 @@
 // Adicionar e retirar tokens e objetos: só o mestre.
 // Mensagem de texto (B-22): qualquer um manda; ninguém apaga.
 // Desenho e área (B-28, B-29): qualquer um desenha, apaga qualquer traço e cria/remove qualquer área; "Limpar tudo" só o mestre.
+// Música (B-04): qualquer um toca, pausa, pula, troca, liga a repetição e tira, inclusive a dos outros;
+// arquivo de áudio só o mestre coloca (o jogador só por link do YouTube).
 import type { Action, ActionType, PlayerAction, Role, TableState, Token } from './types'
 
-const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll', 'sheet', 'addStroke', 'eraseStroke', 'addArea', 'removeArea', 'say'])
+const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll', 'sheet', 'addStroke', 'eraseStroke', 'addArea', 'removeArea', 'say', 'music'])
 
 export const isEnemy = (t: Pick<Token, 'kind'> | undefined | null) => t?.kind === 'enemy'
 
@@ -25,5 +27,6 @@ export function canDo(role: Role, action: Action, state: TableState | null): boo
     const t = state?.tokens.find(it => it.id === action.tokenId)
     if (!t || isEnemy(t)) return false
   }
+  if (action.type === 'music' && action.m.op === 'set' && action.m.src.kind === 'file') return false
   return true
 }

@@ -1,6 +1,6 @@
 // Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
 // e das mensagens que passam pela sala entre mestre e jogadores.
-import type { Action, AreaShape, DrawAction, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
+import type { Action, AreaShape, DrawAction, MusicOp, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
 import type { SheetOp } from '../sheet/types'
 
 // ---- presença (o que cada pessoa anuncia sobre si) ----
@@ -110,6 +110,10 @@ export interface WireMessages {
   sheet: { tokenId: string; op: SheetOp } // jogador -> mestre: mudança na ficha
   say: { id: string; text: string } // jogador -> mestre: mensagem de texto do chat (B-22)
   draw: DrawAction // jogador -> mestre: desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
+  music: { m: MusicOp } // jogador -> mestre: música (B-04); o mestre carimba hora e nome
+  // acerto de relógio (B-04): o jogador pergunta a hora (q = id da pergunta, t = relógio dele), o mestre responde com h = relógio dele
+  time: { q: string; t: number } // jogador -> mestre
+  clock: { q: string; t: number; h: number } // mestre -> todos (só quem fez a pergunta usa)
   st: { rev: number; i: number; n: number; part: string } // mestre -> todos: estado em pedaços
   act: { rev: number; a: Action } // mestre -> todos: a ação que ele aplicou e que gerou a versão rev (B-44)
   sync: { rev: number } // jogador -> mestre: "perdi alguma coisa, me manda a mesa inteira" (rev = a última que tenho)
@@ -118,7 +122,7 @@ export interface WireMessages {
   look: { p: [number, number, number]; t: [number, number, number] } // mestre -> todos: câmera (posição e alvo)
 }
 export type FxTopic = 'ping' | 'look'
-export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say'
+export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music'
 
 // o que fica salvo no banco em 'mesas/<código>'
 export type SavedTable = TableState

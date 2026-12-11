@@ -109,9 +109,15 @@ export interface Pair {
 // Mestre cria a mesa numa aba (no sistema escolhido), jogador entra com o código em outra
 // dice3d: dados 3D (B-17) ligados. Desligados por padrão: as rolagens aparecem no chat na hora
 // e os cenários antigos não esperam animação. O cenário dos dados 3D liga.
-export async function openPair(browser: Browser, { slowDb = false, system = 'Livre', dice3d = false } = {}): Promise<Pair> {
+// musicFake: player falso do YouTube (B-04) nas duas abas; playerFake: o mesmo só no jogador (sobrepõe)
+// playerSkew: adianta o relógio do jogador em ms (testa o acerto de relógio da música)
+interface PairOpts { slowDb?: boolean; system?: string; dice3d?: boolean; musicFake?: object; playerFake?: object; playerSkew?: number }
+export async function openPair(browser: Browser, { slowDb = false, system = 'Livre', dice3d = false, musicFake, playerFake, playerSkew = 0 }: PairOpts = {}): Promise<Pair> {
   const ctx = await browser.newContext()
   const host = await ctx.newPage(), player = await ctx.newPage()
+  if (musicFake) await host.addInitScript(f => { (globalThis as unknown as { __mesaMusicFake: object }).__mesaMusicFake = f }, musicFake)
+  if (musicFake || playerFake) await player.addInitScript(f => { (globalThis as unknown as { __mesaMusicFake: object }).__mesaMusicFake = f }, playerFake ?? musicFake ?? {})
+  if (playerSkew) await player.addInitScript(off => { const real = Date.now.bind(Date); Date.now = () => real() + off }, playerSkew)
   const errors: string[] = []
   for (const [n, pg] of [['mestre', host], ['jogador', player]] as const) pg.on('pageerror', e => errors.push(`${n}: ${e.message}`))
   await host.goto('./')

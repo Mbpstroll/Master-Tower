@@ -91,6 +91,28 @@ export type AreaShape = 'circle' | 'cone' | 'line'
 // área: origem, direção (radianos, no chão), tamanho em quadrados e abertura do cone (graus)
 export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir: number; size: number; angle: number }
 
+// música (B-04): uma faixa por vez, igual pra todos. Quem está ouvindo calcula onde a faixa deveria
+// estar agora: pos + (hora do mestre agora - at), se estiver tocando. Quando acaba, para (a não ser com loop).
+export type MusicSrc = { kind: 'yt'; id: string } | { kind: 'file'; src: AssetRef }
+export interface Music {
+  src: MusicSrc
+  name: string // o que aparece: nome do arquivo, ou o link curto do YouTube (cada tela troca pelo título quando o player carrega)
+  by: string // quem colocou
+  playing: boolean
+  pos: number // segundo da faixa no instante `at`
+  at: number // hora do mestre (ms)
+  loop: boolean // repetir quando acabar (vale pra todos)
+}
+// pedido de música: quem pede manda onde a faixa está na tela dele (pos); o mestre carimba a hora (at) e o nome (by)
+export type MusicOp =
+  | { op: 'set'; src: MusicSrc; name: string } // troca a faixa (começa do início, tocando)
+  | { op: 'play'; pos: number }
+  | { op: 'pause'; pos: number }
+  | { op: 'seek'; pos: number }
+  | { op: 'loop'; on: boolean; pos: number }
+  | { op: 'stop' } // tira a música
+export interface MusicAction { type: 'music'; m: MusicOp; by?: string; at?: number }
+
 export interface TableState {
   v: number // versão do formato (STATE_VERSION)
   rev: number // número da mudança, sobe a cada ação aplicada pelo mestre
@@ -104,6 +126,7 @@ export interface TableState {
   sheets: Record<string, Sheet>
   strokes: Stroke[] // desenhos (B-28): até MAX_STROKES_EACH por pessoa (o mais antigo dela sai) e MAX_STROKES na mesa
   areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
+  music: Music | null // música tocando (B-04)
 }
 
 // ---- ações (toda mudança na mesa) ----
@@ -149,6 +172,7 @@ export type Action =
   | { type: 'addArea'; area: Area }
   | { type: 'removeArea'; id: string }
   | SayAction
+  | MusicAction
 
 // mensagem de texto (B-22): o jogador manda id e texto; nick e at são do mestre
 export interface SayAction { type: 'say'; id: string; text: string; nick?: string; at?: number }
@@ -156,7 +180,7 @@ export interface SayAction { type: 'say'; id: string; text: string; nick?: strin
 export type ActionType = Action['type']
 
 // ações que um jogador pode pedir (o resto é só do mestre)
-export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' | DrawActionType }> | RollRequest | SayAction
+export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' | DrawActionType }> | RollRequest | SayAction | MusicAction
 // desenho e área: qualquer um faz (inclusive apagar o dos outros); "Limpar tudo" é só do mestre
 export type DrawActionType = 'addStroke' | 'eraseStroke' | 'addArea' | 'removeArea'
 export type DrawAction = Extract<Action, { type: DrawActionType }>

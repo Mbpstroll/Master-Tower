@@ -14,7 +14,10 @@ import { areaLabel } from '../table/draw'
 import ToolOptions from '../ui/ToolOptions'
 import type { LabelRefs } from '../scene/Labels'
 import { newId, tokenDefaults } from '../table/state'
-import { uploadGlb, uploadMapImage, uploadPortrait } from '../assets/claudeSource'
+import { uploadAudio, uploadGlb, uploadMapImage, uploadPortrait } from '../assets/claudeSource'
+import { useMusic } from './useMusic'
+import { parseYouTube } from '../music/youtube'
+import MusicPanel from '../ui/MusicPanel'
 import { useLivePositions } from './useLivePositions'
 import TokenLabels from '../ui/TokenLabels'
 import PeopleList from '../ui/PeopleList'
@@ -33,7 +36,7 @@ import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
-import type { AssetRef, Pos, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry } from '../table/types'
+import type { AssetRef, MusicOp, Pos, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry } from '../table/types'
 
 // tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
 const NARROW = '(max-width: 760px)'
@@ -88,6 +91,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const toastT = useRef<ReturnType<typeof setTimeout>>(undefined)
   const stateRef = useRef(state)
   stateRef.current = state
+
+  // música (B-04): toca aqui e fica no ponto certo pela hora do mestre
+  const music = state?.music ?? null
+  const mv = useMusic(music, session.hostNow, { canYouTube: rt.mode !== 'claude', fileReachable: isHost || !session.direct })
+  const musicAt = () => mv.target?.pos ?? 0 // onde a faixa está agora (vai junto no pedido)
+  const sendMusic = (m: MusicOp) => dispatch({ type: 'music', m })
 
   const live = useLivePositions(state, peers)
   const { tokens, assets } = live
@@ -328,6 +337,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     const src = await upload('Enviando imagem…', () => uploadMapImage(rt, f))
     if (src) dispatch({ type: 'setMap', map: { kind: 'image', src, name: f.name.slice(0, 60), scale: 1 } })
   }
+  const onMusicFile = async (f: File) => {
+    if (!/^audio\//.test(f.type) && !/\.(mp3|ogg|oga|wav|m4a|aac|flac|webm|opus)$/i.test(f.name)) { say('Use um arquivo de áudio (.mp3, .ogg, .wav…).'); return }
+    const src = await upload('Enviando música…', () => uploadAudio(rt, f))
+    if (src) sendMusic({ op: 'set', src: { kind: 'file', src }, name: f.name.replace(/\.\w+$/, '').slice(0, 80) })
+  }
   // "+ Token" abre o formulário; o token só entra na mesa no "Adicionar"
   const openNewToken = () => { setPicked([]); setNewTok(true) }
   const addToken = async (init: TokenInit, image: File | null) => {
@@ -405,6 +419,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           {session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? (session.gaveUp ? 'Sem conexão com o mestre' : 'Sem conexão com o mestre · tentando voltar…') : 'Reconectando…'} <span className="ver">v{session.rev}</span>
         </span>
         {!session.connected && session.gaveUp && <button className="btn sm reconnect" onClick={session.reconnect}>Reconectar</button>}
+        {music && mv.status !== 'ended' && mv.status !== 'none' && (
+          <span className="pill music-pill" title={`Música colocada por ${music.by}`}>♪ {mv.title || music.name} · {music.by}
+            {mv.blocked && <button className="mini music-unlock" onClick={mv.unlock}>Ativar som</button>}
+          </span>
+        )}
       </header>
 
       {!narrow && <Toolbar tool={tool} setTool={setTool} isHost={isHost} />}
@@ -420,6 +439,14 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
         <PeopleList peers={peers} isHost={isHost} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
+        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy}
+          onLink={text => { const id = parseYouTube(text); if (id) sendMusic({ op: 'set', src: { kind: 'yt', id }, name: 'youtu.be/' + id }); return !!id }}
+          onFile={onMusicFile}
+          onPlay={() => sendMusic({ op: 'play', pos: mv.status === 'ended' ? 0 : musicAt() })}
+          onPause={() => sendMusic({ op: 'pause', pos: musicAt() })}
+          onSeek={s => sendMusic({ op: 'seek', pos: s })}
+          onLoop={on => sendMusic({ op: 'loop', on, pos: musicAt() })}
+          onStop={() => sendMusic({ op: 'stop' })} />
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>

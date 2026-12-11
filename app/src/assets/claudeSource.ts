@@ -19,6 +19,16 @@ export async function uploadGlb(rt: Runtime, file: File): Promise<AssetRef> {
   return { id: r.id, enc: 'b64' }
 }
 
+// Música do mestre (B-04): como o .glb, vai como texto base64 (a página não aceita qualquer tipo de arquivo)
+const MAX_AUDIO = 14 * 1024 * 1024
+export async function uploadAudio(rt: Runtime, file: File): Promise<AssetRef> {
+  if (file.size > MAX_AUDIO) throw new Error('O arquivo de áudio passa de 14 MB. Use um .mp3 ou .ogg menor.')
+  if (rt.mode === 'local') { const r = await uploads(rt).upload(file); return { id: r.id, enc: 'raw' } }
+  const b64 = bufToB64(await file.arrayBuffer())
+  const r = await uploads(rt).upload(new Blob([b64], { type: 'text/plain' }), { type: 'text/plain' })
+  return { id: r.id, enc: 'b64' }
+}
+
 // Imagem de mapa: reduz pra no máximo 4096px
 export async function uploadMapImage(rt: Runtime, file: File): Promise<AssetRef> {
   const blob = await resizeImage(file, 4096, 4096, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.9, false)
