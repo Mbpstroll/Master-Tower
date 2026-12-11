@@ -1,5 +1,5 @@
 // Ajudantes dos testes: abrir mestre + jogador, ler etiquetas, arrastar tokens e registrar verificações.
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
 export const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url))
@@ -41,6 +41,10 @@ export async function steady(page: Page, name: string, ms = 8000): Promise<boole
   }
   return false
 }
+
+// texto do (primeiro) elemento, ou '' se ele não existe agora. Nunca usar innerText() em algo que pode não existir:
+// o Playwright fica esperando ele aparecer até estourar o tempo do cenário (o check vira timeout em vez de falha)
+export const textOf = async (l: Locator) => (await l.allInnerTexts())[0] ?? ''
 
 // versão da mesa que cada aba mostra no topo ("v3")
 export const verOf = (page: Page) => page.locator('.ver').innerText()

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, FIXTURES, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -116,7 +116,8 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   await chat.locator('.msg-input').press('Enter')
   await host.locator('.panel.chat .chat-tab', { hasText: 'Chat' }).click()
   await host.waitForSelector('.panel.chat li.entry.msg', { timeout: 8000 }).catch(() => {})
-  const hm = await host.locator('.panel.chat li.entry.msg').last().innerText().catch(() => '')
+  await until(async () => (await textOf(host.locator('.panel.chat li.entry.msg').last())).includes('Oi pela internet'))
+  const hm = await textOf(host.locator('.panel.chat li.entry.msg').last())
   check('mensagem do jogador chega no mestre pela conexão direta, com o nome dele', hm.includes('Oi pela internet') && hm.includes('Ana'), hm)
   await chat.locator('.chat-tab', { hasText: 'Dados' }).click()
   await host.locator('.panel.chat .chat-tab', { hasText: 'Dados' }).click()

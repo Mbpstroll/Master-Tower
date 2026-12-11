@@ -2,7 +2,7 @@
 // desenho, borracha, área de efeito e painel da esquerda. Modo local: mestre e jogador em abas do mesmo navegador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until } from './helpers'
+import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until, textOf } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -133,11 +133,14 @@ test('régua, ping e câmera do mestre (B-26, B-27, B-31)', async ({ browser }) 
   const hostTag = await tagPos(host, 'Kira'), before = await tagPos(player, 'Kira')
   check('antes, mestre e jogador olham de lugares diferentes', !samePoint(hostTag, before))
   await host.locator('.look-here').click()
+  // o aviso aparece quando a câmera do mestre chega e dura 4,5 s: confere primeiro (com a máquina carregada,
+  // a câmera pode levar mais que isso pra parar no lugar)
+  const warned = await until(async () => (await player.locator('.toast').allInnerTexts()).join(' ').includes('mestre mostrou'), 4000)
   await until(async () => { const p = await tagPos(player, 'Kira'); return Math.abs(p[0] - hostTag[0]) <= 6 && Math.abs(p[1] - hostTag[1]) <= 6 })
   const after = await tagPos(player, 'Kira')
   check('"Olhem pra cá" leva a câmera do jogador pra visão do mestre',
     Math.abs(after[0] - hostTag[0]) <= 6 && Math.abs(after[1] - hostTag[1]) <= 6, `mestre ${hostTag}, jogador ${before} → ${after}`)
-  check('o jogador é avisado', (await player.locator('.toast').innerText().catch(() => '')).includes('mestre mostrou'))
+  check('o jogador é avisado', warned)
   await player.screenshot({ path: path.join(OUT, 'camera_mestre.png') })
   await player.locator('button', { hasText: 'Perspectiva' }).click()
   check('depois o jogador mexe a câmera livre', await until(async () => !samePoint(await tagPos(player, 'Kira'), hostTag)))
@@ -229,7 +232,8 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   await player.keyboard.press(']'); await player.keyboard.press(']')
   await player.mouse.move(cx - 20, cy + 252, { steps: 2 })
   check('o mestre vê a área sendo puxada', await until(async () => (await num(host, 'data-live')) >= 1, 2000))
-  draftLabel = (await player.locator('.area-label').first().innerText().catch(() => '')) || ''
+  await until(async () => (await textOf(player.locator('.area-label').first())) !== '', 2000)
+  draftLabel = await textOf(player.locator('.area-label').first())
   await player.screenshot({ path: path.join(OUT, 'area_cone_puxando.png') })
   await player.mouse.up()
   check('enquanto puxa, mostra formato, ângulo e tamanho', /^Cone 63° · \d+ q · [\d,]+ m$/.test(draftLabel), draftLabel)
@@ -242,7 +246,7 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   await host.keyboard.press('v')
   await host.mouse.click(cx - 150, cy + 250)
   const pill = host.locator('.area-pill')
-  check('clicar na área seleciona e mostra o tamanho', await until(async () => (await pill.count()) === 1) && (await pill.innerText()).includes('Cone 63°'), await pill.innerText().catch(() => ''))
+  check('clicar na área seleciona e mostra o tamanho', await until(async () => (await pill.count()) === 1) && (await pill.innerText()).includes('Cone 63°'), await textOf(pill))
   await host.screenshot({ path: path.join(OUT, 'area_selecionada.png') })
   await host.keyboard.press('Delete')
   check('Delete remove a área nos dois', await both('data-areas', 0))

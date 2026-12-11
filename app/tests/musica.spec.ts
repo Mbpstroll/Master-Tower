@@ -21,8 +21,11 @@ const time = async (p: Page) => Number(await sec(p).getAttribute('data-time'))
 const both = async (a: Page, b: Page) => { const [x, y] = await Promise.all([time(a), time(b)]); return { a: x, b: y, diff: Math.abs(x - y) } }
 // clica num ponto da barra da música (0 a 1)
 async function seekTo(p: Page, frac: number) {
-  const bb = (await sec(p).locator('.music-seek input').boundingBox())!
-  await p.mouse.click(bb.x + 8 + (bb.width - 16) * frac, bb.y + bb.height / 2)
+  const input = sec(p).locator('.music-seek input')
+  await until(async () => !(await input.isDisabled())) // a barra só funciona depois que o player sabe a duração
+  // clique conferido pelo Playwright (espera a barra parar e garante que o clique cai nela), não por coordenada solta
+  const bb = (await input.boundingBox())!
+  await input.click({ position: { x: 8 + (bb.width - 16) * frac, y: bb.height / 2 } })
 }
 
 test('música: contas e links (sem navegador)', () => {
@@ -79,6 +82,9 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
 
   // fim da faixa: para pros dois (sem repetir)
   await seekTo(host, 0.97)
+  // o clique na barra pulou mesmo pro fim (se falhar aqui, o problema é o pulo, não o fim da faixa)
+  check('pular pro fim leva os dois pra perto do fim', await until(async () => (await time(host)) > 55 && (await time(player)) > 55, 5000),
+    `${JSON.stringify(await both(host, player))} mesa: ${JSON.stringify((await savedState(host)).music)}`)
   check('quando acaba, para pros dois', await until(async () => (await status(host)) === 'ended' && (await status(player)) === 'ended', 10_000))
   check('topo some quando a música acaba', (await host.locator('.music-pill').count()) === 0)
   // repetir: liga e a faixa volta a tocar do começo
@@ -111,7 +117,9 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
 
   // mestre coloca um arquivo de áudio de verdade (20 s)
   await sec(host).locator('input[type=file]').setInputFiles(path.join(FIXTURES, 'musica.wav'))
-  check('arquivo do mestre toca pros dois', await until(async () => (await status(host)) === 'playing' && (await status(player)) === 'playing', 15_000),
+  // espera o arquivo (20 s) tocar nos dois: antes disso o vídeo anterior também estava "tocando"
+  check('arquivo do mestre toca pros dois', await until(async () => (await status(host)) === 'playing' && (await status(player)) === 'playing'
+    && (await sec(host).getAttribute('data-dur')) === '20.0' && (await sec(player).getAttribute('data-dur')) === '20.0', 15_000),
     `${await status(host)} / ${await status(player)} ${(await sec(player).locator('.music-err').allInnerTexts()).join(' ')}`)
   check('arquivo tem a duração certa', Math.abs(Number(await sec(player).getAttribute('data-dur')) - 20) < 0.5, String(await sec(player).getAttribute('data-dur')))
   check('topo mostra o nome do arquivo', (await player.locator('.music-pill').innerText()).includes('musica · Mestre'))

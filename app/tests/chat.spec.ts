@@ -1,7 +1,7 @@
 // Testes do chat: dados 3D (B-17), mensagens (B-22) e rolagens no chat. Modo local: mestre e jogador em abas do mesmo navegador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, OUT, readResult, results, tagPos, until } from './helpers'
+import { check, openPair, OUT, readResult, results, tagPos, until, textOf } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -145,7 +145,7 @@ test('mensagens no chat (B-22)', async ({ browser }) => {
   await pc.locator('.msg-input').fill('Olá, mestre!')
   await pc.locator('.msg-input').press('Enter')
   await host.waitForFunction(() => /1/.test(document.querySelectorAll('.panel.chat .chat-tab')[0]?.textContent ?? ''), undefined, { timeout: 5000 }).catch(() => {})
-  check('mestre em Dados: aba Chat ganha 1 não lida', (await tab(hc, 'Chat').locator('.badge').innerText().catch(() => '')) === '1')
+  check('mestre em Dados: aba Chat ganha 1 não lida', await until(async () => (await textOf(tab(hc, 'Chat').locator('.badge'))) === '1'))
   await tab(hc, 'Chat').click()
   const hm = hc.locator('li.entry.msg').last()
   check('mestre vê a mensagem com o nome de quem mandou', (await hm.locator('.msg-text').innerText()) === 'Olá, mestre!' && (await hm.locator('.who').innerText()).includes('Ana'))
@@ -207,7 +207,7 @@ test('mensagens no chat (B-22)', async ({ browser }) => {
   await pc.locator('.msg-input').fill('/r 2d6+3')
   await pc.locator('.msg-input').press('Enter')
   await player.waitForFunction(() => (document.querySelectorAll('.panel.chat .chat-tab')[1]?.textContent ?? '').match(/\d/), undefined, { timeout: 5000 }).catch(() => {})
-  check('/r rola e a aba Dados avisa com não lida', (await tab(pc, 'Dados').locator('.badge').innerText().catch(() => '')) === '1')
+  check('/r rola e a aba Dados avisa com não lida', await until(async () => (await textOf(tab(pc, 'Dados').locator('.badge'))) === '1'))
   await tab(pc, 'Dados').click()
   const r = pc.locator('li.entry.roll').last()
   check('/r 2d6+3 vira 2 dados de 6 com bônus 3', (await r.getAttribute('data-values'))?.split(',').every(v => v.startsWith('6:')) === true
@@ -216,12 +216,13 @@ test('mensagens no chat (B-22)', async ({ browser }) => {
   for (const [cmd, want] of [['/r 2d7', 'Não existe d7'], ['/x oi', 'Comando desconhecido'], ['/r 5', 'Faltou pelo menos um dado'], ['/r 1d20-1d4', 'não pode ser subtraído'], ['/roll', 'Faltou a rolagem']] as const) {
     await pc.locator('.msg-input').fill(cmd)
     await pc.locator('.msg-input').press('Enter')
-    const err = await pc.locator('.msg-err').innerText().catch(() => '')
+    await until(async () => (await textOf(pc.locator('.msg-err'))).includes(want), 3000)
+    const err = await textOf(pc.locator('.msg-err'))
     check(`"${cmd}" mostra erro e o texto fica no campo`, err.includes(want) && (await pc.locator('.msg-input').inputValue()) === cmd, err)
   }
   await pc.locator('.msg-input').fill('/roll d20 + d4 - 1')
   await pc.locator('.msg-input').press('Enter')
-  await until(async () => (await tab(pc, 'Dados').locator('.badge').innerText().catch(() => '')) === '1') // a rolagem chegou
+  await until(async () => (await textOf(tab(pc, 'Dados').locator('.badge'))) === '1') // a rolagem chegou
   await tab(pc, 'Dados').click()
   const r2 = pc.locator('li.entry.roll').last()
   check('"/roll d20 + d4 - 1" também funciona', (await r2.getAttribute('data-values'))?.replace(/:\d+/g, '') === '20,4' && (await r2.getAttribute('data-bonus')) === '-1')
