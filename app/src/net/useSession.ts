@@ -23,7 +23,6 @@
 //   'look'  mestre -> todos    { p, t }             "olhem pra cá": câmera do mestre (B-31), passageiro
 // Presença: { nick, role, joinedAt, color, drag, ruler } (drag e ruler = ao vivo, só visual)
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { z } from 'zod'
 import { defaultState, MAX_PEOPLE, normalizeState, STATE_VERSION } from '../table/state'
 import { applyAction } from '../table/actions'
 import { cleanAction, parseState } from '../table/validate'
@@ -31,66 +30,19 @@ import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
 import type { Action, Pos, Role, TableState } from '../table/types'
 import type { SystemId } from '../system'
-import type { AreaDraft, DocRef, DragPresence, Peer, PlayerTopic, Room, RulerPresence, Runtime, WireMessages } from './types'
+import type { AreaDraft, DocRef, DragPresence, Peer, Room, RulerPresence, Runtime, WireMessages } from './types'
 import { ID_PREFIX, webrtcRuntime } from './webrtc'
 import { colorOf, LookSchema, PING_GAP, PingSchema, personColor } from './fx'
+import { ActSchema, fromWire, PLAYER_TOPICS, StateChunkSchema, toWire } from './wire'
+import { answerClock, askClock } from './clock'
+import { netStats } from './stats'
 
 const CHUNK = 1000
 const ACT_MAX = 3000 // ação maior que isso (ex: anotações longas) vai como mesa inteira
 const KEEP_EVERY = 30000 // reenvio de segurança da mesa inteira
 const SYNC_GAP = 1500 // jogador pede a mesa inteira no máximo uma vez nesse intervalo
 
-// números da rede pros testes (quanto o mestre mandou de cada tipo) e gancho pra simular perda
-type NetStats = { stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean; state?: TableState; emit?: (topic: string, data: unknown) => void; retryFor?: number; clock?: number }
-const netStats = (): NetStats => {
-  const w = globalThis as unknown as { __mesaNet?: NetStats }
-  return (w.__mesaNet ||= { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0, dropNextAct: false })
-}
-
-type Wire = { [K in PlayerTopic]: [K, WireMessages[K]] }[PlayerTopic]
-
-// formato das ações na rede <-> formato interno
-const toWire = (a: Action): Wire | null => {
-  if (a.type === 'moveToken') return ['move', { id: a.id, ...a.pos }]
-  if (a.type === 'patchToken') return ['patch', { id: a.id, patch: a.patch }]
-  if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus, label: a.label, target: a.target }]
-  if (a.type === 'sheet') return ['sheet', { tokenId: a.tokenId, op: a.op }]
-  if (a.type === 'addStroke' || a.type === 'eraseStroke' || a.type === 'addArea' || a.type === 'removeArea') return ['draw', a]
-  if (a.type === 'say') return ['say', { id: a.id, text: a.text }]
-  if (a.type === 'music') return ['music', { m: a.m }]
-  return null
-}
-// o que chega vem sem garantia nenhuma: só monta o formato e deixa o cleanAction (Zod) conferir
-const fromWire = (topic: PlayerTopic, d: unknown): unknown => {
-  const o = d && typeof d === 'object' ? (d as Record<string, unknown>) : {}
-  if (topic === 'move') return { type: 'moveToken', id: o.id, pos: o }
-  if (topic === 'patch') return { type: 'patchToken', id: o.id, patch: o.patch }
-  if (topic === 'sheet') return { type: 'sheet', tokenId: o.tokenId, op: o.op }
-  if (topic === 'say') return { type: 'say', id: o.id, text: o.text }
-  if (topic === 'music') return { type: 'music', m: o.m }
-  // desenho: o tipo vem junto, mas só os quatro de jogador passam (o Zod confere; 'clearStrokes' não é de jogador)
-  if (topic === 'draw') return ['addStroke', 'eraseStroke', 'addArea', 'removeArea'].includes(o.type as string) ? o : null
-  return { ...o, type: 'roll' }
-}
-const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw', 'say', 'music']
 const SAY_MAX = 5, SAY_WINDOW = 5000 // mais de 5 mensagens em 5 s da mesma pessoa: o mestre ignora (B-22)
-
-// acerto de relógio (B-04)
-const TimeSchema = z.object({ q: z.string().min(1).max(24), t: z.number().finite() })
-const ClockSchema = z.object({ q: z.string().min(1).max(24), t: z.number().finite(), h: z.number().finite() })
-const CLOCK_EVERY = 20000 // o jogador refaz a pergunta de tempos em tempos (o relógio do computador anda diferente)
-const CLOCK_SAMPLES = 5 // perguntas seguidas ao entrar: fica a de resposta mais rápida (a mais precisa)
-
-// ação que o mestre manda (o formato da ação é conferido depois, pelo estado que ela gera)
-const ActSchema = z.object({ rev: z.number().int().min(1), a: z.object({ type: z.string() }).passthrough() })
-
-// pedaço do estado que o mestre manda (conferido na chegada)
-const StateChunkSchema = z.object({
-  rev: z.number(),
-  i: z.number().int().min(0),
-  n: z.number().int().min(1).max(1000), // com as fichas o estado cresce (até ~1 MB)
-  part: z.string(),
-})
 
 const errCode = (e: unknown): string | undefined =>
   e && typeof e === 'object' && 'code' in e && typeof e.code === 'string' ? e.code : undefined
@@ -217,14 +169,8 @@ export function useSession(baseRt: Runtime) {
     cleanup.current.push(() => clearInterval(keep))
     // jogador que pulou uma versão pede a mesa inteira
     cleanup.current.push(room.on('sync', msg => { if (!(msg.isMe && msg.sameTab)) scheduleCast() }))
-    // acerto de relógio: responde na hora com o relógio daqui
-    cleanup.current.push(room.on('time', msg => {
-      if (msg.isMe && msg.sameTab) return
-      const p = TimeSchema.safeParse(msg.data)
-      if (!p.success) return
-      const reply: WireMessages['clock'] = { q: p.data.q, t: p.data.t, h: Date.now() }
-      room.emit('clock', reply).catch(() => {})
-    }))
+    // acerto de relógio (B-04): responde na hora com o relógio daqui
+    cleanup.current.push(answerClock(room))
     const said = new Map<string, number[]>() // peer -> horas das últimas mensagens (limite de mensagens seguidas)
     for (const topic of PLAYER_TOPICS) {
       cleanup.current.push(room.on(topic, msg => {
@@ -281,37 +227,12 @@ export function useSession(baseRt: Runtime) {
       stateRef.current = d; setState(d); setRev(r); setError(null)
       netStats().state = d
     }
-    // acerto de relógio (B-04): pergunta a hora pro mestre e guarda a diferença da resposta mais rápida.
-    // diferença = hora do mestre no meio do caminho - hora daqui; a hora do mestre agora é Date.now() + diferença
-    const asked = new Map<string, number>()
-    let best = { rtt: Infinity, at: 0 }
-    const ask = () => {
-      const q = Math.random().toString(36).slice(2, 10)
-      const t = Date.now()
-      asked.set(q, t)
-      if (asked.size > 20) asked.delete(asked.keys().next().value!)
-      const msg: WireMessages['time'] = { q, t }
-      room.emit('time', msg).catch(() => {})
-    }
-    cleanup.current.push(room.on('clock', msg => {
-      const p = ClockSchema.safeParse(msg.data)
-      if (!p.success) return
-      const { q, t, h } = p.data
-      if (asked.get(q) !== t) return // não é resposta a uma pergunta minha
-      asked.delete(q)
-      if (!fromHost(room, msg.peer)) return
-      const now = Date.now(), rtt = now - t
-      // a amostra vale se foi mais rápida que a melhor, ou se a melhor já está velha (o relógio anda)
-      if (rtt <= best.rtt || now - best.at > 3 * CLOCK_EVERY) {
-        best = { rtt, at: now }
-        clockOffset.current = h + rtt / 2 - now
-        netStats().clock = clockOffset.current // testes conferem o acerto
-      }
-    }))
-    const askBurst = () => { for (let i = 0; i < CLOCK_SAMPLES; i++) setTimeout(ask, i * 300) }
-    askBurst()
-    const clockTimer = setInterval(ask, CLOCK_EVERY)
-    cleanup.current.push(() => clearInterval(clockTimer))
+    // acerto de relógio (B-04): pergunta a hora pro mestre (net/clock.ts)
+    const clock = askClock(room, peer => fromHost(room, peer), off => {
+      clockOffset.current = off
+      netStats().clock = off // testes conferem o acerto
+    })
+    cleanup.current.push(clock.stop)
 
     // voltou a falar com o mestre depois de cair: a mesa dele é a que vale, mesmo com versão menor
     // (ele pode ter recarregado de um salvamento um pouco anterior), e peço a mesa inteira na hora
@@ -322,8 +243,7 @@ export function useSession(baseRt: Runtime) {
       wasDown = false
       lastRev.v = -1; lastSync = 0
       askSync()
-      best = { rtt: Infinity, at: 0 } // o mestre pode ter voltado em outro computador: acerta o relógio de novo
-      askBurst()
+      clock.restart() // o mestre pode ter voltado em outro computador: acerta o relógio de novo
     }))
     // ação do mestre: aplica na cópia daqui se for exatamente a próxima versão
     cleanup.current.push(room.on('act', msg => {
