@@ -28,7 +28,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens, mapa, dados e chat), `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador) e `tests/rede.spec.ts` (conexão direta por WebRTC com um servidor de sinalização local, em contextos separados como computadores diferentes, a conferência do estado completo e a rede mandando só a mudança, inclusive recuperação de mensagem perdida). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 6 minutos: roda 2 cenários ao mesmo tempo, e a cena 3D para de redesenhar enquanto a ficha está aberta. Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
+`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens e mapa), `tests/ferramentas.spec.ts` (barra, régua, ping, câmera, desenho, área, painel e caixa de seleção), `tests/chat.spec.ts` (dados 3D, mensagens e rolagens), `tests/musica.spec.ts` (música), `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador) e `tests/rede.spec.ts` (conexão direta por WebRTC com um servidor de sinalização local, em contextos separados como computadores diferentes, a conferência do estado completo e a rede mandando só a mudança, inclusive recuperação de mensagem perdida). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 14 minutos: roda 2 arquivos ao mesmo tempo (cada arquivo num trabalhador, por isso eles são divididos por assunto), e a cena 3D para de redesenhar enquanto a ficha está aberta. Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
 
 Só os tipos: `npm run typecheck`. Etapa não fecha com erro de tipo.
 
@@ -42,7 +42,11 @@ Só os tipos: `npm run typecheck`. Etapa não fecha com erro de tipo.
 app/
   src/
     App.tsx              decide entre a tela de entrada e a mesa
-    screens/             telas (Lobby, Table) e a camada de posições ao vivo
+    screens/             telas: Lobby (entrada) e table/ (a mesa)
+      table/             Table.tsx (junta cena, etiquetas e painéis) e os hooks dela: useStageInput (mouse na mesa,
+                         repassa o clique pra ferramenta ativa: ferramenta nova entra aqui), useRulerPing (régua, ping,
+                         "Olhem pra cá"), useDrawTools (desenho e área), useLivePositions (posições ao vivo e espera
+                         do movimento), useDice3d (dados 3D) e useMusic (música)
     table/               regras da mesa, sem 3D e sem rede
       types.ts           tipos centrais: estado, token, objeto, mapa, chat e ações
       state.ts           mesa inicial e criação de token/objeto
@@ -53,6 +57,10 @@ app/
     net/                 rede trocável
       types.ts           formato dos transportes e das mensagens da sala
       useSession.ts      entrar, sair, sincronizar; dispatch(ação)
+      wire.ts            ações do jogador na rede <-> formato interno, tópicos e conferência do que o mestre manda
+      clock.ts           acerto de relógio jogador-mestre (B-04)
+      fx.ts              coisas passageiras (régua, ping, câmera, desenho ao vivo) e a cor de cada pessoa
+      stats.ts           contadores e ganchos pros testes (globalThis.__mesaNet)
       runtime.ts         escolhe o transporte
       claude.ts          transporte da página do Claude (teste)
       local.ts           transporte entre abas (teste)
@@ -60,9 +68,9 @@ app/
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
       dice/              dados 3D (B-17): formatos, física (cannon-es), numeração das faces e a camada por cima da tela
     music/               música (B-04): onde a faixa deveria estar (sync.ts), players do YouTube e de arquivo
-                         (youtube.ts, file.ts) com a mesma forma (device.ts) e o player falso dos testes (fake.ts)
+                         (youtube.ts, file.ts) com a mesma forma (device.ts), o que a tela sabe da música (view.ts) e o player falso dos testes (fake.ts)
     assets/              de onde vêm os arquivos (.glb, imagens, texturas, áudio)
-    ui/                  painéis e componentes da interface
+    ui/                  painéis e componentes da interface (TopBar é o topo da mesa)
       chat/              chat com rolagens e caixa de dados
       sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
                          fields/ (campos reaproveitáveis: texto, número, lista arrastável, liga/desliga, tirar)
@@ -70,7 +78,8 @@ app/
     sheet/               a ficha sem tela: formato (types.ts), limites, ficha nova, mudanças (ops.ts), conferência (Zod)
                          e fórmulas de rolagem (formula.ts: dados, números e nomes da ficha)
     styles/              CSS por área
-  tests/                 testes em Playwright (mesa, ficha, rede, musica .spec.ts; helpers.ts) e arquivos de exemplo (fixtures/)
+  tests/                 testes em Playwright, um arquivo por assunto (mesa, ferramentas, chat, ficha, rede, musica .spec.ts),
+                         ajudantes (helpers.ts: openPair, until, synced, steady...) e arquivos de exemplo (fixtures/)
   tsconfig.json          TypeScript do app (modo estrito em tudo)
   tsconfig.node.json     TypeScript da config do Vite, do Playwright e dos testes
   playwright.config.ts   como os testes rodam (build servido pelo vite preview)
@@ -87,8 +96,8 @@ app/
 - **Ficha: toda mudança é a ação `{ type: 'sheet', tokenId, op }`.** As mudanças possíveis ficam em `sheet/ops.ts` (texto, número, adicionar, editar, tirar, mover). Campo novo na ficha: tipo em `sheet/types.ts`, valor inicial em `sheet/create.ts`, limite e Zod em `sheet/limits.ts` e `sheet/validate.ts`, e o campo na página certa em `ui/sheet/pages/`. Sistema novo: um arquivo em `system/` e uma linha em `system/index.ts`. O teste de atributo de cada sistema (qual dado, se tem alvo) fica no `check` do arquivo do sistema.
 - **Nomes de mensagens da sala (`move`, `patch`, `roll`, `sheet`, `draw`, `sync`, `st`, `act`, `ping`, `look`) e o caminho do banco (`mesas/<código>`) são fixos:** a página publicada depende deles. Mensagem nova que jogador manda precisa ser liberada na declaração da página do Claude (`room.topics` com `interact`); `look` fica de fora de propósito, só o mestre manda.
 - **Coisas passageiras (régua, ping, câmera do mestre) ficam em `net/fx.ts`:** não mudam a mesa nem ficam salvas. A régua vai na presença; ping e câmera são mensagens. A cor de cada pessoa sai do nome (`personColor`).
-- **Desenho e área de efeito (B-28, B-29) ficam salvos na mesa** (`strokes`, `areas`), como ações (`addStroke`, `eraseStroke`, `clearStrokes` só do mestre, `addArea`, `removeArea`) que o jogador pede pelo tópico `draw`. Limites em `table/actions.ts` (10 traços por pessoa, o 11º apaga o mais antigo dela, 100 na mesa, até 100 pontos cada; 20 áreas na mesa, a mais antiga sai). O dono do traço (`by`) é o nome de quem mandou, preenchido pelo mestre. Contas puras em `table/draw.ts`; comportamento na tela em `screens/useDrawTools.ts`; opções da ferramenta em `ui/ToolOptions.tsx`.
-- **Dados 3D (B-17) não vão pela rede.** Cada pessoa anima a rolagem que chega pela ação `roll` (`screens/useDice3d.ts`). A queda é simulada inteira antes de aparecer (`scene/dice/simulate.ts`) e a numeração das faces é trocada pra face de cima mostrar o número que o mestre sorteou (d100 = dois d10). Enquanto rolam, a rolagem fica fora do chat e do pé da ficha; sai quando os dados param ou depois de 6 s (`REVEAL_MS`). Parados ficam 3 s (`HOLD_MS`). Desenho numa camada própria por cima de tudo (`scene/dice/DiceOverlay.tsx`). Interruptor "Dados 3D" no painel Visão, lembrado em `mesa-dice3d`. Nos testes vem desligado, menos no cenário "dados 3D".
+- **Desenho e área de efeito (B-28, B-29) ficam salvos na mesa** (`strokes`, `areas`), como ações (`addStroke`, `eraseStroke`, `clearStrokes` só do mestre, `addArea`, `removeArea`) que o jogador pede pelo tópico `draw`. Limites em `table/actions.ts` (10 traços por pessoa, o 11º apaga o mais antigo dela, 100 na mesa, até 100 pontos cada; 20 áreas na mesa, a mais antiga sai). O dono do traço (`by`) é o nome de quem mandou, preenchido pelo mestre. Contas puras em `table/draw.ts`; comportamento na tela em `screens/table/useDrawTools.ts`; opções da ferramenta em `ui/ToolOptions.tsx`.
+- **Dados 3D (B-17) não vão pela rede.** Cada pessoa anima a rolagem que chega pela ação `roll` (`screens/table/useDice3d.ts`). A queda é simulada inteira antes de aparecer (`scene/dice/simulate.ts`) e a numeração das faces é trocada pra face de cima mostrar o número que o mestre sorteou (d100 = dois d10). Enquanto rolam, a rolagem fica fora do chat e do pé da ficha; sai quando os dados param ou depois de 6 s (`REVEAL_MS`). Parados ficam 3 s (`HOLD_MS`). Desenho numa camada própria por cima de tudo (`scene/dice/DiceOverlay.tsx`). Interruptor "Dados 3D" no painel Visão, lembrado em `mesa-dice3d`. Nos testes vem desligado, menos no cenário "dados 3D".
 - **Mensagens do chat (B-22)** entram no mesmo registro das rolagens (`log`, até 150 entradas juntas), como `kind: 'msg'`. O jogador manda a ação `say` pelo tópico `say` (liberado na declaração da página) só com id e texto; o mestre põe o nome e a hora, corta em 500 caracteres e ignora mais de 5 mensagens em 5 s da mesma pessoa. Na tela, o painel tem as abas Chat e Dados logo acima da área de envio (`ui/chat/ChatPanel.tsx`, aba lembrada em `mesa-chat-tab`, começa em Dados). `/r 2d6+3` no campo de mensagem rola (`parseDiceText` em `table/dice.ts`). Texto sempre puro, sem HTML.
 - **TypeScript em modo estrito em todo o app.** Nada de `any` solto; dado de fora (rede, banco, arquivo) entra como `unknown` e é conferido.
 - Nomes no código em inglês, comentários em português.
