@@ -6,11 +6,14 @@ import { Html, Line } from '@react-three/drei'
 import { cellDistance, METERS_PER_CELL } from '../table/grid'
 import { PING_MS } from '../net/fx'
 import { areaLabel, areaPolygon } from '../table/draw'
-import type { AreaView, StrokeView } from '../screens/table/useDrawTools'
+import type { AreaDraft } from '../net/types'
 import type { Pos } from '../table/types'
 
 export interface RulerView { key: string; a: Pos; b: Pos; color: string; nick?: string }
 export interface PingView { id: string; pos: Pos; color: string; t0: number }
+// desenho (B-28) e área (B-29) como a cena desenha: os salvos na mesa e os que alguém está puxando agora
+export interface StrokeView { key: string; pts: number[]; color: string; live?: boolean }
+export interface AreaView extends AreaDraft { key: string; color: string; draft?: boolean; picked?: boolean }
 
 const LIFT = 0.06 // um pouco acima do chão, pra não brigar com a grade
 

@@ -9,9 +9,8 @@ import { cleanAreaDraft, cleanLiveStroke, colorOf, LIVE_STROKE_PTS } from '../..
 import type { AreaDraft, Peer } from '../../net/types'
 import type { Action, Area, AreaShape, Pos, Stroke } from '../../table/types'
 import type { Tool } from '../../ui/tools'
+import type { AreaView, StrokeView } from '../../scene/Fx'
 
-export interface StrokeView { key: string; pts: number[]; color: string; live?: boolean }
-export interface AreaView extends AreaDraft { key: string; color: string; draft?: boolean; picked?: boolean }
 
 const STEP = 0.12 // distância mínima entre dois pontos do traço enquanto desenha
 const ERASE_DIST = 0.35 // a borracha pega o traço a menos disso (em quadrados)
