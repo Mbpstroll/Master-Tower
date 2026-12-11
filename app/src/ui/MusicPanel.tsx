@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import FileButton from './FileButton'
 import { fmtTime, srcKey } from '../music/sync'
 import type { Music } from '../table/types'
-import type { MusicView } from '../screens/table/useMusic'
+import type { MusicView } from '../music/view'
 
 interface Props {
   music: Music | null

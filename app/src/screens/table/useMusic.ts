@@ -8,12 +8,11 @@ import { ytDevice } from '../../music/youtube'
 import { fileDevice } from '../../music/file'
 import { musicTarget, srcKey, type MusicTarget } from '../../music/sync'
 import type { Music } from '../../table/types'
+import type { MusicStatus, MusicView } from '../../music/view'
 
 const DRIFT = 1 // segundos fora antes de pular pro ponto certo
 const read = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* sem armazenamento */ } }
-
-export type MusicStatus = 'none' | 'loading' | 'playing' | 'paused' | 'ended' | 'blocked' | 'error'
 
 interface Opts {
   canYouTube: boolean // a página do Claude não deixa tocar YouTube
@@ -23,7 +22,7 @@ interface Opts {
 interface Snap { key: string | null; ready: boolean; failed: string | null; playing: boolean; time: number; dur: number | null; title: string | null }
 const EMPTY: Snap = { key: null, ready: false, failed: null, playing: false, time: 0, dur: null, title: null }
 
-export function useMusic(music: Music | null, hostNow: () => number, { canYouTube, fileReachable }: Opts) {
+export function useMusic(music: Music | null, hostNow: () => number, { canYouTube, fileReachable }: Opts): MusicView {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null) // onde o vídeo pequeno do YouTube aparece
   const dev = useRef<{ key: string; d: MusicDevice } | null>(null)
   const musicRef = useRef(music)
@@ -126,4 +125,3 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
   }
 }
 
-export type MusicView = ReturnType<typeof useMusic>
