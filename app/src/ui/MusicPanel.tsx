@@ -1,6 +1,6 @@
 // Seção "Música" do painel da esquerda (B-04): o que está tocando, controles, link do YouTube,
 // arquivo de áudio (só o mestre) e o volume desta pessoa.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import FileButton from './FileButton'
 import { fmtTime, srcKey } from '../music/sync'
 import type { Music } from '../table/types'
@@ -83,20 +83,39 @@ export default function MusicPanel({ music, view, isHost, busy, onLink, onFile, 
 // Barra do ponto da música. Enquanto arrasta, só mostra; o pulo vai pra mesa ao soltar o mouse
 // (em qualquer lugar da tela). Clique e teclado pulam na hora.
 function Seek({ time, dur, onSeek }: { time: number; dur: number | null; onSeek: (s: number) => void }) {
+  // enquanto arrasta, a barra mostra onde vai cair (scrub); o pulo só vai no evento 'change' nativo,
+  // que o navegador dispara uma vez ao soltar o mouse (mesmo fora da barra) e a cada tecla.
+  // (o onChange do React é o 'input', que dispara a cada passo do arrasto)
+  // depois do pulo, a barra segura o ponto mandado (sent) até a mesa chegar perto dele ou por 1,5 s:
+  // sem isso, a segunda seta seguida partiria do ponto antigo
   const [scrub, setScrub] = useState<number | null>(null)
-  const dragging = useRef(false)
-  const last = useRef<number | null>(null)
-  const commit = () => { if (last.current !== null) onSeek(last.current); last.current = null; setScrub(null) }
+  const [sent, setSent] = useState<number | null>(null)
+  const ref = useRef<HTMLInputElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const seekRef = useRef(onSeek)
+  useEffect(() => { seekRef.current = onSeek })
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const done = () => {
+      const v = +el.value
+      seekRef.current(v)
+      setSent(v)
+      setScrub(null)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setSent(null), 1500)
+    }
+    el.addEventListener('change', done)
+    return () => { el.removeEventListener('change', done); clearTimeout(timer.current) }
+  }, [])
   const max = dur ?? 0
-  const shown = scrub ?? Math.min(time, max)
+  const now = Math.min(time, max)
+  const held = sent !== null && Math.abs(now - sent) >= 1 ? sent : null
+  const shown = scrub ?? held ?? now
   return (
     <label className="slider music-seek">
-      <input type="range" min={0} max={max} step={1} disabled={!dur} aria-label="Ponto da música" value={shown}
-        onPointerDown={() => {
-          dragging.current = true
-          window.addEventListener('pointerup', () => { dragging.current = false; commit() }, { once: true, capture: true })
-        }}
-        onChange={e => { last.current = +e.target.value; setScrub(+e.target.value); if (!dragging.current) commit() }} />
+      <input ref={ref} type="range" min={0} max={max} step={1} disabled={!dur} aria-label="Ponto da música" value={shown}
+        onChange={e => setScrub(+e.target.value)} />
       <b className="music-clock">{fmtTime(shown)} / {fmtTime(dur)}</b>
     </label>
   )

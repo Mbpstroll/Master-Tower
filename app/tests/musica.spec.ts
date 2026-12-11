@@ -74,6 +74,23 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
   const p2 = await both(host, player)
   check('pausada fica parada e igual', p1.diff < 0.6 && Math.abs(p2.a - p1.a) < 0.2 && Math.abs(p2.b - p1.b) < 0.2, `${JSON.stringify(p1)} -> ${JSON.stringify(p2)}`)
 
+  // arrastar a barra e soltar fora dela: pula uma vez só, no ponto onde soltou (uns 10 s)
+  const bar = sec(player).locator('.music-seek input')
+  const bb = (await bar.boundingBox())!
+  const yMid = bb.y + bb.height / 2
+  await player.mouse.move(bb.x + 8 + (bb.width - 16) * (p2.b / 60), yMid)
+  await player.mouse.down()
+  await player.mouse.move(bb.x + bb.width * 0.4, yMid, { steps: 4 })
+  await player.mouse.move(bb.x + 8 + (bb.width - 16) / 6, yMid, { steps: 4 })
+  await player.mouse.move(bb.x + 8 + (bb.width - 16) / 6, yMid + 80, { steps: 2 })
+  await player.mouse.up()
+  check('arrastar e soltar fora da barra pula pros dois', await until(async () => { const t = await both(host, player); return t.a > 7 && t.a < 13 && t.diff < 0.6 }), JSON.stringify(await both(host, player)))
+  // teclado: cada seta pula 1 s
+  const k0 = await time(host)
+  await bar.focus()
+  for (let i = 0; i < 3; i++) await player.keyboard.press('ArrowRight')
+  check('setas do teclado pulam pros dois', await until(async () => { const t = await both(host, player); return Math.abs(t.a - (Math.round(k0) + 3)) < 0.6 && t.diff < 0.6 }), `${k0} -> ${JSON.stringify(await both(host, player))}`)
+
   // jogador pula pra 2/3 da faixa (uns 40 s) e toca
   await seekTo(player, 2 / 3)
   check('pular leva os dois pro mesmo ponto', await until(async () => { const t = await both(host, player); return t.a > 35 && t.a < 45 && t.diff < 0.6 }), JSON.stringify(await both(host, player)))
