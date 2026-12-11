@@ -6,7 +6,7 @@ import { Html, Line } from '@react-three/drei'
 import { cellDistance, METERS_PER_CELL } from '../table/grid'
 import { PING_MS } from '../net/fx'
 import { areaLabel, areaPolygon } from '../table/draw'
-import type { AreaView, StrokeView } from '../screens/useDrawTools'
+import type { AreaView, StrokeView } from '../screens/table/useDrawTools'
 import type { Pos } from '../table/types'
 
 export interface RulerView { key: string; a: Pos; b: Pos; color: string; nick?: string }

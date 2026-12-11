@@ -1,8 +1,8 @@
 // Posições "ao vivo" por cima do estado salvo, pra mesa não parecer travada:
 // arrasto de outra pessoa (presença) > meu arrasto > movimento enviado esperando o mestre > estado.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Pos, TableState } from '../table/types'
-import type { DragPresence, Peer } from '../net/types'
+import type { Pos, TableState } from '../../table/types'
+import type { DragPresence, Peer } from '../../net/types'
 
 const near = (a: Pos, b: Pos) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.z - b.z) < 0.01
 export const PENDING_MS = 3000

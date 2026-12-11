@@ -1,14 +1,14 @@
 // Desenho (B-28), Borracha e Área de efeito (B-29) na mesa: estado de quem está desenhando agora,
 // o que vai ao vivo pela presença e as ações que ficam salvas na mesa.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MAX_AREA_SIZE, MAX_STROKE_PTS } from '../table/actions'
-import { areaContains, dragToArea, simplifyStroke, strokeDist } from '../table/draw'
-import { cellCenter } from '../table/grid'
-import { newId } from '../table/state'
-import { cleanAreaDraft, cleanLiveStroke, colorOf, LIVE_STROKE_PTS } from '../net/fx'
-import type { AreaDraft, Peer } from '../net/types'
-import type { Action, Area, AreaShape, Pos, Stroke } from '../table/types'
-import type { Tool } from '../ui/tools'
+import { MAX_AREA_SIZE, MAX_STROKE_PTS } from '../../table/actions'
+import { areaContains, dragToArea, simplifyStroke, strokeDist } from '../../table/draw'
+import { cellCenter } from '../../table/grid'
+import { newId } from '../../table/state'
+import { cleanAreaDraft, cleanLiveStroke, colorOf, LIVE_STROKE_PTS } from '../../net/fx'
+import type { AreaDraft, Peer } from '../../net/types'
+import type { Action, Area, AreaShape, Pos, Stroke } from '../../table/types'
+import type { Tool } from '../../ui/tools'
 
 export interface StrokeView { key: string; pts: number[]; color: string; live?: boolean }
 export interface AreaView extends AreaDraft { key: string; color: string; draft?: boolean; picked?: boolean }

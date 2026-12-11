@@ -5,7 +5,7 @@ import { useSession } from './net/useSession'
 import type { Runtime } from './net/types'
 import { store } from './ui/storage'
 import Lobby from './screens/Lobby'
-import Table from './screens/Table'
+import Table from './screens/table/Table'
 
 export default function App() {
   const [rt, setRt] = useState<Runtime | null>(null)

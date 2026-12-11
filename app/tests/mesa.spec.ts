@@ -2,7 +2,7 @@
 // Rodar com `npm test` em app/. Prints de cada cenário ficam em tests/output/.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { PENDING_MS, settle } from '../src/screens/useLivePositions'
+import { PENDING_MS, settle } from '../src/screens/table/useLivePositions'
 import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, readResult, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, until } from './helpers'
 
 test.afterAll(() => {
