@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Canvas } from '@react-three/fiber'
 import Scene, { type ControlsRef, type GroundFn } from '../../scene/Scene'
-import { pointerHit, selKey, type GroundPickRef, type Moving, type Picked, type ProjectRef } from '../../scene/selection'
-import type { PingView, RulerView } from '../../scene/Fx'
-import { cellCenter } from '../../table/grid'
-import { cleanRuler, colorOf, MAX_PINGS, PING_MS } from '../../net/fx'
+import { selKey, type GroundPickRef, type Moving, type Picked, type ProjectRef } from '../../scene/selection'
+import { useRulerPing } from './useRulerPing'
+import { useStageInput } from './useStageInput'
+import TopBar from '../../ui/TopBar'
 import { useDrawTools } from './useDrawTools'
 import { useDice3d } from './useDice3d'
 import DiceOverlay from '../../scene/dice/DiceOverlay'
-import { areaLabel } from '../../table/draw'
 import ToolOptions from '../../ui/ToolOptions'
 import type { LabelRefs } from '../../scene/Labels'
 import { newId, tokenDefaults } from '../../table/state'
@@ -36,7 +35,7 @@ import { getSystem } from '../../system'
 import { newSheet } from '../../sheet/create'
 import type { Runtime } from '../../net/types'
 import type { Session } from '../../net/useSession'
-import type { AssetRef, MusicOp, Pos, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry } from '../../table/types'
+import type { AssetRef, MusicOp, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry } from '../../table/types'
 
 // tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
 const NARROW = '(max-width: 760px)'
@@ -49,7 +48,6 @@ const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.c
 
 export default function Table({ rt, session }: { rt: Runtime; session: Session }) {
   const { state, isHost, peers, code, dispatch } = session
-  const sendRuler = session.setRuler
   // seleção: um ou vários itens (caixa de seleção, Shift + clique). É só deste navegador.
   const [picked, setPicked] = useState<Picked[]>([])
   const [newTok, setNewTok] = useState(false) // formulário de "+ Token" aberto
@@ -63,32 +61,31 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       return cur.some(c => selKey(c) === selKey(s)) ? cur.filter(c => selKey(c) !== selKey(s)) : [...cur, s]
     })
   }, [])
-  // régua que estou puxando (B-26). A ref muda na hora: um movimento do mouse que chega logo depois
-  // de soltar (antes da tela redesenhar) não pode trazer a régua de volta
-  const [myRuler, setMyRulerState] = useState<{ a: Pos; b: Pos } | null>(null)
-  const rulerRef = useRef<{ a: Pos; b: Pos } | null>(null)
-  const setMyRuler = useCallback((r: { a: Pos; b: Pos } | null) => { rulerRef.current = r; setMyRulerState(r) }, [])
+  const [toast, setToast] = useState<string | null>(null)
+  const toastT = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const say = useCallback((msg: string) => { setToast(msg); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(null), 4500) }, [])
+  const controlsRef: ControlsRef = useRef(null)
+  // régua (B-26), ping (B-27) e "Olhem pra cá" (B-31)
+  const rp = useRulerPing(session, peers, controlsRef, say)
+  const clearRuler = rp.ruler.clear
   const [toolPick, setToolPick] = useState<Tool>('select') // ferramenta da barra (só deste navegador)
   const narrow = useNarrow()
   const tool: Tool = narrow ? 'select' : toolPick
   const selecting = tool === 'select' // só Selecionar muda coisas na mesa (B-24)
   const setTool = useCallback((t: Tool) => {
     setToolPick(t)
-    setMyRuler(null); sendRuler(null)
+    clearRuler()
     // Mover não mexe em nada: fecha o painel aberto e tira o cursor de "agarrar" que ficou do token
     if (t !== 'select') { setPicked([]); document.body.style.cursor = '' }
-  }, [sendRuler, setMyRuler])
+  }, [clearRuler])
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
   // painel da esquerda recolhível (pedido do Miguel), lembrado no navegador de cada um
   const [leftOpen, setLeftOpenState] = useState(() => { try { return localStorage.getItem('mesa-left-open') !== '0' } catch { return true } })
   const setLeftOpen = (v: boolean) => { setLeftOpenState(v); try { localStorage.setItem('mesa-left-open', v ? '1' : '0') } catch { /* sem armazenamento */ } }
-  const [toast, setToast] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
-  const controlsRef: ControlsRef = useRef(null)
   const labelRefs: LabelRefs = useRef({})
-  const toastT = useRef<ReturnType<typeof setTimeout>>(undefined)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -107,7 +104,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   useEffect(() => { if (code) history.replaceState(null, '', '#' + code) }, [code])
 
-  const say = useCallback((msg: string) => { setToast(msg); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(null), 4500) }, [])
   const onError = useCallback(() => say('Não consegui abrir esse arquivo 3D. Use um .glb sem compressão Draco.'), [say])
 
   // ---- arrastar e soltar (um item ou o grupo selecionado) ----
@@ -128,56 +124,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     onPreview([])
   }, [dispatch, isHost, live, onPreview])
 
-  // ---- caixa de seleção (Selecionar, botão esquerdo no vazio, só mouse) ----
+  // cena <-> tela: mundo -> tela (caixa de seleção) e tela -> chão (ferramentas)
   const projRef: ProjectRef = useRef(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; shift: boolean } | null>(null)
-
-  // ---- régua (B-26) e ping (B-27): só visual, não ficam na mesa ----
   const pickRef: GroundPickRef = useRef(null)
-  const [pings, setPings] = useState<PingView[]>([])
-  const rulerCast = useRef<{ last: number; timer: ReturnType<typeof setTimeout> | null; next: { a: Pos; b: Pos } | null }>({ last: 0, timer: null, next: null })
-  // manda a régua pela presença no máximo a cada 60 ms (a última posição sempre chega)
-  const castRuler = useCallback((r: { a: Pos; b: Pos } | null) => {
-    const c = rulerCast.current
-    if (c.timer) { clearTimeout(c.timer); c.timer = null }
-    if (!r) { sendRuler(null); return }
-    const wait = 60 - (Date.now() - c.last)
-    const send = () => { c.timer = null; c.last = Date.now(); sendRuler(r) }
-    if (wait <= 0) send()
-    else c.timer = setTimeout(send, wait)
-  }, [sendRuler])
-  // ponto do chão sob o mouse, no centro do quadrado (a régua mede de quadrado a quadrado)
-  const groundPt = (e: React.PointerEvent, center: boolean): Pos | null => {
-    const s = boxPt(e)
-    const p = pickRef.current?.(s.x, s.y)
-    if (!p) return null
-    return center ? { x: cellCenter(p.x), y: p.y, z: cellCenter(p.z) } : p
-  }
-  const addPing = useCallback((pos: Pos, color: string) => {
-    const id = Math.random().toString(36).slice(2)
-    setPings(list => [...list, { id, pos, color, t0: Date.now() }].slice(-MAX_PINGS))
-    setTimeout(() => setPings(list => list.filter(p => p.id !== id)), PING_MS)
-  }, [])
-  // ping dos outros e câmera do mestre chegando pela sala
-  const { onPing, onLook } = session
-  useEffect(() => onPing(addPing), [onPing, addPing, code])
-  useEffect(() => onLook(l => {
-    const c = controlsRef.current
-    if (!c) return
-    c.object.position.set(...l.p); c.target.set(...l.t); c.update()
-    say('O mestre mostrou onde olhar.')
-  }), [onLook, code, say])
-  const rulers = useMemo(() => {
-    const out: RulerView[] = []
-    for (const p of peers) {
-      if (p.isMe && p.sameTab) continue
-      const r = cleanRuler(p.presence?.ruler)
-      if (r) out.push({ key: p.peer, ...r, color: colorOf(p.presence), nick: p.presence?.nick })
-    }
-    if (myRuler) out.push({ key: 'me', ...myRuler, color: session.myColor() })
-    return out
-  }, [peers, myRuler, session])
 
   // ---- desenho (B-28), borracha e área de efeito (B-29) ----
   // dados 3D (B-17): a rolagem só aparece no chat e na ficha quando os dados param
@@ -186,81 +135,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const visibleLog = useMemo(() => (dice.hidden.size ? fullLog.filter(e => !dice.hidden.has(e.id)) : fullLog), [fullLog, dice.hidden])
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
   const removeArea = (id: string) => { dispatch({ type: 'removeArea', id }); draw.setPickedArea(null) }
-  const boxPt = (e: React.PointerEvent) => {
-    const r = stageRef.current!.getBoundingClientRect()
-    return { x: e.clientX - r.left, y: e.clientY - r.top }
-  }
-  const onStageDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const onItem = pointerHit.current
-    pointerHit.current = false
-    if ((tool === 'ruler' || tool === 'ping') && e.button === 0 && e.pointerType === 'mouse') {
-      const p = groundPt(e, tool === 'ruler')
-      if (!p) return
-      if (tool === 'ping') { addPing(p, session.myColor()); session.ping(p); return }
-      e.currentTarget.setPointerCapture(e.pointerId)
-      const r = { a: p, b: p }
-      setMyRuler(r); castRuler(r)
-      return
-    }
-    if ((tool === 'draw' || tool === 'erase' || tool === 'area') && e.button === 0 && e.pointerType === 'mouse') {
-      const p = groundPt(e, false)
-      if (p && draw.down(p)) e.currentTarget.setPointerCapture(e.pointerId)
-      return
-    }
-    if (!selecting || e.button !== 0 || e.pointerType !== 'mouse') return
-    if (onItem) { draw.setPickedArea(null); return }
-    // clique em cima de uma área de efeito: seleciona a área (em vez de começar a caixa)
-    const gp = groundPt(e, false)
-    const hit = gp && !e.shiftKey ? draw.areaAt(gp) : null
-    draw.setPickedArea(hit)
-    if (hit) { setPicked([]); return }
-    e.currentTarget.setPointerCapture(e.pointerId)
-    const p = boxPt(e)
-    setBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, shift: e.shiftKey })
-  }
-  const onStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (draw.busy()) {
-      if (!(e.buttons & 1)) return
-      const p = groundPt(e, false)
-      if (p) draw.move(p)
-      return
-    }
-    const cur = rulerRef.current
-    if (cur) {
-      if (!(e.buttons & 1)) return // botão já solto: o pointerup vai apagar
-      const p = groundPt(e, true)
-      if (p && (p.x !== cur.b.x || p.z !== cur.b.z)) { const r = { a: cur.a, b: p }; setMyRuler(r); castRuler(r) }
-      return
-    }
-    if (!box) return
-    const p = boxPt(e)
-    setBox({ ...box, x1: p.x, y1: p.y })
-  }
-  const endRuler = () => { setMyRuler(null); castRuler(null) } // a régua some ao soltar
-  const onStageUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (rulerRef.current) { endRuler(); return }
-    if (draw.busy()) { draw.up(); return }
-    if (!box) return
-    const b = box
-    setBox(null)
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
-    const [l, r] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [t, bt] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)]
-    if (r - l < 5 && bt - t < 5) { if (!b.shift) clearSel(); return } // clique no vazio
-    const proj = projRef.current
-    if (!proj) return
-    // conta a base do item (o meio do disco do token): o jogador pega só tokens, o mestre pega objetos também
-    const inside = (it: Pos) => { const q = proj({ x: it.x, y: it.y + 0.3, z: it.z }); return !!q && q.x >= l && q.x <= r && q.y >= t && q.y <= bt }
-    const found: Picked[] = [
-      ...tokens.filter(inside).map(it => ({ type: 'token' as const, id: it.id })),
-      ...(isHost ? assets.filter(inside).map(it => ({ type: 'asset' as const, id: it.id })) : []),
-    ]
-    setNewTok(false)
-    setPicked(cur => {
-      if (!b.shift) return found
-      const have = new Set(cur.map(selKey))
-      return [...cur, ...found.filter(f => !have.has(selKey(f)))]
-    })
-  }
+  // mouse na mesa: repassa o clique pra ferramenta ativa
+  const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, pickRef, projRef, setPicked, onBoxStart: () => setNewTok(false) })
 
   // mestre: reassenta tudo no chão quando o mapa carrega ou muda de escala
   const onSettle = useCallback((groundY: GroundFn) => {
@@ -298,7 +174,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && draw.picked) { removeArea(draw.picked.id); return }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length && isHost) removeSel()
-      if (e.key === 'Escape') { setPicked([]); draw.setPickedArea(null); draw.cancel(); if (myRuler) endRuler() }
+      if (e.key === 'Escape') { setPicked([]); draw.setPickedArea(null); draw.cancel(); if (rp.ruler.active()) rp.ruler.end() }
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
@@ -308,14 +184,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     const c = controlsRef.current
     if (!c) return
     c.object.position.set(...pos); c.target.set(0, 0, 0); c.update()
-  }
-  // mestre: "Olhem pra cá" leva a câmera de todos pra visão dele, uma vez (B-31)
-  const lookHere = () => {
-    const c = controlsRef.current
-    if (!c) return
-    const p = c.object.position, t = c.target
-    session.look({ p: [p.x, p.y, p.z], t: [t.x, t.y, t.z] })
-    say('Câmera mandada pra todos.')
   }
 
   // ---- arquivos (versão de teste: upload pro Claude) ----
@@ -386,45 +254,24 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
-      <div className="stage" ref={stageRef} onPointerDown={onStageDown} onPointerMove={onStageMove} onPointerUp={onStageUp} onPointerCancel={() => { setBox(null); draw.cancel(); if (myRuler) endRuler() }}
-        data-pings={pings.length} data-rulers={rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-live={draw.liveCount}>
+      <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
+        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-live={draw.liveCount}>
       <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers, pings, strokes: draw.strokeViews, areas: draw.areaViews }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
-      {box && <div className="marquee" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} />}
+      {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
       </div>
 
       <TokenLabels tokens={tokens} selKeys={selKeys} labelRefs={labelRefs}
         extraBars={t => (t.kind === 'player' ? (state.sheets?.[t.id] ?? blankSheet).bars : [])} />
 
-      <header className="top">
-        <h1>Mesa de RPG</h1>
-        <span className="pill code-pill">Código <b>{code}</b>
-          <button className="mini" onClick={() => {
-            // na conexão direta copia o link pronto (quem abre já cai na mesa com o código preenchido)
-            const text = session.direct ? `${location.origin}${location.pathname}#${code ?? ''}` : (code ?? '')
-            navigator.clipboard?.writeText(text).then(() => say(session.direct ? 'Link da mesa copiado.' : 'Código copiado.'), () => say(`O código é ${code}`))
-          }}>Copiar</button>
-        </span>
-        <span className="pill system-pill">{getSystem(state.system).short}</span>
-        {selected.length > 1 && <span className="pill sel-count">{selected.length} selecionados</span>}
-        {draw.picked && selecting && (
-          <span className="pill area-pill" style={{ borderColor: draw.picked.color }}>{areaLabel(draw.picked)}
-            <button className="mini remove-area" onClick={() => removeArea(draw.picked!.id)}>Remover</button>
-          </span>
-        )}
-        <span className={`pill ${session.connected ? '' : 'off'}`}>
-          {session.connected ? (isHost ? 'Você é o mestre' : 'Jogador') : session.direct ? (session.gaveUp ? 'Sem conexão com o mestre' : 'Sem conexão com o mestre · tentando voltar…') : 'Reconectando…'} <span className="ver">v{session.rev}</span>
-        </span>
-        {!session.connected && session.gaveUp && <button className="btn sm reconnect" onClick={session.reconnect}>Reconectar</button>}
-        {music && mv.status !== 'ended' && mv.status !== 'none' && (
-          <span className="pill music-pill" title={`Música colocada por ${music.by}`}>♪ {mv.title || music.name} · {music.by}
-            {mv.blocked && <button className="mini music-unlock" onClick={mv.unlock}>Ativar som</button>}
-          </span>
-        )}
-      </header>
+      <TopBar code={code} direct={session.direct} system={getSystem(state.system).short} selCount={selected.length}
+        pickedArea={selecting ? draw.picked : null} onRemoveArea={removeArea}
+        connected={session.connected} gaveUp={session.gaveUp} isHost={isHost} rev={session.rev} onReconnect={() => session.reconnect()}
+        music={music && mv.status !== 'ended' && mv.status !== 'none' ? { title: mv.title || music.name, by: music.by, blocked: mv.blocked, unlock: mv.unlock } : null}
+        say={say} />
 
       {!narrow && <Toolbar tool={tool} setTool={setTool} isHost={isHost} />}
       {!narrow && <ToolOptions tool={tool} isHost={isHost} shape={draw.shape} setShape={draw.setShape} angle={draw.angle} setAngle={draw.setAngle}
@@ -447,7 +294,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onSeek={s => sendMusic({ op: 'seek', pos: s })}
           onLoop={on => sendMusic({ op: 'loop', on, pos: musicAt() })}
           onStop={() => sendMusic({ op: 'stop' })} />
-        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
+        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? rp.lookHere : undefined} />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>
