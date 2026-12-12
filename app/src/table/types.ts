@@ -121,7 +121,7 @@ export interface Combat { round: number; turn: string | null; list: CombatEntry[
 export type CombatOp =
   | { op: 'start'; ids: string[] } // só mestre
   | { op: 'end' } // só mestre
-  | { op: 'add'; id: string } // só mestre
+  | { op: 'add'; id: string } // mestre qualquer token; jogador só token de jogador
   | { op: 'remove'; id: string } // só mestre
   | { op: 'set'; id: string; value: number | null } // só mestre (valor digitado)
   | { op: 'fixed'; id: string } // valor direto da ficha, sem rolar (Call of Cthulhu: DES)

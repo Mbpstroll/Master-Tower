@@ -2,7 +2,7 @@
 // Modo local: mestre e jogador em abas do mesmo navegador.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, OUT, readResult, results, savedState, until } from './helpers'
+import { check, openPair, OUT, readResult, results, savedState, textOf, until } from './helpers'
 import { defaultState } from '../src/table/state'
 import { applyAction } from '../src/table/actions'
 import { canDo } from '../src/table/permissions'
@@ -175,5 +175,58 @@ test('combate no celular (B-16)', async ({ browser }) => {
   const b = (await banner(player).boundingBox())!
   check('celular: faixa aparece inteira na tela', b.x >= 0 && b.x + b.width <= 390 && b.y >= 0, JSON.stringify(b))
   await player.screenshot({ path: path.join(OUT, 'combate_celular.png') })
+  await ctx.close()
+})
+
+test('combate: entrar no meio do combate (B-16)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  // combate só com Aria e Goblin
+  type Net = { __mesaNet: { emit: (t: string, d: unknown) => void } }
+  await host.locator('.combat-start').click()
+  await until(async () => (await panel(host).locator('.init-row').count()) === 6)
+  for (const n of ['Thalos', 'Kira', 'Bram', 'Chefe Goblin']) {
+    const c0 = await panel(host).locator('.init-row').count()
+    await row(host, n).locator('.init-remove').click()
+    await until(async () => (await panel(host).locator('.init-row').count()) === c0 - 1)
+  }
+  await host.locator('.combat-next').click()
+  await until(async () => /Vez de/.test(await textOf(banner(player).locator('.who'))))
+  const turn0 = await textOf(banner(player).locator('.who'))
+
+  await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('turn', { c: { op: 'add', id: 't6' } }))
+  await host.waitForTimeout(800) // fixa de propósito: prova que o inimigo NÃO entrou
+  check('pedido forjado do jogador pra pôr inimigo é ignorado', !(await listNames(host)).includes('Chefe Goblin'))
+
+  // mestre: lista "+ Adicionar ao combate" com jogadores e inimigos de fora
+  await host.locator('.combat-add-open').click()
+  const hostOpts = await host.locator('.combat-add-list button').allInnerTexts()
+  check('mestre vê todos os tokens de fora na lista', hostOpts.length === 4 && hostOpts.some(t => /Chefe Goblin/.test(t)), hostOpts.join(','))
+  await host.locator('.combat-add-list button', { hasText: 'Chefe Goblin' }).click()
+  check('mestre põe inimigo no combate em andamento', await until(async () => (await listNames(player)).includes('Chefe Goblin')))
+  check('entra no fim da lista, sem valor', (await listNames(player)).at(-1) === 'Chefe Goblin')
+  check('a vez não muda', (await textOf(banner(player).locator('.who'))) === turn0)
+
+  // jogador: só tokens de jogador (invocação)
+  await player.locator('.combat-add-open').click()
+  const plOpts = await player.locator('.combat-add-list button').allInnerTexts()
+  check('jogador só vê tokens de jogador pra pôr', plOpts.length === 3 && !plOpts.some(t => /Goblin/.test(t)), plOpts.join(','))
+  await player.locator('.combat-add-list button', { hasText: 'Kira' }).click()
+  check('jogador põe token de jogador no combate', await until(async () => (await listNames(host)).includes('Kira')))
+
+  // token novo criado no meio do combate já entra
+  await host.locator('button', { hasText: '+ Token' }).click()
+  check('formulário mostra "Entrar no combate" marcado', await host.locator('.nt-combat input').isChecked())
+  await host.locator('.kind-switch button', { hasText: 'Inimigo' }).click()
+  await host.locator('.new-token input[type=text], .new-token input:not([type])').first().fill('Lobo')
+  await host.locator('.nt-actions .btn.primary').click()
+  check('inimigo novo entra direto no combate', await until(async () => (await listNames(player)).includes('Lobo')))
+  await host.locator('button', { hasText: '+ Token' }).click()
+  await host.locator('.nt-combat input').uncheck()
+  await host.locator('.new-token input[type=text], .new-token input:not([type])').first().fill('Coruja')
+  await host.locator('.nt-actions .btn.primary').click()
+  await until(async () => (await host.locator('.tag', { hasText: 'Coruja' }).count()) > 0)
+  check('desmarcado: token novo fica fora do combate', !(await listNames(host)).includes('Coruja'))
+  await host.screenshot({ path: path.join(OUT, 'combate_adicionar.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

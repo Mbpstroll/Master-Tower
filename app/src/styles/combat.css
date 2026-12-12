@@ -17,3 +17,8 @@
 .turn-banner.enemy { border-color: rgba(255, 120, 100, 0.75); }
 .turn-banner .round { color: var(--dim); font-size: 13px; }
 @media (max-width: 760px) { .turn-banner { top: 50px; font-size: 14px; } }
+.combat .combat-add-list { list-style: none; margin: 4px 0 8px; padding: 4px 6px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; display: flex; flex-direction: column; gap: 2px; }
+.combat .combat-add-list .linkish { display: flex; align-items: center; gap: 6px; padding: 3px 0; width: 100%; }
+.combat .combat-add-list .enemy { color: #ffb3a8; }
+.combat .combat-add-open { margin-bottom: 6px; }
+.nt-combat { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 14px; }

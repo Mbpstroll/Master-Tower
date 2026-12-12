@@ -19,6 +19,7 @@ export default function CombatPanel({ state, isHost, selectedTokens, dispatch }:
   const send = (op: CombatOp) => dispatch({ type: 'combat', c: op })
   // quem está sendo arrastado: na ref (muda na hora; o estado só pinta a linha)
   const dragRef = useRef<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [dragId, setDragIdState] = useState<string | null>(null)
   const setDragId = (id: string | null) => { dragRef.current = id; setDragIdState(id) }
 
@@ -37,7 +38,9 @@ export default function CombatPanel({ state, isHost, selectedTokens, dispatch }:
 
   const byId = new Map(state.tokens.map(t => [t.id, t]))
   const cur = c.turn ? byId.get(c.turn) : null
-  const missing = selectedTokens.filter(id => !c.list.some(e => e.id === id))
+  // tokens que dá pra pôr no combate (B-16, entrar depois): mestre qualquer um; jogador só token de jogador (invocação)
+  const outside = state.tokens.filter(t => !c.list.some(e => e.id === t.id) && (isHost || t.kind === 'player'))
+  const missing = selectedTokens.filter(id => outside.some(t => t.id === id))
 
   const roll = (id: string) => {
     const t = byId.get(id)
@@ -101,7 +104,21 @@ export default function CombatPanel({ state, isHost, selectedTokens, dispatch }:
       ) : cur && cur.kind === 'player' ? (
         <button className="btn wide combat-next" onClick={() => send({ op: 'next', cur: cur.id })}>Terminar turno</button>
       ) : null}
-      {isHost && missing.length > 0 && (
+      {outside.length > 0 && (
+        <button className="btn wide ghost combat-add-open" aria-expanded={adding} onClick={() => setAdding(v => !v)}>+ Adicionar ao combate</button>
+      )}
+      {adding && outside.length > 0 && (
+        <ul className="combat-add-list">
+          {outside.map(t => (
+            <li key={t.id}>
+              <button className={`linkish ${t.kind === 'enemy' ? 'enemy' : ''}`} onClick={() => send({ op: 'add', id: t.id })}>
+                <span className="dot" style={{ background: t.color }} /> {t.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {missing.length > 0 && (
         <button className="btn wide ghost combat-add" onClick={() => missing.forEach(id => send({ op: 'add', id }))}>
           Somar {missing.length} selecionado{missing.length > 1 ? 's' : ''}
         </button>

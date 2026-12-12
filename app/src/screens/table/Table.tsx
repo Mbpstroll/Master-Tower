@@ -213,7 +213,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   }
   // "+ Token" abre o formulário; o token só entra na mesa no "Adicionar"
   const openNewToken = () => { setPicked([]); setNewTok(true) }
-  const addToken = async (init: TokenInit, image: File | null) => {
+  const addToken = async (init: TokenInit, image: File | null, joinCombat = false) => {
     let img: string | null = null
     if (image) {
       img = await upload('Enviando imagem…', () => uploadPortrait(rt, image))
@@ -221,6 +221,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     }
     const id = newId('t')
     dispatch({ type: 'addToken', id, init: { ...init, img } })
+    if (joinCombat) dispatch({ type: 'combat', c: { op: 'add', id } }) // token novo no meio do combate (B-16)
     setNewTok(false)
     setPicked([{ type: 'token', id }])
   }
@@ -304,7 +305,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       </aside>
 
       {newTok && isHost && state && (
-        <NewTokenForm defaults={tokenDefaults(state.tokens.length + 1)} canUpload={!!rt.assets} busy={busy}
+        <NewTokenForm combat={!!state.combat} defaults={tokenDefaults(state.tokens.length + 1)} canUpload={!!rt.assets} busy={busy}
           onAdd={addToken} onCancel={() => setNewTok(false)} />
       )}
       {token && !newTok && (

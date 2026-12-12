@@ -9,13 +9,15 @@ interface Props {
   defaults: TokenInit
   canUpload: boolean
   busy: string | null
-  onAdd: (init: TokenInit, image: File | null) => void
+  onAdd: (init: TokenInit, image: File | null, joinCombat: boolean) => void
+  combat?: boolean // tem combate rolando (B-16): mostra "Entrar no combate", marcado
   onCancel: () => void
 }
 
 const toInt = (v: string, lo: number) => Math.max(lo, Math.min(9999, Math.round(+v || lo)))
 
-export default function NewTokenForm({ defaults, canUpload, busy, onAdd, onCancel }: Props) {
+export default function NewTokenForm({ defaults, canUpload, busy, onAdd, onCancel, combat = false }: Props) {
+  const [join, setJoin] = useState(true)
   const [f, setF] = useState(defaults)
   // vida e mana como texto enquanto digita; vira número só no Adicionar
   const [hp, setHp] = useState(String(defaults.hpMax))
@@ -62,9 +64,12 @@ export default function NewTokenForm({ defaults, canUpload, busy, onAdd, onCance
             onClick={() => set({ color: c })} aria-label={`Cor ${c}`} />
         ))}
       </div>
+      {combat && (
+        <label className="nt-combat"><input type="checkbox" checked={join} onChange={e => setJoin(e.target.checked)} /> Entrar no combate</label>
+      )}
       <div className="nt-actions">
         <button className="btn" onClick={onCancel}>Cancelar</button>
-        <button className="btn primary" disabled={!!busy || !f.name.trim()} onClick={() => onAdd({ ...f, hpMax: toInt(hp, 1), mpMax: toInt(mp, 1) }, image)}>{busy ? busy : 'Adicionar'}</button>
+        <button className="btn primary" disabled={!!busy || !f.name.trim()} onClick={() => onAdd({ ...f, hpMax: toInt(hp, 1), mpMax: toInt(mp, 1) }, image, combat && join)}>{busy ? busy : 'Adicionar'}</button>
       </div>
     </aside>
   )

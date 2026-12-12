@@ -38,9 +38,10 @@ export function canDo(role: Role, action: Action, state: TableState | null): boo
   if (action.type === 'combat') {
     const c = action.c, cb = state?.combat
     if (!cb) return false
-    if (c.op === 'fixed') {
+    if (c.op === 'fixed' || c.op === 'add') {
       const t = state?.tokens.find(it => it.id === c.id)
-      return !!t && !isEnemy(t) && cb.list.some(e => e.id === t.id)
+      // add: jogador põe token de jogador (invocação); inimigo só o mestre
+      return !!t && !isEnemy(t) && (c.op === 'add' || cb.list.some(e => e.id === t.id))
     }
     // passar a vez: só quando a vez é de um token de jogador (não existe dono de token)
     if (c.op === 'next') {
