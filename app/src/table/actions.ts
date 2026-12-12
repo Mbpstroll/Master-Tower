@@ -7,6 +7,7 @@ import { nearestFree } from './grid'
 import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import { applySheetOp } from '../sheet/ops'
+import { applyCombat, dropFromCombat, setInit } from './combat'
 import type { Action, RollLogEntry, TableState, MsgLogEntry } from './types'
 
 // desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
@@ -54,7 +55,9 @@ export function applyAction(s: TableState, a: Action): TableState {
       if (a.kind === 'asset') return { ...s, assets: s.assets.filter(it => it.id !== a.id) }
       // a ficha sai junto com o token
       const { [a.id]: _gone, ...sheets } = s.sheets ?? {}
-      return { ...s, tokens: s.tokens.filter(t => t.id !== a.id), sheets }
+      // e sai da lista de iniciativa (se era a vez dele, passa pro próximo)
+      const combat = s.combat ? dropFromCombat(s.combat, a.id) : null
+      return { ...s, tokens: s.tokens.filter(t => t.id !== a.id), sheets, combat }
     }
     case 'sheet': {
       // só token de jogador tem ficha; a ficha nasce na primeira mudança
@@ -70,8 +73,12 @@ export function applyAction(s: TableState, a: Action): TableState {
       if (!('results' in a) || !Array.isArray(a.results)) return s
       const entry: RollLogEntry = { kind: 'roll', id: a.rid || String(a.at), nick: a.nick ?? 'Sem nome', dice: a.dice, bonus: a.bonus, results: a.results, total: a.total, at: a.at,
         ...(a.label ? { label: a.label } : {}), ...(a.target ? { target: a.target } : {}) }
-      return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG) }
+      // rolagem de iniciativa (B-16): o total vira o valor do token na lista
+      const combat = a.init && s.combat ? setInit(s.combat, a.init, a.total) : s.combat
+      return { ...s, log: [...(s.log || []), entry].slice(-MAX_LOG), combat }
     }
+    case 'combat':
+      return applyCombat(s, a.c)
     case 'say': {
       // mensagem de texto (B-22): só entra já carimbada pelo mestre (at); repetida não entra de novo
       const text = a.text.trim().slice(0, MAX_MSG)

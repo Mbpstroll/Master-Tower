@@ -66,6 +66,7 @@ interface Props {
   pings: PingView[]
   strokes: StrokeView[] // desenhos salvos e ao vivo (B-28)
   areas: AreaView[] // áreas salvas e sendo puxadas (B-29)
+  turnId: string | null // token da vez no combate (B-16): ganha o anel azul
 }
 
 // botões do mouse da câmera.
@@ -74,7 +75,7 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -163,7 +164,7 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
           {...dragOf('a', a.id)} />
       ))}
       {tokens.map(t => (
-        <Token key={t.id} t={t} selected={selKeys.has(`t:${t.id}`)} {...common}
+        <Token key={t.id} t={t} selected={selKeys.has(`t:${t.id}`)} turn={t.id === turnId} {...common}
           canDrag
           onSelect={shift => onPick({ type: 'token', id: t.id }, shift)}
           {...dragOf('t', t.id)} />

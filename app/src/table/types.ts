@@ -113,6 +113,24 @@ export type MusicOp =
   | { op: 'stop' } // tira a música
 export interface MusicAction { type: 'music'; m: MusicOp; by?: string; at?: number }
 
+// turnos e iniciativa (B-16): lista na ordem da vez, valor de iniciativa de cada um (null = ainda não rolou)
+// turn = id do token da vez (null = rolando a iniciativa, antes da primeira vez); round começa em 1
+export interface CombatEntry { id: string; init: number | null }
+export interface Combat { round: number; turn: string | null; list: CombatEntry[] }
+// cur (next/prev) = de quem era a vez pra quem clicou; o mestre ignora o pedido se a vez já mudou
+export type CombatOp =
+  | { op: 'start'; ids: string[] } // só mestre
+  | { op: 'end' } // só mestre
+  | { op: 'add'; id: string } // só mestre
+  | { op: 'remove'; id: string } // só mestre
+  | { op: 'set'; id: string; value: number | null } // só mestre (valor digitado)
+  | { op: 'fixed'; id: string } // valor direto da ficha, sem rolar (Call of Cthulhu: DES)
+  | { op: 'order'; ids: string[] } // só mestre (arrastou)
+  | { op: 'next'; cur: string } // mestre, ou jogador na vez de um token de jogador
+  | { op: 'prev'; cur: string } // só mestre
+  | { op: 'goto'; id: string } // só mestre
+export interface CombatAction { type: 'combat'; c: CombatOp }
+
 export interface TableState {
   v: number // versão do formato (STATE_VERSION)
   rev: number // número da mudança, sobe a cada ação aplicada pelo mestre
@@ -127,6 +145,7 @@ export interface TableState {
   strokes: Stroke[] // desenhos (B-28): até MAX_STROKES_EACH por pessoa (o mais antigo dela sai) e MAX_STROKES na mesa
   areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
   music: Music | null // música tocando (B-04)
+  combat: Combat | null // combate com ordem de iniciativa (B-16)
 }
 
 // ---- ações (toda mudança na mesa) ----
@@ -144,6 +163,7 @@ export interface RollRequest {
   bonus: number
   label?: string // rolagem da ficha (B-02 b)
   target?: number // alvo do teste (Call of Cthulhu)
+  init?: string // rolagem de iniciativa (B-16): id do token; o total vira o valor dele na lista
 }
 // rolagem já sorteada pelo mestre (table/dice.ts resolveRoll)
 export interface ResolvedRoll extends RollRequest {
@@ -173,6 +193,7 @@ export type Action =
   | { type: 'removeArea'; id: string }
   | SayAction
   | MusicAction
+  | CombatAction
 
 // mensagem de texto (B-22): o jogador manda id e texto; nick e at são do mestre
 export interface SayAction { type: 'say'; id: string; text: string; nick?: string; at?: number }
@@ -180,7 +201,7 @@ export interface SayAction { type: 'say'; id: string; text: string; nick?: strin
 export type ActionType = Action['type']
 
 // ações que um jogador pode pedir (o resto é só do mestre)
-export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' | DrawActionType }> | RollRequest | SayAction | MusicAction
+export type PlayerAction = Extract<Action, { type: 'moveToken' | 'patchToken' | 'sheet' | DrawActionType }> | RollRequest | SayAction | MusicAction | CombatAction
 // desenho e área: qualquer um faz (inclusive apagar o dos outros); "Limpar tudo" é só do mestre
 export type DrawActionType = 'addStroke' | 'eraseStroke' | 'addArea' | 'removeArea'
 export type DrawAction = Extract<Action, { type: DrawActionType }>

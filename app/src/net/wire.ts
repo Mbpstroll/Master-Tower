@@ -7,17 +7,18 @@ import type { PlayerTopic, WireMessages } from './types'
 type Wire = { [K in PlayerTopic]: [K, WireMessages[K]] }[PlayerTopic]
 
 // tópicos em que o jogador pede ações ao mestre
-export const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw', 'say', 'music']
+export const PLAYER_TOPICS: readonly PlayerTopic[] = ['move', 'patch', 'roll', 'sheet', 'draw', 'say', 'music', 'turn']
 
 // ação -> mensagem que o jogador manda
 export const toWire = (a: Action): Wire | null => {
   if (a.type === 'moveToken') return ['move', { id: a.id, ...a.pos }]
   if (a.type === 'patchToken') return ['patch', { id: a.id, patch: a.patch }]
-  if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus, label: a.label, target: a.target }]
+  if (a.type === 'roll') return ['roll', { rid: a.rid, nick: a.nick ?? '', dice: a.dice, bonus: a.bonus, label: a.label, target: a.target, init: a.init }]
   if (a.type === 'sheet') return ['sheet', { tokenId: a.tokenId, op: a.op }]
   if (a.type === 'addStroke' || a.type === 'eraseStroke' || a.type === 'addArea' || a.type === 'removeArea') return ['draw', a]
   if (a.type === 'say') return ['say', { id: a.id, text: a.text }]
   if (a.type === 'music') return ['music', { m: a.m }]
+  if (a.type === 'combat') return ['turn', { c: a.c }]
   return null
 }
 // mensagem que chegou -> ação. Vem sem garantia nenhuma: só monta o formato e deixa o cleanAction (Zod) conferir
@@ -28,6 +29,7 @@ export const fromWire = (topic: PlayerTopic, d: unknown): unknown => {
   if (topic === 'sheet') return { type: 'sheet', tokenId: o.tokenId, op: o.op }
   if (topic === 'say') return { type: 'say', id: o.id, text: o.text }
   if (topic === 'music') return { type: 'music', m: o.m }
+  if (topic === 'turn') return { type: 'combat', c: o.c }
   // desenho: o tipo vem junto, mas só os quatro de jogador passam (o Zod confere; 'clearStrokes' não é de jogador)
   if (topic === 'draw') return ['addStroke', 'eraseStroke', 'addArea', 'removeArea'].includes(o.type as string) ? o : null
   return { ...o, type: 'roll' }

@@ -1,0 +1,19 @@
+/* Combate (B-16): seção do painel da esquerda e faixa de quem é a vez */
+.combat .init-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.combat .init-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; border: 1px solid transparent; }
+.combat .init-row.now { border-color: rgba(120, 220, 255, 0.7); background: rgba(120, 220, 255, 0.1); }
+.combat .init-row.dragging { opacity: 0.45; }
+.combat .init-row.enemy .iname { color: #ffb3a8; }
+.combat .grip { color: var(--dim); cursor: grab; font-size: 11px; letter-spacing: -2px; }
+.combat .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.combat .iname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.combat .linkish { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.combat .linkish:hover { text-decoration: underline; }
+.combat .init-val { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+.combat input.init-val { padding: 2px 4px; }
+.combat .combat-actions { margin-bottom: 6px; }
+.turn-banner { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px;
+  font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid rgba(120, 220, 255, 0.7); border-radius: 99px; padding: 5px 14px; white-space: nowrap; }
+.turn-banner.enemy { border-color: rgba(255, 120, 100, 0.75); }
+.turn-banner .round { color: var(--dim); font-size: 13px; }
+@media (max-width: 760px) { .turn-banner { top: 50px; font-size: 14px; } }

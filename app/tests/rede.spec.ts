@@ -421,3 +421,34 @@ test('música na conexão direta (B-04)', async ({ browser }) => {
   check('direta: sem erros de JavaScript', !H.errors.length && !P.errors.length, [...H.errors, ...P.errors].join('; '))
   await P.ctx.close(); await H.ctx.close()
 })
+
+test('combate na conexão direta (B-16)', async ({ browser }) => {
+  const H = await openDirect(browser)
+  const host = H.page
+  await host.fill('.field input', 'Mestre')
+  await host.click('text=Criar mesa nova')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  const P = await openDirect(browser, '#' + code)
+  const player = P.page
+  await joinAs(player, 'Ana')
+  await player.waitForSelector('.tag', { timeout: 20000 })
+  const banner = (p: Page) => p.locator('.turn-banner')
+  const row = (p: Page, name: string) => p.locator('.combat .init-row', { has: p.locator('.iname', { hasText: new RegExp(`^${name}$`) }) })
+
+  await host.locator('.combat-start').click()
+  check('direta: combate chega no jogador', await until(async () => (await banner(player).count()) === 1 && (await player.locator('.combat .init-row').count()) === 6))
+  await row(player, 'Kira').locator('.init-roll').click()
+  check('direta: iniciativa rolada pelo jogador chega no mestre', await until(async () => /\d/.test(await row(host, 'Kira').locator('.init-val').inputValue())))
+  const kira = Number(await row(host, 'Kira').locator('.init-val').inputValue())
+  check('direta: mesmo valor nas duas telas', (await row(player, 'Kira').locator('.init-val').innerText()) === String(kira), `${kira}`)
+  await row(host, 'Kira').locator('.iname').click() // mestre passa a vez direto pra Kira
+  check('direta: vez da Kira no jogador', await until(async () => (await textOf(banner(player).locator('.who'))) === 'Vez de Kira'))
+  await banner(player).locator('.turn-end').click()
+  check('direta: jogador termina o turno e o mestre vê a vez mudar', await until(async () => !(await textOf(banner(host).locator('.who'))).includes('Kira')), await textOf(banner(host)))
+  await host.locator('.combat-end').click()
+  check('direta: encerrar chega no jogador', await until(async () => (await banner(player).count()) === 0))
+  const errors = [...H.errors, ...P.errors]
+  check('direta: sem erros de JavaScript (combate)', !errors.length, errors.join('; '))
+  for (const c of [H.ctx, P.ctx]) await c.close()
+})

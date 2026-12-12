@@ -7,9 +7,11 @@
 // Desenho e área (B-28, B-29): qualquer um desenha, apaga qualquer traço e cria/remove qualquer área; "Limpar tudo" só o mestre.
 // Música (B-04): qualquer um toca, pausa, pula, troca, liga a repetição e tira, inclusive a dos outros;
 // arquivo de áudio só o mestre coloca (o jogador só por link do YouTube).
+// Combate (B-16): o mestre monta, ordena e encerra; o jogador rola a iniciativa de token de jogador e passa a vez
+// quando ela é de um token de jogador.
 import type { Action, ActionType, PlayerAction, Role, TableState, Token } from './types'
 
-const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll', 'sheet', 'addStroke', 'eraseStroke', 'addArea', 'removeArea', 'say', 'music'])
+const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll', 'sheet', 'addStroke', 'eraseStroke', 'addArea', 'removeArea', 'say', 'music', 'combat'])
 
 export const isEnemy = (t: Pick<Token, 'kind'> | undefined | null) => t?.kind === 'enemy'
 
@@ -28,5 +30,24 @@ export function canDo(role: Role, action: Action, state: TableState | null): boo
     if (!t || isEnemy(t)) return false
   }
   if (action.type === 'music' && action.m.op === 'set' && action.m.src.kind === 'file') return false
+  // iniciativa (B-16): o jogador rola e pega a DES só de token de jogador que está no combate
+  if (action.type === 'roll' && action.init) {
+    const t = state?.tokens.find(it => it.id === action.init)
+    if (!t || isEnemy(t) || !state?.combat?.list.some(e => e.id === t.id)) return false
+  }
+  if (action.type === 'combat') {
+    const c = action.c, cb = state?.combat
+    if (!cb) return false
+    if (c.op === 'fixed') {
+      const t = state?.tokens.find(it => it.id === c.id)
+      return !!t && !isEnemy(t) && cb.list.some(e => e.id === t.id)
+    }
+    // passar a vez: só quando a vez é de um token de jogador (não existe dono de token)
+    if (c.op === 'next') {
+      const t = cb.turn ? state?.tokens.find(it => it.id === cb.turn) : null
+      return !!t && !isEnemy(t)
+    }
+    return false
+  }
   return true
 }

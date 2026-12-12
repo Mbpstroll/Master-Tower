@@ -17,6 +17,7 @@ import { uploadAudio, uploadGlb, uploadMapImage, uploadPortrait } from '../../as
 import { useMusic } from './useMusic'
 import { parseYouTube } from '../../music/youtube'
 import MusicPanel from '../../ui/MusicPanel'
+import CombatPanel, { TurnBanner } from '../../ui/CombatPanel'
 import { useLivePositions } from './useLivePositions'
 import TokenLabels from '../../ui/TokenLabels'
 import PeopleList from '../../ui/PeopleList'
@@ -255,10 +256,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
       <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
-        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-live={draw.liveCount}>
+        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''}>
       <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
@@ -272,6 +273,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         connected={session.connected} gaveUp={session.gaveUp} isHost={isHost} rev={session.rev} onReconnect={() => session.reconnect()}
         music={music && mv.status !== 'ended' && mv.status !== 'none' ? { title: mv.title || music.name, by: music.by, blocked: mv.blocked, unlock: mv.unlock } : null}
         say={say} />
+
+      <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
       {!narrow && <Toolbar tool={tool} setTool={setTool} isHost={isHost} />}
       {!narrow && <ToolOptions tool={tool} isHost={isHost} shape={draw.shape} setShape={draw.setShape} angle={draw.angle} setAngle={draw.setAngle}
@@ -294,6 +297,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onSeek={s => sendMusic({ op: 'seek', pos: s })}
           onLoop={on => sendMusic({ op: 'loop', on, pos: musicAt() })}
           onStop={() => sendMusic({ op: 'stop' })} />
+        <CombatPanel state={state} isHost={isHost} selectedTokens={selected.filter(p => p.type === 'token').map(p => p.id)} dispatch={dispatch} />
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? rp.lookHere : undefined} />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>

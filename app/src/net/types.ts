@@ -1,6 +1,6 @@
 // Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
 // e das mensagens que passam pela sala entre mestre e jogadores.
-import type { Action, AreaShape, DrawAction, MusicOp, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
+import type { Action, AreaShape, CombatOp, DrawAction, MusicOp, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
 import type { SheetOp } from '../sheet/types'
 
 // ---- presença (o que cada pessoa anuncia sobre si) ----
@@ -106,11 +106,12 @@ export interface Runtime {
 export interface WireMessages {
   move: { id: string } & Pos // jogador -> mestre: mover token
   patch: { id: string; patch: TokenPatch } // jogador -> mestre: editar token
-  roll: { rid: string; nick: string; dice: DieSides[]; bonus: number; label?: string; target?: number } // jogador -> mestre: pedido de rolagem
+  roll: { rid: string; nick: string; dice: DieSides[]; bonus: number; label?: string; target?: number; init?: string } // jogador -> mestre: pedido de rolagem
   sheet: { tokenId: string; op: SheetOp } // jogador -> mestre: mudança na ficha
   say: { id: string; text: string } // jogador -> mestre: mensagem de texto do chat (B-22)
   draw: DrawAction // jogador -> mestre: desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
   music: { m: MusicOp } // jogador -> mestre: música (B-04); o mestre carimba hora e nome
+  turn: { c: CombatOp } // jogador -> mestre: combate (B-16): DES da ficha e passar a vez
   // acerto de relógio (B-04): o jogador pergunta a hora (q = id da pergunta, t = relógio dele), o mestre responde com h = relógio dele
   time: { q: string; t: number } // jogador -> mestre
   clock: { q: string; t: number; h: number } // mestre -> todos (só quem fez a pergunta usa)
@@ -122,7 +123,7 @@ export interface WireMessages {
   look: { p: [number, number, number]; t: [number, number, number] } // mestre -> todos: câmera (posição e alvo)
 }
 export type FxTopic = 'ping' | 'look'
-export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music'
+export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music' | 'turn'
 
 // o que fica salvo no banco em 'mesas/<código>'
 export type SavedTable = TableState

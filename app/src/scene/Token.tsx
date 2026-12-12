@@ -25,9 +25,10 @@ function usePortrait(t: TokenData) {
 interface Props extends DragProps {
   t: TokenData
   selected: boolean
+  turn: boolean // é a vez dele no combate (B-16)
 }
 
-export default function Token({ t, selected, ...dragProps }: Props) {
+export default function Token({ t, selected, turn, ...dragProps }: Props) {
   const tex = usePortrait(t)
   return (
     <Draggable item={t} {...dragProps}>
@@ -42,6 +43,7 @@ export default function Token({ t, selected, ...dragProps }: Props) {
         </mesh>
       </Billboard>
       {selected && <SelectRing />}
+      {turn && <SelectRing r={0.7} color="#78dcff" />}
     </Draggable>
   )
 }

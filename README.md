@@ -54,6 +54,7 @@ app/
       validate.ts        conferência (Zod) do que chega dos jogadores e do estado completo que chega do mestre
       permissions.ts     quem pode fazer o quê
       dice.ts            dados: sorteio (só o mestre), fórmula, limites
+      combat.ts          turnos e iniciativa (B-16): ordem, vez, rodada e como cada sistema tira a iniciativa
     net/                 rede trocável
       types.ts           formato dos transportes e das mensagens da sala
       useSession.ts      entrar, sair, sincronizar; dispatch(ação)

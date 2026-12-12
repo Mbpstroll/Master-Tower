@@ -9,6 +9,7 @@ import { MAX_DICE, MAX_BONUS, MAX_LOG, MAX_MSG, isDieSides } from './dice'
 import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
 import { isSystemId, type SystemId } from '../system'
 import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions'
+import { MAX_COMBAT } from './combat'
 import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
 
 const clamp = (lo: number, hi: number) => z.number().transform(n => Math.max(lo, Math.min(hi, n)))
@@ -46,6 +47,7 @@ const RollSchema = z.object({
   bonus: z.number().nullish().transform(v => Math.round(Math.max(-MAX_BONUS, Math.min(MAX_BONUS, v ?? 0)))),
   label: z.string().optional().catch(undefined).transform(s => (s ? s.trim().slice(0, 80) || undefined : undefined)),
   target: z.number().int().min(1).max(9999).optional().catch(undefined),
+  init: Id.optional().catch(undefined), // rolagem de iniciativa (B-16)
 })
 
 const SheetSchema = z.object({ type: z.literal('sheet'), tokenId: Id, op: SheetOpSchema })
@@ -100,8 +102,14 @@ const MusicOpSchema = z.discriminatedUnion('op', [
 // by e at do jogador são descartados: o mestre preenche
 const MusicActionSchema = z.object({ type: z.literal('music'), m: MusicOpSchema })
 
+// ---- combate (B-16): o jogador só pede a DES da ficha (Call of Cthulhu) e passa a vez ----
+const CombatPlayerSchema = z.object({ type: z.literal('combat'), c: z.discriminatedUnion('op', [
+  z.object({ op: z.literal('fixed'), id: Id }),
+  z.object({ op: z.literal('next'), cur: z.string().max(64) }),
+]) })
+
 export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema,
-  AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema, SaySchema, MusicActionSchema])
+  AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema, SaySchema, MusicActionSchema, CombatPlayerSchema])
 
 // Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida)
 export function cleanAction(a: unknown): PlayerAction | null {
@@ -147,6 +155,8 @@ export const TableStateSchema = z.object({
     o: z.object({ x: Num, y: Num, z: Num }), dir: Num, size: Num, angle: Num })).max(MAX_AREAS).default([]),
   // mestre de antes do B-04 não manda: sem música
   music: z.object({ src: MusicSrcSchema, name: Str(80), by: Str(30), playing: z.boolean(), pos: Num, at: Num, loop: z.boolean() }).nullable().default(null),
+  // mestre de antes do B-16 não manda: sem combate
+  combat: z.object({ round: Num, turn: Id.nullable(), list: z.array(z.object({ id: Id, init: Num.nullable() })).max(MAX_COMBAT) }).nullable().default(null),
 })
 
 // Estado vindo do mestre: devolve o estado conferido ou null (e avisa no console por quê)
