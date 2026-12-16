@@ -97,7 +97,8 @@ export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir
 export interface WallEdge { d: 'x' | 'z'; x: number; z: number } // 1 quadrado de parede
 export interface WallSpan extends WallEdge { len: number }
 // y = altura do mapa onde foi desenhada (em cima de um bloco de chão, ela sobe na hora de usar: raiseWalls); h = altura da parede (ver table/walls.ts)
-export interface Wall extends WallSpan { y: number; h: number; color: string }
+// foot = quanto ela desce abaixo de y pra chegar no chão mais baixo em volta: só nas erguidas, não fica guardado
+export interface Wall extends WallSpan { y: number; h: number; color: string; foot?: number }
 // variação da porta (B-55): dupla (2 quadrados), de metal, cor da folha e trancada
 export interface DoorLook { wide: boolean; metal: boolean; color: string; locked: boolean }
 // porta ou janela num quadrado de parede (ver table/openings.ts); open e o DoorLook só valem pra porta

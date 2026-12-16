@@ -148,7 +148,7 @@ export default function Walls({ walls, openings, view, pickRef, shakeRef }: { wa
       const cut = (r: Run) => height.current.get(r.key) ?? r.w.h
       for (const r of runs) {
         const { w } = r, z = w.d === 'z', from = z ? w.z : w.x
-        b.min.set(z ? w.x - r.half : r.a0, w.y, z ? r.a0 : w.z - r.half)
+        b.min.set(z ? w.x - r.half : r.a0, w.y - (w.foot ?? 0), z ? r.a0 : w.z - r.half)
         b.max.set(z ? w.x + r.half : r.a1, w.y + cut(r), z ? r.a1 : w.z + r.half)
         test(() => {
           const at = Math.max(from, Math.min(from + w.len - 1, Math.floor(z ? hit.z : hit.x)))
@@ -217,10 +217,10 @@ export function BuildPreview({ b, walls }: { b: BuildView; walls: Wall[] }) {
 }
 
 function Bar({ r, color, opacity, grow = 0 }: { r: Run; color: string; opacity: number; grow?: number }) {
-  const { w } = r, long = r.a1 - r.a0 + grow, wide = r.half * 2 + grow, mid = (r.a0 + r.a1) / 2
+  const { w } = r, long = r.a1 - r.a0 + grow, wide = r.half * 2 + grow, mid = (r.a0 + r.a1) / 2, foot = w.foot ?? 0
   return (
-    <mesh geometry={box} raycast={noRay} position={[w.d === 'x' ? mid : w.x, w.y + w.h / 2, w.d === 'x' ? w.z : mid]}
-      scale={w.d === 'x' ? [long, w.h + grow, wide] : [wide, w.h + grow, long]}>
+    <mesh geometry={box} raycast={noRay} position={[w.d === 'x' ? mid : w.x, w.y + (w.h - foot) / 2, w.d === 'x' ? w.z : mid]}
+      scale={w.d === 'x' ? [long, w.h + foot + grow, wide] : [wide, w.h + foot + grow, long]}>
       <meshStandardMaterial color={color} transparent opacity={opacity} roughness={0.95} depthWrite={false} />
     </mesh>
   )

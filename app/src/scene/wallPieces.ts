@@ -25,7 +25,9 @@ export function toRuns(walls: Wall[]): Run[] {
   return walls.map(w => {
     // nos cantos a parede 'z' fica um fio menor que a 'x': duas faces no mesmo lugar piscariam
     const half = w.d === 'x' ? T / 2 : T / 2 - 0.002, from = w.d === 'x' ? w.x : w.z
-    return { key: wallKey(w), w, half, a0: from - (ends.has(wallKey(w)) ? 0 : half), a1: from + w.len + (starts.has(end(w)) ? 0 : half) }
+    // com pé, passa um fio da linha também no meio: a ponta ficaria no mesmo lugar da lateral do bloco de chão
+    const gap = w.foot ? 0.004 : 0
+    return { key: wallKey(w), w, half, a0: from - (ends.has(wallKey(w)) ? gap : half), a1: from + w.len + (starts.has(end(w)) ? gap : half) }
   })
 }
 
@@ -80,20 +82,21 @@ export function toPieces(runs: Run[], openings: readonly Opening[]): Piece[] {
   // quadrado -> peça e qual metade dela é (a dupla pode pegar dois trechos, se as cores da parede forem diferentes)
   const byCell = new Map(openings.flatMap(o => openingCells(o).map((c, part) => [wallKey(c), { o, part }] as const)))
   return runs.flatMap((r, run) => {
-    const { w } = r, from = along(w), out: Piece[] = []
+    const { w } = r, from = along(w), foot = -(w.foot ?? 0), out: Piece[] = []
     const solid = (a0: number, a1: number, b: number, t: number) => { if (a1 - a0 > 0.001) out.push({ run, a0, a1, n0: -r.half, n1: r.half, b, t, color: w.color }) }
     let a = r.a0
     for (let at = from; byCell.size && at < from + w.len; at++) {
       const hit = byCell.get(wallKey(w.d === 'x' ? { d: 'x', x: at, z: w.z } : { d: 'z', x: w.x, z: at }))
       if (!hit) continue
       const { o, part } = hit, s = at + (part ? 0 : SIDE), e = at + 1 - (o.wide && !part ? 0 : SIDE)
-      solid(a, s, 0, w.h)
-      if (o.kind === 'window') solid(s, e, 0, WIN_SILL)
+      solid(a, s, foot, w.h)
+      if (o.kind === 'window') solid(s, e, foot, WIN_SILL)
+      else if (foot) solid(s, e, foot, 0)
       solid(s, e, o.kind === 'door' ? doorTop(w.h) : Math.min(WIN_TOP, w.h - LINTEL), w.h)
       if (!part) out.push(...openingPieces(run, o, w.h))
       a = e
     }
-    solid(a, r.a1, 0, w.h)
+    solid(a, r.a1, foot, w.h)
     return out
   })
 }

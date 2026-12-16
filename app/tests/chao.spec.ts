@@ -21,6 +21,8 @@ const F = (x: number, z: number, w: number, l: number, h = 1, color = '#8c8276')
 const W = (d: 'x' | 'z', x: number, z: number, len: number, o: Partial<Wall> = {}): Wall => ({ d, x, z, len, y: 0, h: 1.6, color: '#8c8276', ...o })
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+const CLIMB = [F(-4, -4, 2, 4), F(-2, -4, 2, 3, 0.5), F(0, -4, 4, 1, 2), F(1, -3, 3, 1, 2), F(2, -2, 2, 1, 2), F(0, -1, 4, 1, 1)]
+
 test('chão: regras (sem navegador)', () => {
   let f = addFloors([], [F(0, 0, 6, 4)])
   check('plataforma vira um item só', same(f, [F(0, 0, 6, 4)]), JSON.stringify(f))
@@ -42,6 +44,10 @@ test('chão: regras (sem navegador)', () => {
   const ws = [W('x', -2, 0, 8)], up = raiseWalls(ws, [F(0, 0, 4, 2, 1.5)])
   check('na beirada a parede sobe só naquele pedaço', same(up.map(w => [w.x, w.len, w.y]), [[-2, 2, 0], [0, 4, 1.5], [4, 2, 0]]), JSON.stringify(up))
   check('vale pelos dois lados da linha, nas duas direções', raiseWalls(ws, [F(0, -2, 4, 2, 1.5)])[1].y === 1.5 && raiseWalls([W('z', 0, 0, 2)], [F(-1, 0, 1, 2)])[0].y === 1 && raiseWalls([W('z', 0, 0, 2)], [F(0, 0, 1, 2)])[0].y === 1)
+  // mesa do Miguel (16/12): uma parede só, do chão até um bloco mais alto que ela. Sem pé, sobrava um vão no meio
+  const climb = raiseWalls([W('x', -6, -2, 9)], CLIMB)
+  check('parede que sobe nos blocos desce até o chão mais baixo em volta', same(climb.map(w => [w.x, w.len, w.y, w.foot]), [[-6, 2, 0, 0], [-4, 1, 1, 1], [-3, 1, 1, 0.5], [-2, 1, 0.5, 0], [-1, 1, 0.5, 0.5], [0, 1, 0, 0], [1, 2, 2, 2]]), JSON.stringify(climb))
+  check('nenhum vão entre um pedaço e o vizinho', climb.every((w, i) => !i || Math.max(w.y - (w.foot ?? 0), climb[i - 1].y - (climb[i - 1].foot ?? 0)) < Math.min(w.y + w.h, climb[i - 1].y + climb[i - 1].h)))
   check('entre dois níveis fica no mais alto', raiseWalls([W('x', 0, 0, 1)], [F(0, 0, 1, 1, 2), F(0, -1, 1, 1, 1)])[0].y === 2)
   check('mapa mais alto que o chão continua valendo', raiseWalls([W('x', 0, 0, 1, { y: 2.5 })], [F(0, 0, 1, 1, 1)])[0].y === 2.5)
 
@@ -228,5 +234,26 @@ test('chão: mesa cheia continua leve (B-54)', async ({ browser }) => {
   check('1600 quadrados diferentes somam no máximo 3 desenhos na placa de vídeo', full.calls - empty.calls <= 3, `${empty.calls} -> ${full.calls}, ${full.triangles} triângulos`)
   await host.screenshot({ path: path.join(OUT, 'chao_cheio.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('chão: parede que sobe nos blocos (mesa do Miguel)', async ({ browser }) => {
+  const { ctx, host, code, errors } = await openPair(browser)
+  await until(async () => !!(await savedState(host)))
+  const door = { d: 'x' as const, x: -3, z: -2, kind: 'door' as const, open: false, ...PLAIN }
+  const s = { ...defaultState(), walls: [W('x', -6, -2, 9)], openings: [door], floors: CLIMB, rev: 5000 }
+  await host.evaluate(([k, v]) => localStorage.setItem(k, v), ['mesa-db:mesas/' + code, JSON.stringify(s)])
+  await host.reload()
+  await host.click('text=Retomar mesa')
+  await host.waitForSelector('.tag')
+  await until(async () => (await cells(host)) === floorCells(CLIMB))
+  await host.mouse.move(660, 400)
+  for (let k = 0; k < 8; k++) { await host.mouse.wheel(0, -240); await host.waitForTimeout(60) }
+  await host.waitForTimeout(800) // fixa de propósito: a câmera para antes do print
+  await host.screenshot({ path: path.join(OUT, 'chao_subindo.png') })
+  await host.mouse.move(660, 400); await host.mouse.down({ button: 'middle' }); await host.mouse.move(300, 400, { steps: 8 }); await host.mouse.up({ button: 'middle' })
+  await host.waitForTimeout(800) // fixa de propósito: a câmera para antes do print
+  await host.screenshot({ path: path.join(OUT, 'chao_subindo_tras.png') })
+  check('parede subindo nos blocos: sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

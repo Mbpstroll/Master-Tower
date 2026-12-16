@@ -10,7 +10,7 @@ export const MAX_WALL_CELLS = 600 // soma dos quadrados de parede na mesa
 export const MAX_WALL_COORD = 100
 export const WALL_COLORS = ['#8c8276', '#5c544b', '#7a5236', '#8f4a3a', '#d8cfbd', '#4c5a66']
 
-type Cell = Pick<Wall, 'y' | 'h' | 'color'>
+type Cell = Pick<Wall, 'y' | 'h' | 'color' | 'foot'>
 const r2 = (n: number) => Math.round(n * 100) / 100
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 export const clampWallH = (h: number) => r2(clamp(Number.isFinite(h) ? h : WALL_MAX_H, WALL_MIN_H, WALL_MAX_H))
@@ -28,7 +28,7 @@ function split(walls: readonly Wall[]): Map<string, Wall> {
   return out
 }
 
-const same = (a: Cell, b: Cell) => a.y === b.y && a.h === b.h && a.color === b.color
+const same = (a: Cell, b: Cell) => a.y === b.y && a.h === b.h && a.color === b.color && a.foot === b.foot
 
 // junta pedaços vizinhos iguais na mesma linha. A ordem é sempre a mesma, então mestre e jogador chegam na mesma lista
 export function joinWalls(cells: Iterable<Wall>): Wall[] {
@@ -67,8 +67,14 @@ export function eraseWalls(walls: Wall[], spans: readonly WallSpan[]): Wall[] {
 // A mesa guarda só a altura do mapa, então tirar o chão devolve a parede pro lugar
 export function raiseWalls(walls: Wall[], floors: readonly Floor[]): Wall[] {
   if (!floors.length || !walls.length) return walls
-  const at = floorHeights(floors), h = (x: number, z: number) => at.get(cellKey(x, z)) ?? -Infinity
-  return joinWalls([...split(walls).values()].map(c => ({ ...c, y: Math.max(c.y, h(c.x, c.z), c.d === 'x' ? h(c.x, c.z - 1) : h(c.x - 1, c.z)) })))
+  const at = floorHeights(floors)
+  return joinWalls([...split(walls).values()].map(c => {
+    // os dois quadrados do lado da parede, i quadrados adiante na linha dela
+    const sides = (i: number) => (c.d === 'x' ? [[c.x + i, c.z], [c.x + i, c.z - 1]] : [[c.x, c.z + i], [c.x - 1, c.z + i]]).map(([x, z]) => Math.max(c.y, at.get(cellKey(x, z)) ?? -Infinity))
+    const y = Math.max(...sides(0))
+    // o pé vai até o mais baixo, contando o quadrado antes e o depois: senão sobra um vão onde o chão muda de altura
+    return { ...c, y, foot: r2(y - Math.min(...sides(-1), ...sides(0), ...sides(1))) }
+  }))
 }
 
 // arrasto de um cruzamento da grade até o mouse: linha reta na direção em que o mouse foi mais longe (null = menos de 1 quadrado)
