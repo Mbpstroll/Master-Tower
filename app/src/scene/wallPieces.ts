@@ -1,7 +1,7 @@
 // Monta as paredes em caixas (B-35): cada trecho vira pedaços cheios, e cada porta ou janela vira o buraco com a
 // moldura e a folha. Tudo é caixa, pra caber num InstancedMesh só (ver Walls.tsx). Medidas em quadrados da grade.
 import * as THREE from 'three'
-import { wallKey } from '../table/walls'
+import { spanCells, wallKey } from '../table/walls'
 import { openingCells } from '../table/openings'
 import type { Opening, Wall } from '../table/types'
 
@@ -17,17 +17,21 @@ export interface Run { key: string; w: Wall; a0: number; a1: number; half: numbe
 // door = porta de que ela é folha (gira em volta de `hinge`; side -1 = folha da direita da dupla, que gira ao contrário)
 export interface Piece { run: number; a0: number; a1: number; n0: number; n1: number; b: number; t: number; color: string; door?: string; hinge?: number; side?: number }
 
-// As pontas passam meia grossura pra fechar os cantos, menos quando a mesma linha continua em outro trecho
-// (senão os dois ficariam um dentro do outro, piscando)
+// A ponta para na linha da grade. Só passa meia grossura onde faz quina com uma parede que também acaba ali, pra fechar o canto
 export function toRuns(walls: Wall[]): Run[] {
   const end = (w: Wall) => wallKey(w.d === 'x' ? { ...w, x: w.x + w.len } : { ...w, z: w.z + w.len })
   const starts = new Set(walls.map(wallKey)), ends = new Set(walls.map(end))
+  const cells = new Set(walls.flatMap(w => spanCells(w).map(wallKey)))
+  const corner = (d: 'x' | 'z', x: number, z: number) => (d === 'x'
+    ? cells.has(wallKey({ d: 'z', x, z })) !== cells.has(wallKey({ d: 'z', x, z: z - 1 }))
+    : cells.has(wallKey({ d: 'x', x, z })) !== cells.has(wallKey({ d: 'x', x: x - 1, z })))
   return walls.map(w => {
     // nos cantos a parede 'z' fica um fio menor que a 'x': duas faces no mesmo lugar piscariam
     const half = w.d === 'x' ? T / 2 : T / 2 - 0.002, from = w.d === 'x' ? w.x : w.z
-    // com pé, passa um fio da linha também no meio: a ponta ficaria no mesmo lugar da lateral do bloco de chão
-    const gap = w.foot ? 0.004 : 0
-    return { key: wallKey(w), w, half, a0: from - (ends.has(wallKey(w)) ? gap : half), a1: from + w.len + (starts.has(end(w)) ? gap : half) }
+    // com pé, passa um fio da linha: a ponta ficaria no mesmo lugar da lateral do bloco de chão, piscando
+    const gap = w.foot ? 0.004 : 0, last = w.d === 'x' ? { x: w.x + w.len, z: w.z } : { x: w.x, z: w.z + w.len }
+    const before = !ends.has(wallKey(w)) && corner(w.d, w.x, w.z) ? half : gap, after = !starts.has(end(w)) && corner(w.d, last.x, last.z) ? half : gap
+    return { key: wallKey(w), w, half, a0: from - before, a1: from + w.len + after }
   })
 }
 

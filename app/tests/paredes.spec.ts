@@ -8,6 +8,7 @@ import { defaultState, normalizeState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { addWalls, dragToSpan, eraseWalls, lowersNear, MAX_WALL_CELLS, roomSides, wallCells, WALL_MAX_H } from '../src/table/walls'
 import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, moveOpening, openingAt, PLAIN, putOpening as put, setDoor, spotFor, WOOD_COLOR } from '../src/table/openings'
+import { toRuns } from '../src/scene/wallPieces'
 import type { Action, DoorLook, Opening, TableState, Wall, WallEdge } from '../src/table/types'
 import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until } from './helpers'
 
@@ -58,6 +59,14 @@ test('paredes: regras (sem navegador)', () => {
   check('câmera do lado de fora de uma lateral: ela abaixa, as outras não', lows(room, { x: -6, y: 7, z: 12 }, { x: -6, y: 0, z: 0 }) === '0110', lows(room, { x: -6, y: 7, z: 12 }, { x: -6, y: 0, z: 0 }))
   check('câmera em cima da linha da lateral não treme', [2.6, 3, 3.4].every(x => lows(room, { x, y: 7, z: 12 }, { x, y: 0, z: 0 }) === '0100'))
   check('duas salas coladas: a do meio abaixa, a do fundo não', lows([W('x', -3, -6, 6), W('x', -3, -1, 6), W('x', -3, 4, 6), W('z', -3, -6, 10), W('z', 3, -6, 10)], near) === '01100', lows([W('x', -3, -6, 6), W('x', -3, -1, 6), W('x', -3, 4, 6), W('z', -3, -6, 10), W('z', 3, -6, 10)], near))
+
+  // pontas: só passam da linha da grade pra fechar uma quina
+  const tips = (list: Wall[]) => toRuns(list).map(r => [r.a0, r.a1].map(n => Math.round(n * 10) / 10))
+  const is = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y)
+  check('ponta solta para na linha da grade', is(tips([W('x', 1, 0, 3)]), [[1, 4]]) && is(tips([W('z', 1, 0, 3)]), [[0, 3]]))
+  check('na quina as duas paredes fecham o canto', is(tips([W('x', 0, 0, 3), W('z', 3, 0, 4)]), [[0, 3.1], [-0.1, 4]]), JSON.stringify(tips([W('x', 0, 0, 3), W('z', 3, 0, 4)])))
+  check('encostando no meio de outra parede não atravessa', is(tips([W('x', 0, 0, 3), W('z', 3, -2, 4)]), [[0, 3], [-2, 2]]))
+  check('em cima de um bloco também para na linha', toRuns([W('x', 1, 0, 2, { y: 2, foot: 2 })]).every(r => r.a0 >= 0.99 && r.a1 <= 3.01))
 
   const s0 = defaultState()
   const s1 = applyAction(s0, { type: 'addWalls', walls: a })
