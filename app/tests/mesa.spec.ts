@@ -309,6 +309,16 @@ test('mapa .glb enviado pelo mestre', async ({ browser }) => {
   await player.screenshot({ path: path.join(OUT, 'glb_jogador.png') })
   const kind = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.map?.kind)
   check('mapa .glb salvo na mesa', kind === 'glb', String(kind))
+  // parede (B-35) em cima do mapa .glb: nasce no chão do mapa e chega no jogador
+  const b = (await host.locator('.stage').boundingBox())!
+  await host.keyboard.press('w')
+  await host.mouse.move(b.x + b.width / 2 - 200, b.y + b.height / 2 + 120); await host.mouse.down()
+  await host.mouse.move(b.x + b.width / 2 + 150, b.y + b.height / 2 + 120, { steps: 8 }); await host.mouse.up()
+  const walls = async (p: typeof host) => Number(await p.locator('.stage').getAttribute('data-walls'))
+  check('parede em cima do mapa .glb', await until(async () => (await walls(host)) > 0 && (await walls(player)) === (await walls(host))))
+  const y = await host.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { walls: { y: number }[] } } }).__mesaNet.state.walls[0]?.y)
+  check('parede nasce na altura do chão do mapa', y > 0.5, String(y))
+  await host.screenshot({ path: path.join(OUT, 'parede_glb.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

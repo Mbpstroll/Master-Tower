@@ -1,0 +1,207 @@
+// Testes das paredes (B-35): regras sem navegador, a ferramenta Construir entre mestre e jogador,
+// o rebaixar conforme a câmera e o peso de uma mesa cheia.
+import { test, type Page } from '@playwright/test'
+import path from 'node:path'
+import { applyAction } from '../src/table/actions'
+import { canDo } from '../src/table/permissions'
+import { defaultState, normalizeState } from '../src/table/state'
+import { parseState } from '../src/table/validate'
+import { addWalls, coversView, dragToSpan, eraseWalls, MAX_WALL_CELLS, wallCells, WALL_MAX_H } from '../src/table/walls'
+import type { TableState, Wall } from '../src/table/types'
+import { check, openPair, OUT, results, savedState, tagPos, textOf, until } from './helpers'
+
+test.afterAll(() => {
+  const failed = results.filter(r => !r.ok).length
+  console.log(`\n${results.length - failed}/${results.length} verificações passaram`)
+})
+
+const W = (d: 'x' | 'z', x: number, z: number, len: number, o: Partial<Wall> = {}): Wall => ({ d, x, z, len, y: 0, h: 1.6, color: '#8c8276', ...o })
+
+test('paredes: regras (sem navegador)', () => {
+  let w = addWalls([], [W('x', 0, 0, 5)])
+  check('parede reta vira um trecho só', w.length === 1 && w[0].len === 5)
+  w = addWalls(w, [W('x', 5, 0, 3)])
+  check('continuar a parede junta no mesmo trecho', w.length === 1 && w[0].len === 8)
+  check('desenhar por cima igual não muda nada', addWalls(w, [W('x', 2, 0, 3)]) === w)
+  w = addWalls(w, [W('x', 2, 0, 2, { color: '#ff0000', h: 0.8 })])
+  check('por cima com outra cor e altura troca só aquele pedaço', w.length === 3 && w[1].color === '#ff0000' && w[1].h === 0.8 && wallCells(w) === 8)
+  w = eraseWalls(w, [{ d: 'x', x: 2, z: 0, len: 2 }])
+  check('apagar no meio deixa dois trechos', w.length === 2 && wallCells(w) === 6)
+  check('apagar onde não tem nada não muda nada', eraseWalls(w, [{ d: 'z', x: 2, z: 0, len: 1 }]) === w)
+  check('altura nunca passa do máximo', addWalls([], [W('x', 0, 0, 1, { h: 9 })])[0].h === WALL_MAX_H)
+  const a = [W('x', 0, 0, 3), W('z', 3, 0, 4)]
+  check('a ordem de desenhar não muda o resultado', JSON.stringify(addWalls(addWalls([], [a[0]]), [a[1]])) === JSON.stringify(addWalls(addWalls([], [a[1]]), [a[0]])))
+  const full = addWalls([], Array.from({ length: MAX_WALL_CELLS / 20 }, (_, i) => W('x', 0, i, 20)))
+  check('mesa cheia no limite', wallCells(full) === MAX_WALL_CELLS)
+  check('passando do limite nada entra', addWalls(full, [W('x', 0, 50, 1)]) === full)
+  check('no limite ainda dá pra trocar a cor', addWalls(full, [W('x', 0, 0, 20, { color: '#000000' })]) !== full)
+
+  check('arrasto segue a direção mais longa', JSON.stringify(dragToSpan({ x: 2, z: 1 }, { x: -1.2, z: 2.1 })) === JSON.stringify({ d: 'x', x: -1, z: 1, len: 3 }))
+  check('arrasto curto não faz parede', dragToSpan({ x: 2, z: 1 }, { x: 2.3, z: 1.4 }) === null)
+
+  // rebaixar: câmera no sul, olhando pro centro
+  const cam = { x: 0, y: 11, z: 19 }, o = { x: 0, y: 0, z: 0 }
+  check('parede entre a câmera e o centro rebaixa', coversView(W('x', -3, 5, 6), cam, o, false))
+  check('parede do outro lado fica inteira', !coversView(W('x', -3, -5, 6), cam, o, false))
+  check('parede vista de lado fica inteira', !coversView(W('z', 5, -3, 6), cam, o, false))
+  check('câmera de cima não rebaixa nada', !coversView(W('x', -3, 5, 6), { x: 0, y: 25, z: 0.01 }, o, false))
+  check('na beirada não fica subindo e descendo', !coversView(W('x', 0, 0, 2), cam, o, false) && coversView(W('x', 0, 0, 2), cam, o, true))
+
+  const s0 = defaultState()
+  const s1 = applyAction(s0, { type: 'addWalls', walls: a })
+  check('ação põe paredes sem mexer no resto', s1.walls.length === 2 && s1.tokens === s0.tokens)
+  check('trocar o mapa não tira as paredes', applyAction(s1, { type: 'setMap', map: { kind: 'placeholder', scale: 2 } }).walls === s1.walls)
+  check('limpar tira todas', applyAction(s1, { type: 'clearWalls' }).walls.length === 0)
+  check('só o mestre constrói', (['addWalls', 'eraseWalls', 'clearWalls'] as const).every(t => !canDo('jogador', { type: t, walls: a, spans: a } as never, s1)) && canDo('mestre', { type: 'clearWalls' }, s1))
+  const { walls: _w, ...old } = JSON.parse(JSON.stringify(s0)) as TableState
+  check('mesa salva antes do B-35 abre sem paredes', normalizeState(old as TableState).walls.length === 0 && parseState(old)?.walls.length === 0)
+  check('trecho gigante vindo de fora é recusado', parseState({ ...s1, walls: [W('x', 0, 0, 1e9)] }) === null)
+})
+
+// ponto da mesa -> ponto da tela, com a câmera inicial (posição 0, 11, 19 olhando pro centro, fov 45)
+async function projector(page: Page) {
+  const b = (await page.locator('.stage').boundingBox())!
+  const c = { x: 0, y: 11, z: 19 }, L = Math.hypot(c.y, c.z), f = { y: -c.y / L, z: -c.z / L }, k = b.height / 2 / Math.tan(Math.PI / 8)
+  return (x: number, z: number, y = 0): [number, number] => {
+    const dy = y - c.y, dz = z - c.z
+    const depth = dy * f.y + dz * f.z, up = dy * -f.z + dz * f.y
+    return [b.x + b.width / 2 + (x * k) / depth, b.y + b.height / 2 - (up * k) / depth]
+  }
+}
+type Stats = { calc: number; low: number; runs: number; info: () => { calls: number; triangles: number } }
+type G = { __mesaWalls: Stats; __mesaNet: { state?: TableState; emit: (t: string, d: unknown) => void } }
+const stats = (p: Page) => p.evaluate(() => { const s = (globalThis as unknown as G).__mesaWalls; return { calc: s.calc, low: s.low, runs: s.runs, ...s.info() } })
+const walls = (p: Page) => p.evaluate(() => (globalThis as unknown as G).__mesaNet.state?.walls ?? [])
+const cells = async (p: Page) => Number(await p.locator('.stage').getAttribute('data-walls'))
+
+test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ browser }) => {
+  const { ctx, host, player, code, errors } = await openPair(browser)
+  const at = await projector(host)
+  const both = (n: number) => until(async () => (await cells(host)) === n && (await cells(player)) === n)
+  const drag = async (a: [number, number], b: [number, number], mid?: () => Promise<void>) => {
+    await host.mouse.move(...a); await host.mouse.down()
+    await host.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 })
+    await host.mouse.move(...b, { steps: 4 })
+    if (mid) await mid()
+    await host.mouse.up()
+  }
+
+  await player.keyboard.press('w')
+  check('W não faz nada pro jogador', (await player.locator('.tool-btn.on').getAttribute('data-tool')) === 'select' && (await player.locator('.build-opts').count()) === 0)
+  await host.keyboard.press('w')
+  check('W ativa o Construir do mestre', (await host.locator('.tool-btn.on').getAttribute('data-tool')) === 'build')
+
+  // ---- desenhar ----
+  let label = ''
+  await drag(at(-7, -3), at(-1, -3), async () => { await until(async () => (await textOf(host.locator('.wall-label'))) !== ''); label = await textOf(host.locator('.wall-label')) })
+  check('mostra o tamanho enquanto puxa', label === '6 q · 9 m', label)
+  check('parede chega nos dois', await both(6))
+  check('reta vira um trecho só, no lugar certo', JSON.stringify((await walls(player)).map(({ d, x, z, len, y, h }) => ({ d, x, z, len, y, h }))) === JSON.stringify([{ d: 'x', x: -7, z: -3, len: 6, y: 0, h: 1.6 }]), JSON.stringify(await walls(player)))
+  await drag(at(-7, -3), at(-7, 3))
+  await drag(at(-7, 3), at(-1, 3))
+  await drag(at(-1, 3), at(-1, -3))
+  check('sala fechada: 4 trechos', await both(24) && (await walls(host)).length === 4)
+  check('a parede da frente rebaixa sozinha (só ela)', await until(async () => (await stats(host)).low === 1 && (await stats(player)).low === 1), JSON.stringify(await stats(host)))
+  await host.mouse.move(...at(6, 8))
+  await host.waitForTimeout(400) // fixa de propósito: a animação termina antes do print
+  await host.screenshot({ path: path.join(OUT, 'paredes_sala.png') })
+  const opts = (await host.locator('.build-opts').boundingBox())!, chat = (await host.locator('.panel.chat').boundingBox())!
+  check('as opções não ficam embaixo do chat', opts.x + opts.width <= chat.x, `${opts.x + opts.width} / ${chat.x}`)
+
+  // ---- Esc no meio desiste ----
+  await host.mouse.move(...at(2, 8)); await host.mouse.down(); await host.mouse.move(...at(8, 8), { steps: 5 })
+  await host.keyboard.press('Escape'); await host.mouse.up()
+  // ---- trocar de ferramenta no meio também ----
+  await host.mouse.move(...at(2, 8)); await host.mouse.down(); await host.mouse.move(...at(8, 8), { steps: 5 })
+  await host.keyboard.press('h'); await host.mouse.up(); await host.keyboard.press('w')
+  await host.waitForTimeout(400) // fixa de propósito: prova que NADA entrou
+  check('Esc ou trocar de ferramenta no meio desiste', (await cells(host)) === 24, `${await cells(host)}`)
+  check('construir não mexeu nos tokens nem abriu painel', (await host.locator('.panel.right').count()) === 0)
+
+  // ---- cor e altura, inclusive por cima de parede pronta ----
+  await host.locator('.build-opts .sw').nth(3).click()
+  await host.locator('.wall-height input').fill('0.8')
+  check('altura aparece em metros', (await textOf(host.locator('.wall-height b'))) === '1,2 m')
+  await drag(at(-6, -3), at(-4, -3))
+  check('por cima de uma parede pronta troca a cor e a altura', await until(async () => { const l = await walls(player); return l.length === 6 && l.some(w => w.h === 0.8 && w.len === 2 && w.color === '#8f4a3a') }), JSON.stringify(await walls(player)))
+  check('sem somar parede em cima de parede', await both(24))
+  // parede encostada na parede do próprio mapa nasce no chão, não em cima dela
+  await drag(at(-9, -12), at(-5, -12))
+  check('em cima da parede do mapa nasce no chão', await until(async () => (await walls(host)).some(w => w.z === -12 && w.y === 0)), JSON.stringify((await walls(host)).filter(w => w.z === -12)))
+  await both(28)
+
+  // ---- apagar por cima (na altura da parede, não no chão) ----
+  await host.locator('[data-mode="erase"]').click()
+  await host.mouse.move(...at(-5.5, -3, 0.4)); await host.mouse.down(); await host.mouse.move(...at(-2.5, -3, 0.4), { steps: 3 })
+  await host.waitForTimeout(150) // passo do mouse
+  await host.screenshot({ path: path.join(OUT, 'paredes_apagando.png') })
+  await host.mouse.up()
+  check('apagar arrastando tira só o que o mouse passou', await both(24), `${await cells(host)}`)
+  await host.mouse.click(...at(6, 8))
+  await host.waitForTimeout(400) // fixa de propósito: prova que NADA foi apagado
+  check('clicar no vazio não apaga nada', (await cells(host)) === 24)
+
+  // ---- jogador forjando pedido ----
+  await player.evaluate(() => { const n = (globalThis as unknown as G).__mesaNet
+    n.emit('draw', { type: 'clearWalls' }); n.emit('draw', { type: 'addWalls', walls: [{ d: 'x', x: 0, z: 0, len: 3, y: 0, h: 1, color: '#ffffff' }] }) })
+  await host.waitForTimeout(800) // fixa de propósito: prova que o mestre NÃO aplicou
+  check('pedido forjado de jogador é ignorado', (await cells(host)) === 24)
+
+  // ---- token atrás de parede continua clicável ----
+  await host.keyboard.press('v')
+  const [tx, ty] = await tagPos(host, 'Kira')
+  await host.mouse.click(tx + 52, ty + 100)
+  check('no Selecionar os tokens funcionam como antes', await until(async () => (await host.locator('.panel.right').count()) === 1))
+  await host.keyboard.press('Escape')
+
+  // ---- salva e volta ----
+  await until(async () => ((await savedState(host)) as unknown as TableState).walls?.length > 0)
+  const before = JSON.stringify(await walls(host))
+  await until(async () => JSON.stringify(((await savedState(host)) as unknown as TableState).walls) === before)
+  await player.reload()
+  await player.fill('.field input', 'Ana'); await player.click("button:has-text('Entrar')"); await player.waitForSelector('.tag')
+  check('quem entra depois vê as paredes', await until(async () => JSON.stringify(await walls(player)) === before), code)
+
+  // ---- limpar, com confirmação ----
+  await host.keyboard.press('w')
+  await host.locator('[data-mode="erase"]').click()
+  await host.locator('.clear-walls').click()
+  check('Limpar paredes pede confirmação', (await host.locator('.clear-walls-yes').count()) === 1 && (await cells(host)) === 24)
+  await host.locator('.clear-walls-yes').click()
+  check('Limpar paredes tira todas nos dois', await both(0))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
+  const { ctx, host, player, code, errors } = await openPair(browser)
+  // a mesa vazia, com uma parede só pra ligar a medição
+  const load = async (list: Wall[]) => {
+    await host.locator('button', { hasText: 'Sair da mesa' }).click()
+    await host.waitForSelector('text=Retomar mesa')
+    await host.evaluate(([c, l]) => { const k = 'mesa-db:mesas/' + c, s = JSON.parse(localStorage.getItem(k)!); s.walls = l; s.rev++; localStorage.setItem(k, JSON.stringify(s)) }, [code, list] as const)
+    await host.locator('button', { hasText: 'Retomar mesa' }).click()
+    await host.waitForSelector('.tag')
+    await until(async () => (await stats(host)).runs === list.length && (await cells(player)) === wallCells(list))
+    await host.waitForTimeout(1500) // fixa de propósito: a cena assenta antes de medir
+    return stats(host)
+  }
+  const frames = (p: Page) => p.evaluate(() => new Promise<number>(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 4000) requestAnimationFrame(f); else r(n / 4) }; requestAnimationFrame(f) }))
+  const empty = await load([])
+  const f0 = await frames(host)
+  // o pior caso: 600 pedaços soltos, cada um de uma cor, nenhum juntando com o vizinho
+  const worst: Wall[] = []
+  for (let z = -12; z <= 12 && worst.length < MAX_WALL_CELLS; z++) for (let x = -12; x < 12 && worst.length < MAX_WALL_CELLS; x++) worst.push(W('x', x, z, 1, { color: (x + z) % 2 ? '#8c8276' : '#7a5236' }))
+  const full = await load(worst)
+  const f1 = await frames(host)
+  console.log(`  vazia: ${JSON.stringify(empty)} ${f0} q/s\n  cheia: ${JSON.stringify(full)} ${f1} q/s (sem placa de vídeo)`)
+  check('mesa cheia gasta no máximo 2 desenhos a mais que a vazia', full.calls - empty.calls <= 2 && full.runs === worst.length, `${empty.calls} -> ${full.calls}`)
+  const c0 = (await stats(host)).calc
+  await host.waitForTimeout(1500) // fixa de propósito: prova que parado NÃO faz conta
+  check('câmera parada não gasta conta nenhuma', (await stats(host)).calc === c0)
+  await host.screenshot({ path: path.join(OUT, 'paredes_cheia.png') })
+  await host.locator('button', { hasText: 'De cima' }).click()
+  check('de cima nenhuma parede fica rebaixada', await until(async () => (await stats(host)).low === 0), JSON.stringify(await stats(host)))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})

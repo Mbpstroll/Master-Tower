@@ -17,4 +17,5 @@ export type ProjectRef = RefObject<((p: Pos) => { x: number; y: number } | null)
 export const pointerHit = { current: false }
 
 // ponto do chão (mapa ou plano zero) sob um ponto da tela (px, relativo ao canvas): régua e ping
-export type GroundPickRef = RefObject<((x: number, y: number) => Pos | null) | null>
+// planeY: ignora o mapa e usa o plano nessa altura (a ferramenta Construir, pra não parar num pilar no caminho)
+export type GroundPickRef = RefObject<((x: number, y: number, planeY?: number) => Pos | null) | null>

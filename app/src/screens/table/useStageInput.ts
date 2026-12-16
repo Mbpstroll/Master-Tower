@@ -1,6 +1,6 @@
 // Mouse na mesa (o div .stage por cima da cena): repassa o clique pra ferramenta ativa.
 // Selecionar faz a caixa de seleção (ou pega uma área de efeito); Régua e Ping usam o ponto do chão;
-// Desenho, Borracha e Área vão pro useDrawTools. Ferramenta nova que usa o botão esquerdo entra aqui.
+// Desenho, Borracha e Área vão pro useDrawTools; Construir vai pro useBuildTool. Ferramenta nova que usa o botão esquerdo entra aqui.
 // Só mouse: no toque a cena cuida de tudo. O botão direito é sempre da câmera.
 import { useRef, useState } from 'react'
 import { cellCenter } from '../../table/grid'
@@ -8,6 +8,7 @@ import { pointerHit, selKey, type GroundPickRef, type Picked, type ProjectRef } 
 import type { Tool } from '../../ui/tools'
 import type { Pos, TableAsset, Token } from '../../table/types'
 import type { useDrawTools } from './useDrawTools'
+import type { useBuildTool } from './useBuildTool'
 import type { useRulerPing } from './useRulerPing'
 
 interface Opts {
@@ -17,6 +18,7 @@ interface Opts {
   assets: TableAsset[]
   draw: ReturnType<typeof useDrawTools>
   rp: ReturnType<typeof useRulerPing>
+  build: ReturnType<typeof useBuildTool>
   pickRef: GroundPickRef // tela -> chão
   projRef: ProjectRef // mundo -> tela
   setPicked: (fn: (cur: Picked[]) => Picked[]) => void
@@ -24,7 +26,7 @@ interface Opts {
 }
 type Box = { x0: number; y0: number; x1: number; y1: number; shift: boolean }
 
-export function useStageInput({ tool, isHost, tokens, assets, draw, rp, pickRef, projRef, setPicked, onBoxStart }: Opts) {
+export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, pickRef, projRef, setPicked, onBoxStart }: Opts) {
   const stageRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<Box | null>(null)
   const selecting = tool === 'select'
@@ -58,6 +60,10 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, pickRef,
       if (p && draw.down(p)) e.currentTarget.setPointerCapture(e.pointerId)
       return
     }
+    if (tool === 'build' && mouseLeft(e)) {
+      if (build.down(boxPt(e))) e.currentTarget.setPointerCapture(e.pointerId)
+      return
+    }
     if (!selecting || !mouseLeft(e)) return
     if (onItem) { draw.setPickedArea(null); return }
     // clique em cima de uma área de efeito: seleciona a área (em vez de começar a caixa)
@@ -71,6 +77,11 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, pickRef,
   }
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (tool === 'build') {
+      if (!build.busy()) { if (e.pointerType === 'mouse' && !e.buttons) build.hoverAt(boxPt(e)); return }
+      if (e.buttons & 1) build.move(boxPt(e))
+      return
+    }
     if (draw.busy()) {
       if (!(e.buttons & 1)) return
       const p = groundPt(e, false)
@@ -89,6 +100,7 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, pickRef,
   }
 
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (build.busy()) { if (e.button === 0) build.up(); return }
     if (rp.ruler.active()) { rp.ruler.end(); return }
     if (draw.busy()) { draw.up(); return }
     if (!box) return
@@ -113,7 +125,7 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, pickRef,
     })
   }
 
-  const onCancel = () => { setBox(null); draw.cancel(); if (rp.ruler.active()) rp.ruler.end() }
+  const onCancel = () => { setBox(null); draw.cancel(); build.cancel(); if (rp.ruler.active()) rp.ruler.end() }
 
   return { stageRef, box, onDown, onMove, onUp, onCancel }
 }

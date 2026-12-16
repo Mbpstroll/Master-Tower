@@ -8,6 +8,7 @@ import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import { applySheetOp } from '../sheet/ops'
 import { applyCombat, dropFromCombat, setInit } from './combat'
+import { addWalls, eraseWalls } from './walls'
 import type { Action, RollLogEntry, TableState, MsgLogEntry } from './types'
 
 // desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
@@ -109,6 +110,16 @@ export function applyAction(s: TableState, a: Action): TableState {
       const areas = s.areas.filter(it => it.id !== a.id)
       return areas.length === s.areas.length ? s : { ...s, areas }
     }
+    case 'addWalls': {
+      const walls = addWalls(s.walls, a.walls)
+      return walls === s.walls ? s : { ...s, walls }
+    }
+    case 'eraseWalls': {
+      const walls = eraseWalls(s.walls, a.spans)
+      return walls === s.walls ? s : { ...s, walls }
+    }
+    case 'clearWalls':
+      return s.walls.length ? { ...s, walls: [] } : s
     case 'music': {
       // só entra carimbada pelo mestre (at); a hora e o nome vêm dentro da ação, então todo mundo aplica igual
       if (!a.at) return s

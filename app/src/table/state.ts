@@ -37,6 +37,7 @@ export function defaultState(system: SystemId = DEFAULT_SYSTEM): TableState {
     sheets: {},
     strokes: [],
     areas: [],
+    walls: [],
     music: null,
     combat: null,
   }
@@ -63,6 +64,7 @@ export function normalizeState(s: TableState): TableState {
     sheets: s.sheets && typeof s.sheets === 'object' ? s.sheets : {},
     strokes: Array.isArray(s.strokes) ? s.strokes.map(st => (typeof st.by === 'string' ? st : { ...st, by: '' })) : [], // mesa salva antes do B-28
     areas: Array.isArray(s.areas) ? s.areas : [],
+    walls: Array.isArray(s.walls) ? s.walls : [], // mesa salva antes do B-35
     music: s.music ?? null, // mesa salva antes do B-04
     combat: s.combat ?? null, // mesa salva antes do B-16
     tokens: s.tokens.map(t => (t.kind === 'player' || t.kind === 'enemy' ? t : { ...t, kind: 'player' })),

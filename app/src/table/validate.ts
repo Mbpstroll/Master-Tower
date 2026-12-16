@@ -10,6 +10,7 @@ import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
 import { isSystemId, type SystemId } from '../system'
 import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions'
 import { MAX_COMBAT } from './combat'
+import { MAX_WALL_CELLS, MAX_WALL_COORD, WALL_MAX_H } from './walls'
 import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
 
 const clamp = (lo: number, hi: number) => z.number().transform(n => Math.max(lo, Math.min(hi, n)))
@@ -144,6 +145,7 @@ const RollLogSchema = z.object({
 })
 const MsgLogSchema = z.object({ kind: z.literal('msg'), id: Str(40), nick: Str(30), text: Str(MAX_MSG), at: Num })
 const LogSchema = z.discriminatedUnion('kind', [RollLogSchema, MsgLogSchema])
+const WallCoord = z.number().int().min(-MAX_WALL_COORD).max(MAX_WALL_COORD)
 export const TableStateSchema = z.object({
   v: Num, rev: Num, system: z.custom<SystemId>(isSystemId), map: MapSchema,
   log: z.array(LogSchema).max(MAX_LOG),
@@ -154,6 +156,9 @@ export const TableStateSchema = z.object({
   strokes: z.array(z.object({ id: Id, color: z.string().regex(/^#[0-9a-f]{6}$/i), pts: z.array(Num).max(MAX_STROKE_PTS * 3), by: Str(30).catch('') })).max(MAX_STROKES).default([]),
   areas: z.array(z.object({ id: Id, shape: z.enum(['circle', 'cone', 'line']), color: z.string().regex(/^#[0-9a-f]{6}$/i),
     o: z.object({ x: Num, y: Num, z: Num }), dir: Num, size: Num, angle: Num })).max(MAX_AREAS).default([]),
+  // mestre de antes do B-35 não manda: sem paredes. Tamanho limitado: um trecho gigante travaria a tela do jogador
+  walls: z.array(z.object({ d: z.enum(['x', 'z']), x: WallCoord, z: WallCoord, len: z.number().int().min(1).max(MAX_WALL_COORD * 2),
+    y: Num, h: Num.min(0).max(WALL_MAX_H), color: z.string().regex(/^#[0-9a-f]{6}$/i) })).max(MAX_WALL_CELLS).default([]),
   // mestre de antes do B-04 não manda: sem música
   music: z.object({ src: MusicSrcSchema, name: Str(80), by: Str(30), playing: z.boolean(), pos: Num, at: Num, loop: z.boolean() }).nullable().default(null),
   // mestre de antes do B-16 não manda: sem combate

@@ -312,6 +312,15 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
   await A.page.mouse.click(cx - 120, cy + 247)
   check('direta: borracha de um jogador apaga o traço de outro', await until(async () => (await n(B.page, 'data-strokes')) === 0 && (await n(host, 'data-strokes')) === 0))
 
+  // paredes (B-35): o mestre constrói e apaga, os dois jogadores recebem
+  await host.keyboard.press('w')
+  await host.mouse.move(cx - 200, cy + 240); await host.mouse.down(); await host.mouse.move(cx + 100, cy + 240, { steps: 6 }); await host.mouse.up()
+  const wn = await until(async () => (await n(host, 'data-walls')) > 0) ? await n(host, 'data-walls') : -1
+  check('direta: parede chega em todos', await until(async () => (await n(A.page, 'data-walls')) === wn && (await n(B.page, 'data-walls')) === wn), `${wn} quadrados`)
+  await host.locator('[data-mode="erase"]').click(); await host.locator('.clear-walls').click(); await host.locator('.clear-walls-yes').click()
+  check('direta: limpar paredes chega em todos', await until(async () => (await n(A.page, 'data-walls')) === 0 && (await n(B.page, 'data-walls')) === 0))
+  await host.keyboard.press('v')
+
   // "look" mandado por um jogador é ignorado; o do mestre vale
   const before = await tagPos(B.page, 'Kira')
   await A.page.evaluate(() => (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet.emit('look', { p: [0, 30, 0.01], t: [0, 0, 0] }))

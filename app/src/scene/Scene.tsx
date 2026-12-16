@@ -11,15 +11,17 @@ import Labels, { type LabelRefs } from './Labels'
 import { groundAt, type MapRef } from './ground'
 import { AreaMesh, Ping, Ruler, StrokeLine, type PingView, type RulerView } from './Fx'
 import type { AreaView, StrokeView } from './Fx'
+import Walls, { BuildPreview, type BuildView, type WallPickRef } from './Walls'
 import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
-import type { MapState, Pos, TableAsset, Token as TokenData } from '../table/types'
+import type { MapState, Pos, TableAsset, Token as TokenData, Wall } from '../table/types'
 
 // guarda na projRef uma função que leva um ponto da mesa pra posição na tela (px, relativo ao canvas)
-// e na pickRef o caminho de volta: ponto da tela -> ponto do chão (mapa ou plano zero)
+// na pickRef o caminho de volta: ponto da tela -> ponto do chão (mapa ou plano zero)
+// e na groundRef a altura do chão num ponto da mesa
 const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
-function Projector({ projRef, pickRef, mapRef }: { projRef: ProjectRef; pickRef: GroundPickRef; mapRef: MapRef }) {
+function Projector({ projRef, pickRef, mapRef, groundRef }: { projRef: ProjectRef; pickRef: GroundPickRef; mapRef: MapRef; groundRef: RefObject<GroundFn | null> }) {
   const camera = useThree(s => s.camera), size = useThree(s => s.size)
   useEffect(() => {
     const v = new THREE.Vector3()
@@ -29,15 +31,22 @@ function Projector({ projRef, pickRef, mapRef }: { projRef: ProjectRef; pickRef:
       return { x: (v.x + 1) / 2 * size.width, y: (1 - v.y) / 2 * size.height }
     }
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), out = new THREE.Vector3()
-    pickRef.current = (x, y) => {
+    const flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    pickRef.current = (x, y, planeY) => {
       ndc.set(x / size.width * 2 - 1, -(y / size.height) * 2 + 1)
       ray.setFromCamera(ndc, camera)
+      if (planeY !== undefined) {
+        flat.constant = -planeY
+        const q = ray.ray.intersectPlane(flat, out)
+        return q ? { x: q.x, y: q.y, z: q.z } : null
+      }
       const hit = mapRef.current ? ray.intersectObject(mapRef.current, true).find(h => !h.object.userData.noGround) : undefined
       const p = hit ? hit.point : ray.ray.intersectPlane(FLOOR, out)
       return p ? { x: p.x, y: p.y, z: p.z } : null
     }
-    return () => { projRef.current = null; pickRef.current = null }
-  }, [camera, size, projRef, pickRef, mapRef])
+    groundRef.current = (x, z) => groundAt(mapRef, x, z)
+    return () => { projRef.current = null; pickRef.current = null; groundRef.current = null }
+  }, [camera, size, projRef, pickRef, mapRef, groundRef])
   return null
 }
 export type ControlsRef = RefObject<OrbitControlsImpl | null>
@@ -60,6 +69,10 @@ interface Props {
   onDrop: (items: Moving[]) => void // posições finais
   projRef: ProjectRef
   pickRef: GroundPickRef
+  groundRef: RefObject<GroundFn | null>
+  walls: Wall[] // paredes (B-35)
+  wallPickRef: WallPickRef
+  build: BuildView | null // o que a ferramenta Construir está mostrando
   interactive: boolean // false fora de Selecionar: tokens e objetos travados
   camLeft: boolean // true só na ferramenta Mover: botão esquerdo arrasta a câmera
   rulers: RulerView[] // réguas ao vivo (minha e dos outros)
@@ -75,7 +88,7 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, walls, wallPickRef, build }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -169,12 +182,14 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
           onSelect={shift => onPick({ type: 'token', id: t.id }, shift)}
           {...dragOf('t', t.id)} />
       ))}
+      <Walls walls={walls} pickRef={wallPickRef} />
+      {build && <BuildPreview b={build} />}
       <Labels tokens={tokens} labelRefs={labelRefs} />
       {areas.map(a => <AreaMesh key={a.key} a={a} />)}
       {strokes.map(s => <StrokeLine key={s.key} s={s} />)}
       {rulers.map(r => <Ruler key={r.key} r={r} />)}
       {pings.map(p => <Ping key={p.id} p={p} />)}
-      <Projector projRef={projRef} pickRef={pickRef} mapRef={mapRef} />
+      <Projector projRef={projRef} pickRef={pickRef} mapRef={mapRef} groundRef={groundRef} />
       <OrbitControls ref={controlsRef} makeDefault enabled={!dragging} enableDamping
         mouseButtons={camLeft ? MOUSE_MOVE : MOUSE_SELECT} screenSpacePanning={false}
         maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={45} target={[0, 0, 0]} />

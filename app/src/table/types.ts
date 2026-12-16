@@ -91,6 +91,13 @@ export type AreaShape = 'circle' | 'cone' | 'line'
 // área: origem, direção (radianos, no chão), tamanho em quadrados e abertura do cone (graus)
 export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir: number; size: number; angle: number }
 
+// ---- paredes (B-35) ----
+// trecho reto em cima de uma linha da grade: começa em (x, z), que é um cruzamento, e anda `len` quadrados
+// na direção d ('x' = pra direita, 'z' = pra perto da câmera inicial)
+export interface WallSpan { d: 'x' | 'z'; x: number; z: number; len: number }
+// y = altura do chão onde foi desenhada; h = altura da parede (ver table/walls.ts)
+export interface Wall extends WallSpan { y: number; h: number; color: string }
+
 // música (B-04): uma faixa por vez, igual pra todos. Quem está ouvindo calcula onde a faixa deveria
 // estar agora: pos + (hora do mestre agora - at), se estiver tocando. Quando acaba, para (a não ser com loop).
 export type MusicSrc = { kind: 'yt'; id: string } | { kind: 'file'; src: AssetRef }
@@ -144,6 +151,7 @@ export interface TableState {
   sheets: Record<string, Sheet>
   strokes: Stroke[] // desenhos (B-28): até MAX_STROKES_EACH por pessoa (o mais antigo dela sai) e MAX_STROKES na mesa
   areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
+  walls: Wall[] // paredes (B-35), já juntadas em trechos: só mudam por table/walls.ts
   music: Music | null // música tocando (B-04)
   combat: Combat | null // combate com ordem de iniciativa (B-16)
 }
@@ -191,6 +199,9 @@ export type Action =
   | { type: 'clearStrokes' } // só o mestre
   | { type: 'addArea'; area: Area }
   | { type: 'removeArea'; id: string }
+  | { type: 'addWalls'; walls: Wall[] } // só o mestre: põe, ou troca cor e altura de quem já está lá
+  | { type: 'eraseWalls'; spans: WallSpan[] } // só o mestre
+  | { type: 'clearWalls' } // só o mestre
   | SayAction
   | MusicAction
   | CombatAction
