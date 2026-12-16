@@ -201,3 +201,14 @@ export async function typeInto(page: Page, selector: string, text: string, { cle
   await el.pressSequentially(text, { delay })
   await el.blur()
 }
+
+// ponto da mesa -> ponto da tela, com a câmera inicial (posição 0, 11, 19 olhando pro centro, fov 45)
+export async function projector(page: Page) {
+  const b = (await page.locator('.stage').boundingBox())!
+  const c = { x: 0, y: 11, z: 19 }, L = Math.hypot(c.y, c.z), f = { y: -c.y / L, z: -c.z / L }, k = b.height / 2 / Math.tan(Math.PI / 8)
+  return (x: number, z: number, y = 0): [number, number] => {
+    const dy = y - c.y, dz = z - c.z
+    const depth = dy * f.y + dz * f.z, up = dy * -f.z + dz * f.y
+    return [b.x + b.width / 2 + (x * k) / depth, b.y + b.height / 2 - (up * k) / depth]
+  }
+}

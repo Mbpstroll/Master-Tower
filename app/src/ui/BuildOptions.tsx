@@ -1,11 +1,13 @@
-// Opções da ferramenta Construir (B-35), ao lado da barra: Parede, Porta, Janela ou Apagar, cor, altura, variações da porta (B-55) e "Limpar paredes" (no Apagar).
+// Opções da ferramenta Construir (B-35), ao lado da barra: Parede, Porta, Janela, Chão (B-54) ou Apagar, cor, altura,
+// variações da porta (B-55) e, no Apagar, o que sai (paredes ou chão) e o "Limpar".
 import { useState } from 'react'
 import { WALL_COLORS, WALL_MAX_H, WALL_MIN_H } from '../table/walls'
 import { DOOR_COLORS } from '../table/openings'
+import { FLOOR_COLORS, FLOOR_MAX_H, FLOOR_STEP, floorHeightText } from '../table/floors'
 import type { DoorLook } from '../table/types'
-import { wallHeightText, type BuildMode } from '../screens/table/useBuildTool'
+import { wallHeightText, type BuildMode, type EraseWhat } from '../screens/table/useBuildTool'
 
-const MODES: [BuildMode, string][] = [['wall', 'Parede'], ['door', 'Porta'], ['window', 'Janela'], ['erase', 'Apagar']]
+const MODES: [BuildMode, string][] = [['wall', 'Parede'], ['door', 'Porta'], ['window', 'Janela'], ['floor', 'Chão'], ['erase', 'Apagar']]
 
 interface Props {
   mode: BuildMode
@@ -16,12 +18,18 @@ interface Props {
   setColor: (c: string) => void
   height: number
   setHeight: (h: number) => void
-  hasWalls: boolean
+  floorColor: string
+  setFloorColor: (c: string) => void
+  floorH: number
+  setFloorH: (h: number) => void
+  erase: EraseWhat
+  setErase: (e: EraseWhat) => void
+  canClear: boolean // tem o que limpar (do que está escolhido no Apagar)
   onClear: () => void
 }
 
-export default function BuildOptions({ mode, setMode, look, setLook, color, setColor, height, setHeight, hasWalls, onClear }: Props) {
-  const [asking, setAsking] = useState(false) // "Limpar paredes" pede confirmação aqui mesmo
+export default function BuildOptions({ mode, setMode, look, setLook, color, setColor, height, setHeight, floorColor, setFloorColor, floorH, setFloorH, erase, setErase, canClear, onClear }: Props) {
+  const [asking, setAsking] = useState(false) // "Limpar" pede confirmação aqui mesmo
   return (
     <div className="tool-opts build-opts" role="toolbar" aria-label="Opções de construir">
       <div className="opt-row">{MODES.map(([m, label]) => (
@@ -38,6 +46,16 @@ export default function BuildOptions({ mode, setMode, look, setLook, color, setC
           </label>
         </div>
       )}
+      {mode === 'floor' && (
+        <div className="opt-row">
+          <Colors what="chão" list={FLOOR_COLORS} color={floorColor} setColor={setFloorColor} />
+          <label className="opt-group wall-height floor-height">Altura
+            <input type="range" min={0} max={FLOOR_MAX_H} step={FLOOR_STEP} value={floorH} aria-label="Altura do chão" aria-valuetext={floorHeightText(floorH)}
+              onChange={e => setFloorH(Number(e.target.value))} onPointerUp={e => e.currentTarget.blur()} />
+            <b>{floorHeightText(floorH)}</b>
+          </label>
+        </div>
+      )}
       {mode === 'door' && (
         <div className="opt-row">
           <Pair name="size" options={['Simples', 'Dupla']} second={look.wide} set={wide => setLook({ wide })} />
@@ -47,11 +65,12 @@ export default function BuildOptions({ mode, setMode, look, setLook, color, setC
         </div>
       )}
       {mode === 'erase' && <div className="opt-row">
-        {asking && hasWalls
-          ? <>Tirar todas?
+        <Pair name="erase" options={['Paredes', 'Chão']} second={erase === 'floor'} set={f => { setErase(f ? 'floor' : 'walls'); setAsking(false) }} />
+        {asking && canClear
+          ? <>{erase === 'floor' ? 'Tirar todo o chão?' : 'Tirar todas?'}
             <button className="opt sm clear-walls-yes" onClick={() => { onClear(); setAsking(false) }}>Sim</button>
             <button className="opt sm" onClick={() => setAsking(false)}>Não</button></>
-          : <button className="opt clear-walls" disabled={!hasWalls} onClick={() => setAsking(true)}>Limpar paredes</button>}
+          : <button className="opt clear-walls" disabled={!canClear} onClick={() => setAsking(true)}>{erase === 'floor' ? 'Limpar chão' : 'Limpar paredes'}</button>}
       </div>}
     </div>
   )

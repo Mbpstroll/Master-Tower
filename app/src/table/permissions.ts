@@ -6,6 +6,7 @@
 // Mensagem de texto (B-22): qualquer um manda; ninguém apaga.
 // Desenho e área (B-28, B-29): qualquer um desenha, apaga qualquer traço e cria/remove qualquer área; "Limpar tudo" só o mestre.
 // Paredes (B-35): só o mestre põe, muda, apaga e limpa, e só ele abre, fecha e destranca porta.
+// Chão (B-54): só o mestre.
 // Música (B-04): qualquer um toca, pausa, pula, troca, liga a repetição e tira, inclusive a dos outros;
 // arquivo de áudio só o mestre coloca (o jogador só por link do YouTube).
 // Combate (B-16): o mestre monta, ordena e encerra; o jogador rola a iniciativa de token de jogador e passa a vez

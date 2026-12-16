@@ -11,17 +11,18 @@ import Labels, { type LabelRefs } from './Labels'
 import { groundAt, type MapRef } from './ground'
 import { AreaMesh, Ping, Ruler, StrokeLine, type PingView, type RulerView } from './Fx'
 import type { AreaView, StrokeView } from './Fx'
+import Floors, { FloorPreview } from './Floors'
 import Walls, { BuildPreview, UnlockTip, type BuildView, type ShakeRef, type WallPickRef, type WallView } from './Walls'
 import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
-import type { MapState, Pos, TableAsset, Token as TokenData, Opening, Wall } from '../table/types'
+import type { MapState, Pos, TableAsset, Token as TokenData, Floor, Opening, Wall } from '../table/types'
 
 // guarda na projRef uma função que leva um ponto da mesa pra posição na tela (px, relativo ao canvas)
 // na pickRef o caminho de volta: ponto da tela -> ponto do chão (mapa ou plano zero)
-// e na groundRef a altura do chão num ponto da mesa
+// e na groundRef a altura do mapa num ponto da mesa, sem os blocos de chão (baseRef)
 const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
-function Projector({ projRef, pickRef, mapRef, groundRef }: { projRef: ProjectRef; pickRef: GroundPickRef; mapRef: MapRef; groundRef: RefObject<GroundFn | null> }) {
+function Projector({ projRef, pickRef, mapRef, baseRef, groundRef }: { projRef: ProjectRef; pickRef: GroundPickRef; mapRef: MapRef; baseRef: MapRef; groundRef: RefObject<GroundFn | null> }) {
   const camera = useThree(s => s.camera), size = useThree(s => s.size)
   useEffect(() => {
     const v = new THREE.Vector3()
@@ -44,9 +45,9 @@ function Projector({ projRef, pickRef, mapRef, groundRef }: { projRef: ProjectRe
       const p = hit ? hit.point : ray.ray.intersectPlane(FLOOR, out)
       return p ? { x: p.x, y: p.y, z: p.z } : null
     }
-    groundRef.current = (x, z) => groundAt(mapRef, x, z)
+    groundRef.current = (x, z) => groundAt(baseRef, x, z)
     return () => { projRef.current = null; pickRef.current = null; groundRef.current = null }
-  }, [camera, size, projRef, pickRef, mapRef, groundRef])
+  }, [camera, size, projRef, pickRef, mapRef, baseRef, groundRef])
   return null
 }
 export type ControlsRef = RefObject<OrbitControlsImpl | null>
@@ -70,7 +71,8 @@ interface Props {
   projRef: ProjectRef
   pickRef: GroundPickRef
   groundRef: RefObject<GroundFn | null>
-  walls: Wall[] // paredes (B-35)
+  floors: Floor[] // chão em blocos (B-54)
+  walls: Wall[] // paredes (B-35), já em cima do chão (raiseWalls)
   openings: Opening[] // portas e janelas delas
   wallView: WallView
   wallPickRef: WallPickRef
@@ -93,14 +95,15 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
-  const mapRef = useRef<THREE.Group>(null)
-  // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
+  const mapRef = useRef<THREE.Group>(null) // o mapa e os blocos de chão: tudo em que se pisa
+  const baseRef = useRef<THREE.Group>(null) // só o mapa
+  // reassenta tokens e objetos na superfície do mapa (só o mestre: carregou, mudou a escala, mudou o chão, ou entrou item novo, que nasce no nível zero)
   const resettle = useCallback(() => {
     if (!onSettle) return
     requestAnimationFrame(() => requestAnimationFrame(() => onSettle((x, z) => groundAt(mapRef, x, z))))
   }, [onSettle])
-  useEffect(() => { if (map.kind === 'glb') resettle() }, [map.scale, map.kind, resettle])
+  useEffect(() => { resettle() }, [map.scale, map.kind, floors, tokens.length, assets.length, resettle])
   const [dragging, setDragging] = useState(false)
   // soltou em cima de outro token: vai pro quadrado livre mais perto (já com a altura do chão lá)
   const freeSpot = (id: string, pos: Pos): Pos => {
@@ -170,7 +173,10 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
       <directionalLight castShadow position={[8, 18, 10]} intensity={1.6}
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
         shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} />
-      <group ref={mapRef}><MapView map={map} onError={onError} onReady={resettle} /></group>
+      <group ref={mapRef}>
+        <group ref={baseRef}><MapView map={map} onError={onError} onReady={resettle} /></group>
+        <Floors floors={floors} showGrid={showGrid} />
+      </group>
       {showGrid && (
         <Grid position={[0, 0.02, 0]} args={[24, 24]} cellSize={1} cellThickness={0.6} cellColor="#8a7d68"
           sectionSize={5} sectionThickness={1.1} sectionColor="#b8913a" fadeDistance={60} infiniteGrid={false} />
@@ -190,12 +196,13 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
       <Walls walls={walls} openings={openings} view={wallView} pickRef={wallPickRef} shakeRef={shakeRef} />
       {lockTip && <UnlockTip o={lockTip} walls={walls} onUnlock={onUnlock} />}
       {build && <BuildPreview b={build} walls={walls} />}
+      {build?.floor && <FloorPreview g={build.floor} />}
       <Labels tokens={tokens} labelRefs={labelRefs} />
       {areas.map(a => <AreaMesh key={a.key} a={a} />)}
       {strokes.map(s => <StrokeLine key={s.key} s={s} />)}
       {rulers.map(r => <Ruler key={r.key} r={r} />)}
       {pings.map(p => <Ping key={p.id} p={p} />)}
-      <Projector projRef={projRef} pickRef={pickRef} mapRef={mapRef} groundRef={groundRef} />
+      <Projector projRef={projRef} pickRef={pickRef} mapRef={mapRef} baseRef={baseRef} groundRef={groundRef} />
       <OrbitControls ref={controlsRef} makeDefault enabled={!dragging} enableDamping
         mouseButtons={camLeft ? MOUSE_MOVE : MOUSE_SELECT} screenSpacePanning={false}
         maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={45} target={[0, 0, 0]} />

@@ -1,7 +1,8 @@
 // Paredes da mesa (B-35), estilo The Sims: só em cima das linhas da grade. Tudo puro, sem tela.
 // A mesa guarda trechos (uma parede reta de 12 quadrados é um item só): ocupa pouco na rede e vira um bloco só na cena.
 // Pra mudar, os trechos viram pedaços de 1 quadrado, a mudança é feita neles e tudo é juntado de novo.
-import type { Wall, WallSpan } from './types'
+import { cellKey, floorHeights } from './floors'
+import type { Floor, Wall, WallSpan } from './types'
 
 export const WALL_MAX_H = 1.6 // a mesma das paredes do mapa de exemplo (Miguel)
 export const WALL_MIN_H = 0.4
@@ -60,6 +61,14 @@ export function eraseWalls(walls: Wall[], spans: readonly WallSpan[]): Wall[] {
   const map = split(walls), before = map.size
   for (const s of spans) for (const c of spanCells(s)) map.delete(wallKey(c))
   return map.size === before ? walls : joinWalls(map.values())
+}
+
+// as paredes como elas aparecem: em cima do bloco de chão mais alto dos dois lados (B-54).
+// A mesa guarda só a altura do mapa, então tirar o chão devolve a parede pro lugar
+export function raiseWalls(walls: Wall[], floors: readonly Floor[]): Wall[] {
+  if (!floors.length || !walls.length) return walls
+  const at = floorHeights(floors), h = (x: number, z: number) => at.get(cellKey(x, z)) ?? -Infinity
+  return joinWalls([...split(walls).values()].map(c => ({ ...c, y: Math.max(c.y, h(c.x, c.z), c.d === 'x' ? h(c.x, c.z - 1) : h(c.x - 1, c.z)) })))
 }
 
 // arrasto de um cruzamento da grade até o mouse: linha reta na direção em que o mouse foi mais longe (null = menos de 1 quadrado)

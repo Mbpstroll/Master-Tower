@@ -9,7 +9,8 @@ import { newSheet } from '../sheet/create'
 import { applySheetOp } from '../sheet/ops'
 import { applyCombat, dropFromCombat, setInit } from './combat'
 import { fitOpenings, moveOpening, putOpening, removeOpenings, setDoor } from './openings'
-import { addWalls, eraseWalls } from './walls'
+import { addWalls, eraseWalls, raiseWalls } from './walls'
+import { addFloors, eraseFloors } from './floors'
 import type { Action, RollLogEntry, TableState, MsgLogEntry } from './types'
 
 // desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
@@ -113,20 +114,27 @@ export function applyAction(s: TableState, a: Action): TableState {
     }
     case 'addWalls': {
       const walls = addWalls(s.walls, a.walls)
-      return walls === s.walls ? s : { ...s, walls, openings: fitOpenings(walls, s.openings) }
+      return walls === s.walls ? s : { ...s, walls, openings: fitOpenings(raiseWalls(walls, s.floors), s.openings) }
     }
     case 'eraseWalls': {
-      const walls = eraseWalls(s.walls, a.spans), openings = fitOpenings(walls, removeOpenings(s.openings, a.openings))
+      const walls = eraseWalls(s.walls, a.spans), openings = fitOpenings(raiseWalls(walls, s.floors), removeOpenings(s.openings, a.openings))
       return walls === s.walls && openings === s.openings ? s : { ...s, walls, openings }
     }
     case 'clearWalls':
       return s.walls.length ? { ...s, walls: [], openings: [] } : s
+    case 'addFloors':
+    case 'eraseFloors': {
+      // as paredes acompanham o chão sozinhas (raiseWalls); só sai a porta dupla que ficou com um lado mais alto que o outro
+      const floors = a.type === 'addFloors' ? addFloors(s.floors, a.floors) : eraseFloors(s.floors, a.rects)
+      return floors === s.floors ? s : { ...s, floors, openings: fitOpenings(raiseWalls(s.walls, floors), s.openings) }
+    }
     case 'putOpening':
     case 'moveOpening':
     case 'setDoor':
     case 'unlockDoor': {
-      const openings = a.type === 'putOpening' ? putOpening(s.walls, s.openings, a.at, a.kind, a.look, a.over)
-        : a.type === 'moveOpening' ? moveOpening(s.walls, s.openings, a.from, a.to)
+      const walls = raiseWalls(s.walls, s.floors)
+      const openings = a.type === 'putOpening' ? putOpening(walls, s.openings, a.at, a.kind, a.look, a.over)
+        : a.type === 'moveOpening' ? moveOpening(walls, s.openings, a.from, a.to)
         : setDoor(s.openings, a.at, a.type === 'setDoor' ? { open: a.open } : { locked: false })
       return openings === s.openings ? s : { ...s, openings }
     }

@@ -10,6 +10,7 @@ import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
 import { isSystemId, type SystemId } from '../system'
 import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions'
 import { MAX_COMBAT } from './combat'
+import { FLOOR_MAX_H, floorCells, MAX_FLOOR_CELLS, MAX_FLOOR_COORD } from './floors'
 import { MAX_OPENINGS, PLAIN } from './openings'
 import { MAX_WALL_CELLS, MAX_WALL_COORD, WALL_MAX_H } from './walls'
 import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
@@ -147,6 +148,7 @@ const RollLogSchema = z.object({
 const MsgLogSchema = z.object({ kind: z.literal('msg'), id: Str(40), nick: Str(30), text: Str(MAX_MSG), at: Num })
 const LogSchema = z.discriminatedUnion('kind', [RollLogSchema, MsgLogSchema])
 const WallCoord = z.number().int().min(-MAX_WALL_COORD).max(MAX_WALL_COORD)
+const FloorCoord = z.number().int().min(-MAX_FLOOR_COORD).max(MAX_FLOOR_COORD), FloorLen = z.number().int().min(1).max(MAX_FLOOR_COORD * 2)
 export const TableStateSchema = z.object({
   v: Num, rev: Num, system: z.custom<SystemId>(isSystemId), map: MapSchema,
   log: z.array(LogSchema).max(MAX_LOG),
@@ -163,6 +165,9 @@ export const TableStateSchema = z.object({
   openings: z.array(z.object({ d: z.enum(['x', 'z']), x: WallCoord, z: WallCoord, kind: z.enum(['door', 'window']), open: z.boolean(),
     // mestre de antes do B-55 não manda: porta simples
     wide: z.boolean().default(false), metal: z.boolean().default(false), color: z.string().regex(/^#[0-9a-f]{6}$/i).default(PLAIN.color), locked: z.boolean().default(false) })).max(MAX_OPENINGS).default([]),
+  // mestre de antes do B-54 não manda: sem chão. O total é conferido também: poucos retângulos gigantes travariam a tela
+  floors: z.array(z.object({ x: FloorCoord, z: FloorCoord, w: FloorLen, l: FloorLen, h: Num.min(0).max(FLOOR_MAX_H), color: z.string().regex(/^#[0-9a-f]{6}$/i) }))
+    .max(MAX_FLOOR_CELLS).refine(f => floorCells(f) <= MAX_FLOOR_CELLS).default([]),
   // mestre de antes do B-04 não manda: sem música
   music: z.object({ src: MusicSrcSchema, name: Str(80), by: Str(30), playing: z.boolean(), pos: Num, at: Num, loop: z.boolean() }).nullable().default(null),
   // mestre de antes do B-16 não manda: sem combate

@@ -9,7 +9,7 @@ import { parseState } from '../src/table/validate'
 import { addWalls, dragToSpan, eraseWalls, lowersNear, MAX_WALL_CELLS, roomSides, wallCells, WALL_MAX_H } from '../src/table/walls'
 import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, moveOpening, openingAt, PLAIN, putOpening as put, setDoor, spotFor, WOOD_COLOR } from '../src/table/openings'
 import type { Action, DoorLook, Opening, TableState, Wall, WallEdge } from '../src/table/types'
-import { check, openPair, OUT, results, savedState, tagPos, textOf, until } from './helpers'
+import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -138,16 +138,6 @@ test('variações de porta: regras (sem navegador)', () => {
   check('as variações chegam inteiras no jogador', JSON.stringify(parseState(s1)?.openings[0]) === JSON.stringify(red[0]) || ['wide', 'metal', 'color', 'locked', 'open', 'x'].every(k => parseState(s1)?.openings[0][k as keyof Opening] === red[0][k as keyof Opening]))
 })
 
-// ponto da mesa -> ponto da tela, com a câmera inicial (posição 0, 11, 19 olhando pro centro, fov 45)
-async function projector(page: Page) {
-  const b = (await page.locator('.stage').boundingBox())!
-  const c = { x: 0, y: 11, z: 19 }, L = Math.hypot(c.y, c.z), f = { y: -c.y / L, z: -c.z / L }, k = b.height / 2 / Math.tan(Math.PI / 8)
-  return (x: number, z: number, y = 0): [number, number] => {
-    const dy = y - c.y, dz = z - c.z
-    const depth = dy * f.y + dz * f.z, up = dy * -f.z + dz * f.y
-    return [b.x + b.width / 2 + (x * k) / depth, b.y + b.height / 2 - (up * k) / depth]
-  }
-}
 type Stats = { calc: number; low: number; runs: number; pieces: number; shakes: number; info: () => { calls: number; triangles: number } }
 type G = { __mesaWalls: Stats; __mesaNet: { state?: TableState; emit: (t: string, d: unknown) => void } }
 const stats = (p: Page) => p.evaluate(() => { const s = (globalThis as unknown as G).__mesaWalls; return { calc: s.calc, low: s.low, runs: s.runs, pieces: s.pieces, shakes: s.shakes, ...s.info() } })

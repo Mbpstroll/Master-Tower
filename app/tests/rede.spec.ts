@@ -2,11 +2,12 @@
 // A conexão usa um servidor de sinalização local (pacote peer) em vez do servidor público do PeerJS,
 // e mestre e jogador ficam em contextos separados do navegador, como dois computadores diferentes.
 import { test, type Browser, type Page } from '@playwright/test'
+import type { TableState } from '../src/table/types'
 import path from 'node:path'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, FIXTURES, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf, projector } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -128,6 +129,19 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   await until(async () => (await host.locator('.ver').innerText()) === (await player.locator('.ver').innerText()))
   const vh = await host.locator('.ver').innerText(), vp = await player.locator('.ver').innerText()
   check('mesma versão nas duas telas', vh === vp, `mestre ${vh} jogador ${vp}`)
+
+  // chão em blocos (B-54) pela conexão direta: chega no jogador, e o token em cima sobe nas duas telas
+  const at = await projector(host)
+  const kira = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { state?: TableState } }).__mesaNet.state?.tokens.find(t => t.id === 't3')?.y ?? -1)
+  const floors = (p: Page) => p.evaluate(() => document.querySelector('.stage')?.getAttribute('data-floors'))
+  await host.keyboard.press('w')
+  await host.locator('[data-mode="floor"]').click()
+  await host.mouse.move(...at(0.5, 3.5)); await host.mouse.down(); await host.mouse.move(...at(4.5, 7.5), { steps: 6 }); await host.mouse.up()
+  check('chão do mestre chega no jogador e o token sobe junto', await until(async () => (await floors(player)) === '25' && (await kira(host)) === 0.5 && (await kira(player)) === 0.5, 15000), `${await floors(player)} ${await kira(player)}`)
+  await host.locator('[data-mode="erase"]').click(); await host.locator('[data-door="erase-1"]').click()
+  await host.locator('.clear-walls').click(); await host.locator('.clear-walls-yes').click()
+  check('tirar o chão também chega', await until(async () => (await floors(player)) === '0' && Math.abs(await kira(player)) < 1e-3, 15000))
+  await host.keyboard.press('v')
   await host.screenshot({ path: path.join(OUT, 'direta_mestre.png') })
   await player.screenshot({ path: path.join(OUT, 'direta_jogador.png') })
 

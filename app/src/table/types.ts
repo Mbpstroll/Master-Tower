@@ -96,13 +96,19 @@ export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir
 // na direção d ('x' = pra direita, 'z' = pra perto da câmera inicial)
 export interface WallEdge { d: 'x' | 'z'; x: number; z: number } // 1 quadrado de parede
 export interface WallSpan extends WallEdge { len: number }
-// y = altura do chão onde foi desenhada; h = altura da parede (ver table/walls.ts)
+// y = altura do mapa onde foi desenhada (em cima de um bloco de chão, ela sobe na hora de usar: raiseWalls); h = altura da parede (ver table/walls.ts)
 export interface Wall extends WallSpan { y: number; h: number; color: string }
 // variação da porta (B-55): dupla (2 quadrados), de metal, cor da folha e trancada
 export interface DoorLook { wide: boolean; metal: boolean; color: string; locked: boolean }
 // porta ou janela num quadrado de parede (ver table/openings.ts); open e o DoorLook só valem pra porta
 export type OpeningKind = 'door' | 'window'
 export interface Opening extends WallEdge, DoorLook { kind: OpeningKind; open: boolean }
+
+// ---- chão em blocos (B-54) ----
+// retângulo de quadrados da grade: começa no quadrado (x, z), com w de largura (x) e l de comprimento (z)
+export interface FloorRect { x: number; z: number; w: number; l: number }
+// h = altura do topo, a partir do nível zero, em degraus (ver table/floors.ts)
+export interface Floor extends FloorRect { h: number; color: string }
 
 // música (B-04): uma faixa por vez, igual pra todos. Quem está ouvindo calcula onde a faixa deveria
 // estar agora: pos + (hora do mestre agora - at), se estiver tocando. Quando acaba, para (a não ser com loop).
@@ -159,6 +165,7 @@ export interface TableState {
   areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
   walls: Wall[] // paredes (B-35), já juntadas em trechos: só mudam por table/walls.ts
   openings: Opening[] // portas e janelas dessas paredes
+  floors: Floor[] // chão em blocos (B-54), já juntado em retângulos: só muda por table/floors.ts
   music: Music | null // música tocando (B-04)
   combat: Combat | null // combate com ordem de iniciativa (B-16)
 }
@@ -213,6 +220,8 @@ export type Action =
   | { type: 'setDoor'; at: WallEdge; open: boolean } // só o mestre
   | { type: 'unlockDoor'; at: WallEdge } // só o mestre
   | { type: 'clearWalls' } // só o mestre
+  | { type: 'addFloors'; floors: Floor[] } // só o mestre: põe, ou troca a altura e a cor de quem já está lá
+  | { type: 'eraseFloors'; rects: FloorRect[] } // só o mestre
   | SayAction
   | MusicAction
   | CombatAction

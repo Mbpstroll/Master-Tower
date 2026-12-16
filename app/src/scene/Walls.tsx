@@ -10,6 +10,7 @@ import { Html } from '@react-three/drei'
 import { lowersNear, roomSides, wallKey } from '../table/walls'
 import { MIN_OPENING_H, openingAt, wallAt } from '../table/openings'
 import { openingPieces, openLeafBoxes, pieceMatrix, toPieces, toRuns, type Piece, type Run } from './wallPieces'
+import type { FloorGhost } from './Floors'
 import type { Opening, Wall, WallEdge } from '../table/types'
 
 const LOW_H = 0.25 // altura da parede rebaixada
@@ -29,6 +30,7 @@ export interface BuildView {
   erasePieces: Opening[] // portas e janelas marcadas pra apagar
   piece: { o: Opening; ok: boolean } | null // porta ou janela que vai ser posta
   label: string
+  floor: FloorGhost | null // chão sendo puxado ou apagado (B-54)
 }
 
 const box = new THREE.BoxGeometry(1, 1, 1)
