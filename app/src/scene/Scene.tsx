@@ -15,7 +15,7 @@ import Walls, { BuildPreview, type BuildView, type WallPickRef, type WallView } 
 import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
-import type { MapState, Pos, TableAsset, Token as TokenData, Wall } from '../table/types'
+import type { MapState, Pos, TableAsset, Token as TokenData, Opening, Wall } from '../table/types'
 
 // guarda na projRef uma função que leva um ponto da mesa pra posição na tela (px, relativo ao canvas)
 // na pickRef o caminho de volta: ponto da tela -> ponto do chão (mapa ou plano zero)
@@ -71,6 +71,7 @@ interface Props {
   pickRef: GroundPickRef
   groundRef: RefObject<GroundFn | null>
   walls: Wall[] // paredes (B-35)
+  openings: Opening[] // portas e janelas delas
   wallView: WallView
   wallPickRef: WallPickRef
   build: BuildView | null // o que a ferramenta Construir está mostrando
@@ -89,7 +90,7 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, walls, wallView, wallPickRef, build }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, walls, openings, wallView, wallPickRef, build }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -183,8 +184,8 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
           onSelect={shift => onPick({ type: 'token', id: t.id }, shift)}
           {...dragOf('t', t.id)} />
       ))}
-      <Walls walls={walls} view={wallView} pickRef={wallPickRef} />
-      {build && <BuildPreview b={build} />}
+      <Walls walls={walls} openings={openings} view={wallView} pickRef={wallPickRef} />
+      {build && <BuildPreview b={build} walls={walls} />}
       <Labels tokens={tokens} labelRefs={labelRefs} />
       {areas.map(a => <AreaMesh key={a.key} a={a} />)}
       {strokes.map(s => <StrokeLine key={s.key} s={s} />)}

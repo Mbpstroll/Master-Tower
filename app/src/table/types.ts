@@ -94,9 +94,13 @@ export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir
 // ---- paredes (B-35) ----
 // trecho reto em cima de uma linha da grade: começa em (x, z), que é um cruzamento, e anda `len` quadrados
 // na direção d ('x' = pra direita, 'z' = pra perto da câmera inicial)
-export interface WallSpan { d: 'x' | 'z'; x: number; z: number; len: number }
+export interface WallEdge { d: 'x' | 'z'; x: number; z: number } // 1 quadrado de parede
+export interface WallSpan extends WallEdge { len: number }
 // y = altura do chão onde foi desenhada; h = altura da parede (ver table/walls.ts)
 export interface Wall extends WallSpan { y: number; h: number; color: string }
+// porta ou janela num quadrado de parede (ver table/openings.ts); open só vale pra porta
+export type OpeningKind = 'door' | 'window'
+export interface Opening extends WallEdge { kind: OpeningKind; open: boolean }
 
 // música (B-04): uma faixa por vez, igual pra todos. Quem está ouvindo calcula onde a faixa deveria
 // estar agora: pos + (hora do mestre agora - at), se estiver tocando. Quando acaba, para (a não ser com loop).
@@ -152,6 +156,7 @@ export interface TableState {
   strokes: Stroke[] // desenhos (B-28): até MAX_STROKES_EACH por pessoa (o mais antigo dela sai) e MAX_STROKES na mesa
   areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
   walls: Wall[] // paredes (B-35), já juntadas em trechos: só mudam por table/walls.ts
+  openings: Opening[] // portas e janelas dessas paredes
   music: Music | null // música tocando (B-04)
   combat: Combat | null // combate com ordem de iniciativa (B-16)
 }
@@ -200,7 +205,10 @@ export type Action =
   | { type: 'addArea'; area: Area }
   | { type: 'removeArea'; id: string }
   | { type: 'addWalls'; walls: Wall[] } // só o mestre: põe, ou troca cor e altura de quem já está lá
-  | { type: 'eraseWalls'; spans: WallSpan[] } // só o mestre
+  | { type: 'eraseWalls'; spans: WallSpan[]; openings: WallEdge[] } // só o mestre: paredes e peças apagadas no mesmo arrasto
+  | { type: 'putOpening'; at: WallEdge; kind: OpeningKind } // só o mestre
+  | { type: 'moveOpening'; from: WallEdge; to: WallEdge } // só o mestre
+  | { type: 'setDoor'; at: WallEdge; open: boolean } // só o mestre
   | { type: 'clearWalls' } // só o mestre
   | SayAction
   | MusicAction

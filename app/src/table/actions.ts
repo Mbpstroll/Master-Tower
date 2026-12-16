@@ -8,6 +8,7 @@ import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
 import { applySheetOp } from '../sheet/ops'
 import { applyCombat, dropFromCombat, setInit } from './combat'
+import { fitOpenings, moveOpening, putOpening, removeOpenings, setDoor } from './openings'
 import { addWalls, eraseWalls } from './walls'
 import type { Action, RollLogEntry, TableState, MsgLogEntry } from './types'
 
@@ -112,14 +113,21 @@ export function applyAction(s: TableState, a: Action): TableState {
     }
     case 'addWalls': {
       const walls = addWalls(s.walls, a.walls)
-      return walls === s.walls ? s : { ...s, walls }
+      return walls === s.walls ? s : { ...s, walls, openings: fitOpenings(walls, s.openings) }
     }
     case 'eraseWalls': {
-      const walls = eraseWalls(s.walls, a.spans)
-      return walls === s.walls ? s : { ...s, walls }
+      const walls = eraseWalls(s.walls, a.spans), openings = fitOpenings(walls, removeOpenings(s.openings, a.openings))
+      return walls === s.walls && openings === s.openings ? s : { ...s, walls, openings }
     }
     case 'clearWalls':
-      return s.walls.length ? { ...s, walls: [] } : s
+      return s.walls.length ? { ...s, walls: [], openings: [] } : s
+    case 'putOpening':
+    case 'moveOpening':
+    case 'setDoor': {
+      const openings = a.type === 'putOpening' ? putOpening(s.walls, s.openings, a.at, a.kind)
+        : a.type === 'moveOpening' ? moveOpening(s.walls, s.openings, a.from, a.to) : setDoor(s.openings, a.at, a.open)
+      return openings === s.openings ? s : { ...s, openings }
+    }
     case 'music': {
       // só entra carimbada pelo mestre (at); a hora e o nome vêm dentro da ação, então todo mundo aplica igual
       if (!a.at) return s

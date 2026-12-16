@@ -42,7 +42,7 @@ import { getSystem } from '../../system'
 import { newSheet } from '../../sheet/create'
 import type { Runtime } from '../../net/types'
 import type { Session } from '../../net/useSession'
-import type { AssetRef, MusicOp, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry, Wall } from '../../table/types'
+import type { AssetRef, MusicOp, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry, Opening, Wall } from '../../table/types'
 
 // tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
 const NARROW = '(max-width: 760px)'
@@ -50,7 +50,7 @@ const subNarrow = (cb: () => void) => { const m = matchMedia(NARROW); m.addEvent
 const useNarrow = () => useSyncExternalStore(subNarrow, () => matchMedia(NARROW).matches)
 
 // listas vazias fixas (evita refazer o desenho a cada render enquanto a mesa carrega)
-const NONE_S: Stroke[] = [], NONE_A: Area[] = [], NONE_L: LogEntry[] = [], NONE_W: Wall[] = []
+const NONE_S: Stroke[] = [], NONE_A: Area[] = [], NONE_L: LogEntry[] = [], NONE_W: Wall[] = [], NONE_O: Opening[] = []
 const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.code : undefined)
 
 export default function Table({ rt, session }: { rt: Runtime; session: Session }) {
@@ -148,7 +148,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
   const removeArea = (id: string) => { dispatch({ type: 'removeArea', id }); draw.setPickedArea(null) }
   // paredes (B-35), só o mestre
-  const build = useBuildTool({ tool, walls: state?.walls ?? NONE_W, dispatch, wallPick: wallPickRef, pick: pickRef, ground: groundRef, say })
+  const build = useBuildTool({ tool, walls: state?.walls ?? NONE_W, openings: state?.openings ?? NONE_O, dispatch, wallPick: wallPickRef, pick: pickRef, ground: groundRef, say })
   // mouse na mesa: repassa o clique pra ferramenta ativa
   const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, build, pickRef, projRef, setPicked, onBoxStart: () => setNewTok(false) })
 
@@ -270,10 +270,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
       <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
-        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''}>
+        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''}>
       <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, walls: state.walls, wallView, wallPickRef, groundRef, build: build.view }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, walls: state.walls, openings: state.openings, wallView, wallPickRef, groundRef, build: build.view }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
@@ -360,7 +360,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           : tool === 'area' ? <>Área: arraste da origem pra direção · [ e ] abrem e fecham o cone · pra remover, clique nela no Selecionar · direito move a câmera</>
           : tool === 'build' ? (build.mode === 'wall'
             ? <>Construir: arraste pelas linhas da grade · por cima de uma parede pronta, troca a cor e a altura · Esc cancela · direito move a câmera</>
-            : <>Apagar: clique ou arraste por cima das paredes (as vermelhas saem ao soltar) · Esc cancela · direito move a câmera</>)
+            : build.mode !== 'erase' ? <>{build.mode === 'door' ? 'Porta' : 'Janela'}: clique numa parede pra colocar · arraste uma peça pra mudar de lugar{build.mode === 'door' && ' · no Selecionar, clique na porta pra abrir e fechar'} · Esc cancela</>
+            : <>Apagar: clique ou arraste por cima (o que ficar vermelho sai ao soltar) · porta e janela saem sem levar a parede · Esc cancela · direito move a câmera</>)
           : <>Mover: botão esquerdo arrasta a câmera · direito gira · roda dá zoom · tokens{isHost ? ' e objetos' : ''} travados · V volta pra Selecionar</>}
       </footer>
 

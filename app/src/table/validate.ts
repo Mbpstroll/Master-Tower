@@ -10,6 +10,7 @@ import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
 import { isSystemId, type SystemId } from '../system'
 import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions'
 import { MAX_COMBAT } from './combat'
+import { MAX_OPENINGS } from './openings'
 import { MAX_WALL_CELLS, MAX_WALL_COORD, WALL_MAX_H } from './walls'
 import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
 
@@ -159,6 +160,7 @@ export const TableStateSchema = z.object({
   // mestre de antes do B-35 não manda: sem paredes. Tamanho limitado: um trecho gigante travaria a tela do jogador
   walls: z.array(z.object({ d: z.enum(['x', 'z']), x: WallCoord, z: WallCoord, len: z.number().int().min(1).max(MAX_WALL_COORD * 2),
     y: Num, h: Num.min(0).max(WALL_MAX_H), color: z.string().regex(/^#[0-9a-f]{6}$/i) })).max(MAX_WALL_CELLS).default([]),
+  openings: z.array(z.object({ d: z.enum(['x', 'z']), x: WallCoord, z: WallCoord, kind: z.enum(['door', 'window']), open: z.boolean() })).max(MAX_OPENINGS).default([]),
   // mestre de antes do B-04 não manda: sem música
   music: z.object({ src: MusicSrcSchema, name: Str(80), by: Str(30), playing: z.boolean(), pos: Num, at: Num, loop: z.boolean() }).nullable().default(null),
   // mestre de antes do B-16 não manda: sem combate

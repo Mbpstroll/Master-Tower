@@ -6,7 +6,7 @@ import { useRef, useState } from 'react'
 import { cellCenter } from '../../table/grid'
 import { pointerHit, selKey, type GroundPickRef, type Picked, type ProjectRef } from '../../scene/selection'
 import type { Tool } from '../../ui/tools'
-import type { Pos, TableAsset, Token } from '../../table/types'
+import type { Opening, Pos, TableAsset, Token } from '../../table/types'
 import type { useDrawTools } from './useDrawTools'
 import type { useBuildTool } from './useBuildTool'
 import type { useRulerPing } from './useRulerPing'
@@ -29,6 +29,8 @@ type Box = { x0: number; y0: number; x1: number; y1: number; shift: boolean }
 export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, pickRef, projRef, setPicked, onBoxStart }: Opts) {
   const stageRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<Box | null>(null)
+  const doorRef = useRef<Opening | null>(null) // porta embaixo de onde o botão foi apertado
+  const lastDoor = useRef(0)
   const selecting = tool === 'select'
   const mouseLeft = (e: React.PointerEvent) => e.button === 0 && e.pointerType === 'mouse'
 
@@ -66,9 +68,11 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
     }
     if (!selecting || !mouseLeft(e)) return
     if (onItem) { draw.setPickedArea(null); return }
+    // porta (só o mestre): clique abre e fecha; se arrastar, vira a caixa de seleção normal
+    doorRef.current = isHost && !e.shiftKey ? build.doorAt(boxPt(e)) : null
     // clique em cima de uma área de efeito: seleciona a área (em vez de começar a caixa)
     const gp = groundPt(e, false)
-    const hit = gp && !e.shiftKey ? draw.areaAt(gp) : null
+    const hit = gp && !e.shiftKey && !doorRef.current ? draw.areaAt(gp) : null
     draw.setPickedArea(hit)
     if (hit) { setPicked(() => []); return }
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -77,6 +81,7 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
   }
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!selecting && stageRef.current!.style.cursor) stageRef.current!.style.cursor = '' // a mãozinha da porta é só do Selecionar
     if (tool === 'build') {
       if (!build.busy()) { if (e.pointerType === 'mouse' && !e.buttons) build.hoverAt(boxPt(e)); return }
       if (e.buttons & 1) build.move(boxPt(e))
@@ -94,7 +99,14 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
       if (p) rp.ruler.move(p)
       return
     }
-    if (!box) return
+    if (!box) {
+      // mãozinha em cima da porta; a procura é leve, mas não precisa ser a cada movimento
+      if (selecting && isHost && !e.buttons && e.pointerType === 'mouse' && Date.now() - lastDoor.current > 40) {
+        lastDoor.current = Date.now()
+        stageRef.current!.style.cursor = build.doorAt(boxPt(e)) ? 'pointer' : ''
+      }
+      return
+    }
     const p = boxPt(e)
     setBox({ ...box, x1: p.x, y1: p.y })
   }
@@ -108,7 +120,11 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
     setBox(null)
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
     const [l, r] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [t, bt] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)]
-    if (r - l < 5 && bt - t < 5) { if (!b.shift) setPicked(() => []); return } // clique no vazio
+    if (r - l < 5 && bt - t < 5) { // clique no vazio, ou numa porta
+      if (doorRef.current) build.toggleDoor(doorRef.current)
+      else if (!b.shift) setPicked(() => [])
+      return
+    }
     const proj = projRef.current
     if (!proj) return
     // conta a base do item (o meio do disco do token): o jogador pega só tokens, o mestre pega objetos também

@@ -1,7 +1,9 @@
-// Opções da ferramenta Construir (B-35), ao lado da barra: Parede ou Apagar, cor, altura e "Limpar paredes" (no Apagar).
+// Opções da ferramenta Construir (B-35), ao lado da barra: Parede, Porta, Janela ou Apagar, cor, altura e "Limpar paredes" (no Apagar).
 import { useState } from 'react'
 import { WALL_COLORS, WALL_MAX_H, WALL_MIN_H } from '../table/walls'
 import { wallHeightText, type BuildMode } from '../screens/table/useBuildTool'
+
+const MODES: [BuildMode, string][] = [['wall', 'Parede'], ['door', 'Porta'], ['window', 'Janela'], ['erase', 'Apagar']]
 
 interface Props {
   mode: BuildMode
@@ -18,8 +20,9 @@ export default function BuildOptions({ mode, setMode, color, setColor, height, s
   const [asking, setAsking] = useState(false) // "Limpar paredes" pede confirmação aqui mesmo
   return (
     <div className="tool-opts build-opts" role="toolbar" aria-label="Opções de construir">
-      <button className={`opt ${mode === 'wall' ? 'on' : ''}`} data-mode="wall" aria-pressed={mode === 'wall'} onClick={() => setMode('wall')}>Parede</button>
-      <button className={`opt ${mode === 'erase' ? 'on' : ''}`} data-mode="erase" aria-pressed={mode === 'erase'} onClick={() => { setMode('erase'); setAsking(false) }}>Apagar</button>
+      {MODES.map(([m, label]) => (
+        <button key={m} className={`opt ${mode === m ? 'on' : ''}`} data-mode={m} aria-pressed={mode === m} onClick={() => { setMode(m); setAsking(false) }}>{label}</button>
+      ))}
       {mode === 'wall' && (
         <>
           <span className="opt-group swatches">
