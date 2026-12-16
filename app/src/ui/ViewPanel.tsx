@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 // Câmera e grade (só local, não vai pra rede; o "Olhem pra cá" do mestre é a exceção)
 interface Props {
   cam: (pos: [number, number, number]) => void
@@ -8,9 +10,10 @@ interface Props {
   dice3d: boolean // dados 3D ligados (B-17): só deste navegador
   setDice3d: (v: boolean) => void
   onLookHere?: () => void // só o mestre: leva a câmera de todos pra visão dele (B-31)
+  wallButton?: ReactNode // só no celular: lá não tem a barra, onde esse botão fica no desktop
 }
 
-export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, dice3d, setDice3d, onLookHere }: Props) {
+export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, dice3d, setDice3d, onLookHere, wallButton }: Props) {
   return (
     <section>
       <h2>Visão</h2>
@@ -19,6 +22,7 @@ export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, d
         <button className="btn" onClick={() => cam([0, 11, 19])}>Perspectiva</button>
       </div>
       {onLookHere && <button className="btn wide look-here" onClick={onLookHere} title="Leva a câmera de todos os jogadores pra mesma visão que a sua, uma vez">Olhem pra cá</button>}
+      {wallButton}
       <div className="row toggles">
         <label><input type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> Grade</label>
         <label><input type="checkbox" checked={snap} onChange={e => setSnap(e.target.checked)} /> Encaixar na grade</label>

@@ -13,7 +13,7 @@ import DiceOverlay from '../../scene/dice/DiceOverlay'
 import ToolOptions from '../../ui/ToolOptions'
 import BuildOptions from '../../ui/BuildOptions'
 import { useBuildTool } from './useBuildTool'
-import type { WallPickRef } from '../../scene/Walls'
+import type { WallPickRef, WallView } from '../../scene/Walls'
 import { wallCells } from '../../table/walls'
 import type { LabelRefs } from '../../scene/Labels'
 import { newId, tokenDefaults } from '../../table/state'
@@ -27,6 +27,8 @@ import TokenLabels from '../../ui/TokenLabels'
 import PeopleList from '../../ui/PeopleList'
 import { MAX_PEOPLE } from '../../table/state'
 import MapPanel from '../../ui/MapPanel'
+import WallViewButton from '../../ui/WallViewButton'
+import { store } from '../../ui/storage'
 import ViewPanel from '../../ui/ViewPanel'
 import AddPanel from '../../ui/AddPanel'
 import NewTokenForm from '../../ui/NewTokenForm'
@@ -88,6 +90,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   // painel da esquerda recolhível (pedido do Miguel), lembrado no navegador de cada um
   const [leftOpen, setLeftOpenState] = useState(() => { try { return localStorage.getItem('mesa-left-open') !== '0' } catch { return true } })
   const setLeftOpen = (v: boolean) => { setLeftOpenState(v); try { localStorage.setItem('mesa-left-open', v ? '1' : '0') } catch { /* sem armazenamento */ } }
+  // visualização das paredes (B-35), lembrada no navegador de cada um
+  const [wallView, setWallViewState] = useState<WallView>(() => { const v = store.get('mesa-wall-view'); return v === 'cut' || v === 'down' ? v : 'up' })
+  const setWallView = (v: WallView) => { setWallViewState(v); store.set('mesa-wall-view', v) }
   const [busy, setBusy] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
   const labelRefs: LabelRefs = useRef({})
@@ -268,7 +273,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''}>
       <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, walls: state.walls, wallPickRef, groundRef, build: build.view }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, walls: state.walls, wallView, wallPickRef, groundRef, build: build.view }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
@@ -285,7 +290,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
-      {!narrow && <Toolbar tool={tool} setTool={setTool} isHost={isHost} />}
+      {!narrow && (
+        <div className="tool-col">
+          <Toolbar tool={tool} setTool={setTool} isHost={isHost} />
+          <WallViewButton view={wallView} setView={setWallView} />
+        </div>
+      )}
       {!narrow && <ToolOptions tool={tool} isHost={isHost} shape={draw.shape} setShape={draw.setShape} angle={draw.angle} setAngle={draw.setAngle}
         strokeCount={state.strokes.length} onClear={() => dispatch({ type: 'clearStrokes' })} />}
 
@@ -310,7 +320,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onLoop={on => sendMusic({ op: 'loop', on, pos: musicAt() })}
           onStop={() => sendMusic({ op: 'stop' })} />
         <CombatPanel state={state} isHost={isHost} selectedTokens={selected.filter(p => p.type === 'token').map(p => p.id)} dispatch={dispatch} />
-        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? rp.lookHere : undefined} />
+        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? rp.lookHere : undefined}
+          wallButton={narrow && <WallViewButton view={wallView} setView={setWallView} text />} />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>

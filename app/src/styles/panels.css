@@ -73,7 +73,14 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .new-token .nt-actions .btn { flex: 1; min-height: 42px; }
 
 /* barra de ferramentas (B-24, B-25): coluna ao lado do painel da esquerda */
-.toolbar { position: absolute; top: 60px; left: 276px; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+.tool-col { position: absolute; top: 60px; left: 276px; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
+/* visualização das paredes: quadro próprio embaixo da barra; no celular é um botão do painel Visão */
+.wall-view { display: grid; place-items: center; height: 52px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; padding: 0; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+.wall-view:hover { border-color: rgba(242, 193, 78, 0.5); }
+.wall-view:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.wall-view:not([data-view="up"]) { color: var(--gold); }
+.wall-view.btn { display: flex; justify-content: center; gap: 8px; height: auto; margin-top: 6px; box-shadow: none; }
+.toolbar { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
 .tool-btn { position: relative; width: 40px; height: 40px; display: grid; place-items: center; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; padding: 0; transition: background .15s, color .15s; }
 .tool-btn:hover { color: var(--ink); background: rgba(255, 245, 225, 0.08); }
 .tool-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
@@ -138,5 +145,5 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .left-tab .count { font-weight: 400; color: var(--dim); font-size: 13px; }
 .left-tab .chev { font-size: 18px; color: var(--gold); }
 /* recolhido: a barra e as opções descem pra baixo da aba, encostadas na esquerda */
-.app.left-closed .toolbar { top: 112px; left: 16px; }
+.app.left-closed .tool-col { top: 112px; left: 16px; }
 .app.left-closed .tool-opts { top: 112px; left: 74px; }

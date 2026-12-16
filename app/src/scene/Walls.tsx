@@ -1,7 +1,7 @@
 // Paredes da mesa (B-35). Leve de propósito: todos os trechos são um InstancedMesh só (uma chamada de desenho,
 // mais uma da sombra), sem textura, e a conta de rebaixar só roda quando a câmera ou as paredes mudam.
-// Rebaixar: a parede que fica entre a câmera e o ponto pra onde ela olha abaixa, como no The Sims.
-// É só visual e de cada pessoa: nada disso vai pela rede.
+// Visualização, como no The Sims: inteiras (padrão, Miguel), em corte (a parede entre a câmera e o ponto pra onde
+// ela olha abaixa) ou todas baixas. É só visual e de cada pessoa: nada disso vai pela rede.
 import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls } from 'three-stdlib'
@@ -14,6 +14,7 @@ const T = 0.2 // grossura
 const LOW_H = 0.25 // altura da parede rebaixada
 const ANIM = 14 // velocidade de subir e descer (maior = mais rápido)
 
+export type WallView = 'up' | 'cut' | 'down'
 // parede sob o mouse: ponto da tela -> pedaço de 1 quadrado (Apagar)
 export type WallPickRef = RefObject<((x: number, y: number) => WallSpan | null) | null>
 // o que a ferramenta Construir está mostrando agora
@@ -45,7 +46,7 @@ function toRuns(walls: Wall[]): Run[] {
   })
 }
 
-export default function Walls({ walls, pickRef }: { walls: Wall[]; pickRef: WallPickRef }) {
+export default function Walls({ walls, view, pickRef }: { walls: Wall[]; view: WallView; pickRef: WallPickRef }) {
   const camera = useThree(s => s.camera), size = useThree(s => s.size), gl = useThree(s => s.gl)
   const controls = useThree(s => s.controls) as unknown as OrbitControls | null
   const invalidate = useThree(s => s.invalidate)
@@ -82,12 +83,12 @@ export default function Walls({ walls, pickRef }: { walls: Wall[]; pickRef: Wall
   const check = useCallback(() => {
     if (!controls) return
     const next = new Set<string>()
-    for (const r of runs) if (coversView(r.w, camera.position, controls.target, low.current.has(r.key))) next.add(r.key)
+    for (const r of runs) if (view === 'down' || (view === 'cut' && coversView(r.w, camera.position, controls.target, low.current.has(r.key)))) next.add(r.key)
     low.current = next
     stats.current.calc++
     stats.current.low = next.size
     if (runs.some(r => height.current.get(r.key) !== goal(r))) { moving.current = true; invalidate() }
-  }, [runs, controls, camera, invalidate])
+  }, [runs, view, controls, camera, invalidate])
 
   useLayoutEffect(() => {
     const keep = new Map<string, number>()
@@ -106,10 +107,10 @@ export default function Walls({ walls, pickRef }: { walls: Wall[]; pickRef: Wall
   }, [runs, check, write, cap])
 
   useLayoutEffect(() => {
-    if (!controls || !runs.length) return
+    if (view !== 'cut' || !controls || !runs.length) return // só o corte depende da câmera
     controls.addEventListener('change', check)
     return () => controls.removeEventListener('change', check)
-  }, [controls, check, runs.length])
+  }, [view, controls, check, runs.length])
 
   useFrame((_, dt) => {
     if (!moving.current) return
