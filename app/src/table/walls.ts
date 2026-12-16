@@ -92,15 +92,19 @@ export function roomSides(walls: readonly Wall[]): [boolean, boolean][] {
 }
 
 const NEAR = 16, FAR = 18 // distância da câmera (em quadrados) pra abaixar e pra levantar
-// De perto a parede abaixa, menos a do fundo (a sala está do lado de cá e atrás dela não tem sala), a vista de lado
-// e quando se olha quase de cima. Vale a direção do olhar, não a posição: chegar mais perto nunca levanta de volta.
+// De perto a parede abaixa, de frente ou de lado. Ficam de pé: a do fundo e as laterais da sala em que se está olhando
+// (a sala está do lado de cá da parede e atrás dela não tem sala), e todas quando se olha quase de cima.
 // wasLow dá uma folga, senão ela ficaria subindo e descendo na beirada
 type P3 = { x: number; y: number; z: number }
 export function lowersNear(w: Wall, [neg, pos]: [boolean, boolean], cam: P3, target: P3, wasLow: boolean): boolean {
-  const ax = w.d === 'x' ? 'z' : 'x', look = target[ax] - cam[ax]
-  const facing = Math.abs(look) / (Math.hypot(cam.x - target.x, cam.y - target.y, cam.z - target.z) || 1)
-  if (facing < (wasLow ? 0.3 : 0.4)) return false
-  const [here, behind] = look < 0 ? [pos, neg] : [neg, pos]
+  const dist = Math.hypot(cam.x - target.x, cam.y - target.y, cam.z - target.z) || 1
+  if ((cam.y - target.y) / dist > (wasLow ? 0.95 : 0.92)) return false
+  const ax = w.d === 'x' ? 'z' : 'x', look = target[ax] - cam[ax], off = cam[ax] - w[ax]
+  // de frente vale a direção do olhar (passar por cima dela com o zoom não levanta de volta); de lado, em que lado
+  // a câmera está. Bem em cima da linha (menos de 1 quadrado) conta como do lado da sala
+  const side = Math.abs(look) / dist >= (wasLow ? 0.3 : 0.4) ? -look : Math.abs(off) < 1 ? 0 : off
+  const here = side > 0 ? pos : side < 0 ? neg : pos || neg
+  const behind = side > 0 ? neg : side < 0 ? pos : pos && neg
   if (here && !behind) return false
   const dx = cam.x - clamp(cam.x, w.x, w.d === 'x' ? w.x + w.len : w.x), dz = cam.z - clamp(cam.z, w.z, w.d === 'z' ? w.z + w.len : w.z)
   return Math.hypot(dx, cam.y - w.y, dz) < (wasLow ? FAR : NEAR)

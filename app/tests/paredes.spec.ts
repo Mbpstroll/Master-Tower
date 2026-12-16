@@ -53,6 +53,9 @@ test('paredes: regras (sem navegador)', () => {
   check('na beirada não fica subindo e descendo', lows(room, { x: 0, y: 9, z: 17 }) === '0000' && lows(room, { x: 0, y: 9, z: 17 }, o, true) === '0100')
   check('sala com vão na frente também conta', lows([W('x', -3, -3, 6), W('x', -3, 3, 2), W('x', 1, 3, 2), W('z', -3, -3, 6), W('z', 3, -3, 6)], near) === '01100')
   check('parede solta abaixa de perto', lows([W('x', -3, 0, 6)], near) === '1')
+  check('parede solta vista de lado também abaixa', lows([W('z', -2, -3, 6), W('z', 0, -3, 6), W('z', 2, -3, 6)], near) === '111')
+  check('câmera do lado de fora de uma lateral: ela abaixa, as outras não', lows(room, { x: -6, y: 7, z: 12 }, { x: -6, y: 0, z: 0 }) === '0110', lows(room, { x: -6, y: 7, z: 12 }, { x: -6, y: 0, z: 0 }))
+  check('câmera em cima da linha da lateral não treme', [2.6, 3, 3.4].every(x => lows(room, { x, y: 7, z: 12 }, { x, y: 0, z: 0 }) === '0100'))
   check('duas salas coladas: a do meio abaixa, a do fundo não', lows([W('x', -3, -6, 6), W('x', -3, -1, 6), W('x', -3, 4, 6), W('z', -3, -6, 10), W('z', 3, -6, 10)], near) === '01100', lows([W('x', -3, -6, 6), W('x', -3, -1, 6), W('x', -3, 4, 6), W('z', -3, -6, 10), W('z', 3, -6, 10)], near))
 
   const s0 = defaultState()
@@ -82,6 +85,14 @@ const stats = (p: Page) => p.evaluate(() => { const s = (globalThis as unknown a
 const walls = (p: Page) => p.evaluate(() => (globalThis as unknown as G).__mesaNet.state?.walls ?? [])
 const view = (p: Page) => p.locator('.wall-view')
 const cells = async (p: Page) => Number(await p.locator('.stage').getAttribute('data-walls'))
+
+// zoom (negativo aproxima) e giro em graus, com o mouse de verdade no meio da mesa
+const wheel = async (p: Page, n: number) => { for (let k = 0; k < Math.abs(n); k++) { await p.mouse.move(660, 400); await p.mouse.wheel(0, n < 0 ? -240 : 240); await p.waitForTimeout(60) } }
+const turn = async (p: Page, deg: number) => {
+  const h = (await p.locator('.stage').boundingBox())!.height, dx = (deg / 360) * h
+  await p.mouse.move(660, 400); await p.mouse.down({ button: 'middle' }); await p.mouse.move(660 - dx, 400, { steps: 8 }); await p.mouse.up({ button: 'middle' })
+  await p.waitForTimeout(700) // passo do mouse: a câmera ainda desliza um pouco depois de soltar
+}
 
 test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ browser }) => {
   const { ctx, host, player, code, errors } = await openPair(browser)
@@ -118,12 +129,17 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   await view(host).click()
   await host.waitForTimeout(400) // fixa de propósito: prova que de longe NENHUMA abaixa
   check('baixas de perto: de longe ficam inteiras', (await view(host).getAttribute('data-view')) === 'cut' && (await stats(host)).low === 0)
-  const wheel = async (n: number) => { for (let k = 0; k < Math.abs(n); k++) { await host.mouse.move(...at(1, 0)); await host.mouse.wheel(0, n < 0 ? -240 : 240); await host.waitForTimeout(60) } }
-  await wheel(-8)
+  await wheel(host, -8)
   check('chegou perto: abaixa só a da frente', await until(async () => (await stats(host)).low === 1), JSON.stringify(await stats(host)))
   await host.waitForTimeout(600) // fixa de propósito: a animação termina antes do print
   await host.screenshot({ path: path.join(OUT, 'paredes_corte.png') })
-  await wheel(30)
+  await turn(host, 45)
+  check('girou pela quina: abaixam as duas da frente', await until(async () => (await stats(host)).low === 2), JSON.stringify(await stats(host)))
+  await host.screenshot({ path: path.join(OUT, 'paredes_quina.png') })
+  await turn(host, 45)
+  check('girou mais: só a que ficou na frente', await until(async () => (await stats(host)).low === 1), JSON.stringify(await stats(host)))
+  await host.screenshot({ path: path.join(OUT, 'paredes_lado.png') })
+  await wheel(host, 30)
   check('afastou: todas levantam', await until(async () => (await stats(host)).low === 0), JSON.stringify(await stats(host)))
   await host.screenshot({ path: path.join(OUT, 'paredes_longe.png') })
   await host.locator('button', { hasText: 'Perspectiva' }).click()
@@ -226,6 +242,13 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   const frames = (p: Page) => p.evaluate(() => new Promise<number>(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 4000) requestAnimationFrame(f); else r(n / 4) }; requestAnimationFrame(f) }))
   const empty = await load([])
   const f0 = await frames(host)
+  // o caso do print do Miguel (16/12): paredes soltas vistas ao longo, de perto
+  await load([W('z', -3, -3, 6), W('z', -1, -3, 6), W('z', 1, -3, 6), W('x', 1, 3, 4)])
+  await view(host).click(); await wheel(host, -8)
+  check('paredes soltas vistas ao longo abaixam de perto', await until(async () => (await stats(host)).low === 4), JSON.stringify(await stats(host)))
+  await host.waitForTimeout(600) // fixa de propósito: a animação termina antes do print
+  await host.screenshot({ path: path.join(OUT, 'paredes_soltas.png') })
+  await view(host).click(); await view(host).click()
   // o pior caso: 600 pedaços soltos, cada um de uma cor, nenhum juntando com o vizinho
   const worst: Wall[] = []
   for (let z = -12; z <= 12 && worst.length < MAX_WALL_CELLS; z++) for (let x = -12; x < 12 && worst.length < MAX_WALL_CELLS; x++) worst.push(W('x', x, z, 1, { color: (x + z) % 2 ? '#8c8276' : '#7a5236' }))
