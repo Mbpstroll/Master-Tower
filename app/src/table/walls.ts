@@ -22,9 +22,9 @@ export function spanCells(s: WallSpan): WallSpan[] {
   return Array.from({ length: s.len }, (_, i) => ({ d: s.d, x: s.d === 'x' ? s.x + i : s.x, z: s.d === 'z' ? s.z + i : s.z, len: 1 }))
 }
 
-function split(walls: readonly Wall[]): Map<string, Wall> {
+export function splitWalls(walls: readonly Wall[]): Map<string, Wall> {
   const out = new Map<string, Wall>()
-  for (const w of walls) for (const c of spanCells(w)) out.set(wallKey(c), { ...c, y: w.y, h: w.h, color: w.color })
+  for (const w of walls) for (const c of spanCells(w)) out.set(wallKey(c), { ...c, y: w.y, h: w.h, color: w.color, ...(w.foot ? { foot: w.foot } : {}) })
   return out
 }
 
@@ -47,7 +47,7 @@ export const wallCells = (walls: readonly WallSpan[]) => walls.reduce((n, w) => 
 
 // põe (ou troca a cor e a altura de) paredes. Passando do limite da mesa, nada muda
 export function addWalls(walls: Wall[], add: readonly Wall[]): Wall[] {
-  const map = split(walls)
+  const map = splitWalls(walls)
   let changed = false
   for (const a of add) for (const c of spanCells(a)) {
     const k = wallKey(c), next = { ...c, y: r2(a.y), h: clampWallH(a.h), color: a.color }, cur = map.get(k)
@@ -58,7 +58,7 @@ export function addWalls(walls: Wall[], add: readonly Wall[]): Wall[] {
 }
 
 export function eraseWalls(walls: Wall[], spans: readonly WallSpan[]): Wall[] {
-  const map = split(walls), before = map.size
+  const map = splitWalls(walls), before = map.size
   for (const s of spans) for (const c of spanCells(s)) map.delete(wallKey(c))
   return map.size === before ? walls : joinWalls(map.values())
 }
@@ -68,12 +68,12 @@ export function eraseWalls(walls: Wall[], spans: readonly WallSpan[]): Wall[] {
 export function raiseWalls(walls: Wall[], floors: readonly Floor[]): Wall[] {
   if (!floors.length || !walls.length) return walls
   const at = floorHeights(floors)
-  return joinWalls([...split(walls).values()].map(c => {
+  return joinWalls([...splitWalls(walls).values()].map(c => {
     // os dois quadrados do lado da parede, i quadrados adiante na linha dela
     const sides = (i: number) => (c.d === 'x' ? [[c.x + i, c.z], [c.x + i, c.z - 1]] : [[c.x, c.z + i], [c.x - 1, c.z + i]]).map(([x, z]) => Math.max(c.y, at.get(cellKey(x, z)) ?? -Infinity))
     const y = Math.max(...sides(0))
     // o pé vai até o mais baixo, contando o quadrado antes e o depois: senão sobra um vão onde o chão muda de altura
-    return { ...c, y, foot: r2(y - Math.min(...sides(-1), ...sides(0), ...sides(1))) }
+    return { ...c, y, foot: Math.max(c.foot ?? 0, r2(y - Math.min(...sides(-1), ...sides(0), ...sides(1)))) }
   }))
 }
 

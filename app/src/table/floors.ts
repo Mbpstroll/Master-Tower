@@ -17,7 +17,7 @@ export const floorCell = (v: number) => clamp(Math.floor(v), -MAX_FLOOR_COORD, M
 type Cell = Pick<Floor, 'x' | 'z' | 'h' | 'color'>
 export const cellKey = (x: number, z: number) => `${x}|${z}`
 
-function split(floors: readonly Floor[]): Map<string, Cell> {
+export function splitCells(floors: readonly Floor[]): Map<string, Cell> {
   const out = new Map<string, Cell>()
   for (const { x, z, w, l, h, color } of floors) for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) out.set(cellKey(x + i, z + j), { x: x + i, z: z + j, h, color })
   return out
@@ -25,7 +25,7 @@ function split(floors: readonly Floor[]): Map<string, Cell> {
 
 // junta os vizinhos iguais: primeiro em fileiras, depois fileiras iguais em retângulos.
 // A ordem é sempre a mesma, então mestre e jogador chegam na mesma lista
-function join(cells: Iterable<Cell>): Floor[] {
+export function joinCells(cells: Iterable<Cell>): Floor[] {
   const out: Floor[] = []
   const open = new Map<string, Floor>() // retângulo que a fileira de baixo ainda pode continuar
   const close = (r: Floor) => {
@@ -47,24 +47,24 @@ export const floorCells = (floors: readonly FloorRect[]) => floors.reduce((n, f)
 
 // põe chão (por cima de um que já existe, troca a altura e a cor). Passando do limite da mesa, nada muda
 export function addFloors(floors: Floor[], add: readonly Floor[]): Floor[] {
-  const map = split(floors)
+  const map = splitCells(floors)
   let changed = false
-  for (const [k, c] of split(add)) {
+  for (const [k, c] of splitCells(add)) {
     const h = clampFloorH(c.h), cur = map.get(k)
     if (cur && cur.h === h && cur.color === c.color) continue
     map.set(k, { ...c, h }); changed = true
   }
-  return changed && map.size <= MAX_FLOOR_CELLS ? join(map.values()) : floors
+  return changed && map.size <= MAX_FLOOR_CELLS ? joinCells(map.values()) : floors
 }
 
 export function eraseFloors(floors: Floor[], rects: readonly FloorRect[]): Floor[] {
-  const map = split(floors), before = map.size
+  const map = splitCells(floors), before = map.size
   for (const [k, c] of map) if (rects.some(r => c.x >= r.x && c.x < r.x + r.w && c.z >= r.z && c.z < r.z + r.l)) map.delete(k)
-  return map.size === before ? floors : join(map.values())
+  return map.size === before ? floors : joinCells(map.values())
 }
 
 // altura do chão de cada quadrado que tem chão (chave: cellKey)
-export const floorHeights = (floors: readonly Floor[]) => new Map([...split(floors)].map(([k, c]) => [k, c.h]))
+export const floorHeights = (floors: readonly Floor[]) => new Map([...splitCells(floors)].map(([k, c]) => [k, c.h]))
 
 // retângulo de um quadrado até outro, os dois inclusive
 export const rectBetween = (a: { x: number; z: number }, b: { x: number; z: number }): FloorRect =>

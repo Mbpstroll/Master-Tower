@@ -1,6 +1,6 @@
 // Mouse na mesa (o div .stage por cima da cena): repassa o clique pra ferramenta ativa.
 // Selecionar faz a caixa de seleção (ou pega uma área de efeito); Régua e Ping usam o ponto do chão;
-// Desenho, Borracha e Área vão pro useDrawTools; Construir vai pro useBuildTool. Ferramenta nova que usa o botão esquerdo entra aqui.
+// Desenho, Borracha e Área vão pro useDrawTools; Construir vai pro useBuildTool e Névoa pro useFogTool. Ferramenta nova que usa o botão esquerdo entra aqui.
 // Só mouse: no toque a cena cuida de tudo. O botão direito é sempre da câmera.
 import { useRef, useState } from 'react'
 import { cellCenter } from '../../table/grid'
@@ -9,6 +9,7 @@ import type { Tool } from '../../ui/tools'
 import type { Opening, Pos, TableAsset, Token } from '../../table/types'
 import type { useDrawTools } from './useDrawTools'
 import type { useBuildTool } from './useBuildTool'
+import type { useFogTool } from './useFogTool'
 import type { useRulerPing } from './useRulerPing'
 
 interface Opts {
@@ -19,6 +20,7 @@ interface Opts {
   draw: ReturnType<typeof useDrawTools>
   rp: ReturnType<typeof useRulerPing>
   build: ReturnType<typeof useBuildTool>
+  fogTool: ReturnType<typeof useFogTool>
   pickRef: GroundPickRef // tela -> chão
   projRef: ProjectRef // mundo -> tela
   setPicked: (fn: (cur: Picked[]) => Picked[]) => void
@@ -27,7 +29,7 @@ interface Opts {
 }
 type Box = { x0: number; y0: number; x1: number; y1: number; shift: boolean }
 
-export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, pickRef, projRef, setPicked, onDoor, onBoxStart }: Opts) {
+export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, fogTool, pickRef, projRef, setPicked, onDoor, onBoxStart }: Opts) {
   const stageRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<Box | null>(null)
   const doorRef = useRef<Opening | null>(null) // porta embaixo de onde o botão foi apertado
@@ -36,6 +38,7 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
   // o mestre clica em qualquer porta; o jogador, só na trancada (pra tentar abrir)
   const doorUnder = (e: React.PointerEvent) => { const o = build.doorAt(boxPt(e)); return o && (isHost || o.locked) ? o : null }
   const selecting = tool === 'select'
+  const grid = tool === 'build' ? build : tool === 'fog' ? fogTool : null // as que trabalham direto na grade
   const mouseLeft = (e: React.PointerEvent) => e.button === 0 && e.pointerType === 'mouse'
 
   const boxPt = (e: React.PointerEvent) => {
@@ -66,8 +69,8 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
       if (p && draw.down(p)) e.currentTarget.setPointerCapture(e.pointerId)
       return
     }
-    if (tool === 'build' && mouseLeft(e)) {
-      if (build.down(boxPt(e))) e.currentTarget.setPointerCapture(e.pointerId)
+    if (grid && mouseLeft(e)) {
+      if (grid.down(boxPt(e))) e.currentTarget.setPointerCapture(e.pointerId)
       return
     }
     if (selecting) onDoor(null)
@@ -93,9 +96,9 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!selecting && stageRef.current!.style.cursor) stageRef.current!.style.cursor = '' // a mãozinha da porta é só do Selecionar
-    if (tool === 'build') {
-      if (!build.busy()) { if (e.pointerType === 'mouse' && !e.buttons) build.hoverAt(boxPt(e)); return }
-      if (e.buttons & 1) build.move(boxPt(e))
+    if (grid) {
+      if (!grid.busy()) { if (e.pointerType === 'mouse' && !e.buttons) grid.hoverAt(boxPt(e)); return }
+      if (e.buttons & 1) grid.move(boxPt(e))
       return
     }
     if (draw.busy()) {
@@ -123,7 +126,7 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
   }
 
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (build.busy()) { if (e.button === 0) build.up(); return }
+    if (grid?.busy()) { if (e.button === 0) grid.up(); return }
     if (rp.ruler.active()) { rp.ruler.end(); return }
     if (draw.busy()) { draw.up(); return }
     if (e.pointerType !== 'mouse' && tap.current) {
@@ -158,7 +161,7 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
     })
   }
 
-  const onCancel = () => { setBox(null); draw.cancel(); build.cancel(); if (rp.ruler.active()) rp.ruler.end() }
+  const onCancel = () => { setBox(null); draw.cancel(); build.cancel(); fogTool.cancel(); if (rp.ruler.active()) rp.ruler.end() }
 
   return { stageRef, box, onDown, onMove, onUp, onCancel }
 }

@@ -135,7 +135,7 @@ export function TurnBanner({ state, isHost, dispatch }: { state: TableState; isH
   const canEnd = !!t && (isHost || t.kind === 'player')
   return (
     <div className={`turn-banner ${t?.kind === 'enemy' ? 'enemy' : ''}`} role="status" data-turn={c.turn ?? ''} data-round={c.round}>
-      <span className="who">{t ? <>Vez de <b>{t.name}</b></> : 'Combate: rolem a iniciativa'}</span>
+      <span className="who">{t ? <>Vez de <b>{t.name}</b></> : c.turn ? 'Vez do mestre' : 'Combate: rolem a iniciativa'}</span>
       <span className="round">Rodada {c.round}</span>
       {canEnd && <button className="mini turn-end" onClick={() => dispatch({ type: 'combat', c: { op: 'next', cur: t.id } })}>{isHost ? 'Próximo' : 'Terminar turno'}</button>}
     </div>

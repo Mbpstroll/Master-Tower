@@ -2,7 +2,7 @@
 // Ferramenta nova: uma entrada em TOOLS (hostOnly: true se só o mestre usa) e o comportamento dela na mesa.
 import type { ReactNode } from 'react'
 
-export type Tool = 'select' | 'move' | 'ruler' | 'ping' | 'draw' | 'erase' | 'area' | 'build'
+export type Tool = 'select' | 'move' | 'ruler' | 'ping' | 'draw' | 'erase' | 'area' | 'build' | 'fog'
 
 interface ToolDef {
   id: Tool
@@ -45,6 +45,10 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'build', label: 'Construir', key: 'w', hostOnly: true,
     icon: svg(<><path d="M2.8 4.5h14.4v11H2.8z" /><path d="M2.8 8.2h14.4M2.8 11.8h14.4M8 4.5v3.7M13 8.2v3.6M6.5 8.2v3.6M10 11.8v3.7" /></>),
+  },
+  {
+    id: 'fog', label: 'Névoa de guerra', key: 'n', hostOnly: true,
+    icon: svg(<><path d="M5.6 11.2a3 3 0 0 1 .3-6 4.2 4.2 0 0 1 8-.2 3.1 3.1 0 0 1 .5 6.2z" /><path d="M3.5 14h9M15 14h1.5M5.5 16.8H8M10.5 16.8h5" /></>),
   },
 ]
 

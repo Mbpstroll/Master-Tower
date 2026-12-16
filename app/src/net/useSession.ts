@@ -27,6 +27,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { defaultState, MAX_PEOPLE, normalizeState, STATE_VERSION } from '../table/state'
 import { applyAction } from '../table/actions'
 import { cleanAction, parseState } from '../table/validate'
+import { actForPlayers, isOpen, playerView, shownDrag, tokenShown } from '../table/fog'
+import { openingAt } from '../table/openings'
 import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
 import type { Action, Pos, Role, TableState, WallEdge } from '../table/types'
@@ -101,7 +103,7 @@ export function useSession(baseRt: Runtime) {
   const broadcast = useCallback(() => {
     const room = roomRef.current, st = stateRef.current
     if (!room || !st) return
-    const json = JSON.stringify(st)
+    const json = JSON.stringify(playerView(st)) // com a névoa, só o que está revelado (B-30)
     const parts: string[] = []
     for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK))
     parts.forEach((part, i) => {
@@ -125,6 +127,9 @@ export function useSession(baseRt: Runtime) {
     if (action.type === 'music' && !action.at) action = { ...action, at: Date.now() } // hora da música: a do mestre
     const cur = stateRef.current
     if (!cur) return
+    // iniciativa de inimigo coberto: o chat é de todos, então vai sem o nome dele
+    const init = action.type === 'roll' && action.init ? cur.tokens.find(t => t.id === (action as { init?: string }).init) : undefined
+    if (action.type === 'roll' && init && !tokenShown(cur.fog, init)) action = { ...action, label: 'Iniciativa' }
     const next = applyAction(cur, action)
     if (next === cur) return
     const withRev = { ...next, rev: (cur.rev || 0) + 1 }
@@ -134,7 +139,7 @@ export function useSession(baseRt: Runtime) {
     netStats().state = withRev
     // manda só a ação (já sorteada e com o nome certo); se for grande demais, a mesa inteira
     const room = roomRef.current
-    const msg: WireMessages['act'] = { rev: withRev.rev, a: action }
+    const msg: WireMessages['act'] = { rev: withRev.rev, a: actForPlayers(cur, withRev, action) }
     const json = JSON.stringify(msg)
     if (room && json.length <= ACT_MAX) {
       room.emit('act', msg).catch(() => {})
@@ -220,8 +225,9 @@ export function useSession(baseRt: Runtime) {
       const msg: WireMessages['sync'] = { rev: lastRev.v }
       room.emit('sync', msg).catch(() => {})
     }
-    const apply = (d: TableState) => {
-      const r = typeof d?.rev === 'number' ? d.rev : 0
+    const apply = (full: TableState) => {
+      // o mestre já manda só o que está revelado; o banco (página do Claude e abas) guarda a mesa inteira
+      const d = playerView(full), r = typeof d?.rev === 'number' ? d.rev : 0
       if (r < lastRev.v) return
       lastRev.v = r
       gotFirst = true; clearTimeout(timer)
@@ -341,12 +347,21 @@ export function useSession(baseRt: Runtime) {
   }, [hostApply])
 
   // arrasto ao vivo (só visual, vai na presença)
-  const setDrag = useCallback((d: DragPresence[] | null) => { roomRef.current?.presence({ drag: d }).catch(() => {}) }, [])
+  // com a névoa, o mestre não mostra o que faz na parte coberta (o ping mostra: é de propósito)
+  const hides = useCallback((p: { x: number; z: number } | undefined) => roleRef.current === 'mestre' && !!p && !!stateRef.current && !isOpen(stateRef.current.fog, p), [])
+  const setDrag = useCallback((d: DragPresence[] | null) => {
+    if (d && roleRef.current === 'mestre' && stateRef.current) d = shownDrag(stateRef.current, d)
+    roomRef.current?.presence({ drag: d?.length ? d : null }).catch(() => {})
+  }, [])
 
   // ---- passageiros: régua (presença), ping e câmera do mestre (mensagens) ----
-  const setRuler = useCallback((r: RulerPresence | null) => { roomRef.current?.presence({ ruler: r }).catch(() => {}) }, [])
+  const setRuler = useCallback((r: RulerPresence | null) => { roomRef.current?.presence({ ruler: hides(r?.a) ? null : r }).catch(() => {}) }, [hides])
   // desenho e área ao vivo (B-28, B-29): presença, some quando vira ação
-  const setSketch = useCallback((p: { stroke?: number[] | null; areaDraft?: AreaDraft | null }) => { roomRef.current?.presence(p).catch(() => {}) }, [])
+  const setSketch = useCallback((p: { stroke?: number[] | null; areaDraft?: AreaDraft | null }) => {
+    if (p.stroke && hides({ x: p.stroke[0], z: p.stroke[2] })) p = { stroke: null }
+    if (hides(p.areaDraft?.o)) p = { areaDraft: null }
+    roomRef.current?.presence(p).catch(() => {})
+  }, [hides])
   const myColor = useCallback(() => personColor(nickRef.current), [])
   const ping = useCallback((p: Pos) => {
     const msg: WireMessages['ping'] = { x: p.x, y: p.y, z: p.z }
@@ -373,6 +388,7 @@ export function useSession(baseRt: Runtime) {
   }, [])
   // tentou abrir uma porta trancada (B-55): mesma ideia do ping. Quem recebe confere se tem porta trancada ali
   const knock = useCallback((e: WallEdge) => {
+    if (stateRef.current && !openingAt(playerView(stateRef.current).openings, e)) return // porta coberta
     const msg: WireMessages['knock'] = { d: e.d, x: e.x, z: e.z }
     roomRef.current?.emit('knock', msg).catch(() => {})
   }, [])

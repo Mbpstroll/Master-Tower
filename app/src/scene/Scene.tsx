@@ -11,12 +11,13 @@ import Labels, { type LabelRefs } from './Labels'
 import { groundAt, type MapRef } from './ground'
 import { AreaMesh, Ping, Ruler, StrokeLine, type PingView, type RulerView } from './Fx'
 import type { AreaView, StrokeView } from './Fx'
-import Floors, { FloorPreview } from './Floors'
+import Floors, { FloorPreview, type FloorGhost } from './Floors'
+import FogCover from './FogCover'
 import Walls, { BuildPreview, UnlockTip, type BuildView, type ShakeRef, type WallPickRef, type WallView } from './Walls'
 import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
-import type { MapState, Pos, TableAsset, Token as TokenData, Floor, Opening, Wall } from '../table/types'
+import type { Fog, MapState, Pos, TableAsset, Token as TokenData, Floor, Opening, Wall } from '../table/types'
 
 // guarda na projRef uma função que leva um ponto da mesa pra posição na tela (px, relativo ao canvas)
 // na pickRef o caminho de volta: ponto da tela -> ponto do chão (mapa ou plano zero)
@@ -71,6 +72,10 @@ interface Props {
   projRef: ProjectRef
   pickRef: GroundPickRef
   groundRef: RefObject<GroundFn | null>
+  fog: Fog // névoa (B-30)
+  fogView: FloorGhost | null // retângulo sendo revelado ou coberto
+  isHost: boolean
+  settleKey: string // mudou: confere a altura de tudo de novo
   floors: Floor[] // chão em blocos (B-54)
   walls: Wall[] // paredes (B-35), já em cima do chão (raiseWalls)
   openings: Opening[] // portas e janelas delas
@@ -95,7 +100,7 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, fog, fogView, isHost, settleKey, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
   const mapRef = useRef<THREE.Group>(null) // o mapa e os blocos de chão: tudo em que se pisa
   const baseRef = useRef<THREE.Group>(null) // só o mapa
   // reassenta tokens e objetos na superfície do mapa (só o mestre: carregou, mudou a escala, mudou o chão, ou entrou item novo, que nasce no nível zero)
@@ -103,7 +108,7 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
     if (!onSettle) return
     requestAnimationFrame(() => requestAnimationFrame(() => onSettle((x, z) => groundAt(mapRef, x, z))))
   }, [onSettle])
-  useEffect(() => { resettle() }, [map.scale, map.kind, floors, tokens.length, assets.length, resettle])
+  useEffect(() => { resettle() }, [map.scale, map.kind, floors, tokens.length, assets.length, settleKey, resettle])
   const [dragging, setDragging] = useState(false)
   // soltou em cima de outro token: vai pro quadrado livre mais perto (já com a altura do chão lá)
   const freeSpot = (id: string, pos: Pos): Pos => {
@@ -197,6 +202,8 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
       {lockTip && <UnlockTip o={lockTip} walls={walls} onUnlock={onUnlock} />}
       {build && <BuildPreview b={build} walls={walls} />}
       {build?.floor && <FloorPreview g={build.floor} />}
+      {fogView && <FloorPreview g={fogView} />}
+      {fog.on && <FogCover fog={fog} tokens={tokens} isHost={isHost} />}
       <Labels tokens={tokens} labelRefs={labelRefs} />
       {areas.map(a => <AreaMesh key={a.key} a={a} />)}
       {strokes.map(s => <StrokeLine key={s.key} s={s} />)}

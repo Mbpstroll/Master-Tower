@@ -41,6 +41,7 @@ export function defaultState(system: SystemId = DEFAULT_SYSTEM): TableState {
     walls: [],
     openings: [],
     floors: [],
+    fog: { on: false, open: [] },
     music: null,
     combat: null,
   }
@@ -70,6 +71,7 @@ export function normalizeState(s: TableState): TableState {
     walls: Array.isArray(s.walls) ? s.walls : [], // mesa salva antes do B-35
     openings: Array.isArray(s.openings) ? s.openings.map(o => ({ ...PLAIN, ...o })) : [], // mesa salva antes das portas e janelas, ou das variações (B-55)
     floors: Array.isArray(s.floors) ? s.floors : [], // mesa salva antes do B-54
+    fog: s.fog ?? { on: false, open: [] }, // mesa salva antes do B-30
     music: s.music ?? null, // mesa salva antes do B-04
     combat: s.combat ?? null, // mesa salva antes do B-16
     tokens: s.tokens.map(t => (t.kind === 'player' || t.kind === 'enemy' ? t : { ...t, kind: 'player' })),

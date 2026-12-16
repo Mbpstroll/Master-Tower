@@ -97,7 +97,7 @@ export interface Area { id: string; shape: AreaShape; color: string; o: Pos; dir
 export interface WallEdge { d: 'x' | 'z'; x: number; z: number } // 1 quadrado de parede
 export interface WallSpan extends WallEdge { len: number }
 // y = altura do mapa onde foi desenhada (em cima de um bloco de chão, ela sobe na hora de usar: raiseWalls); h = altura da parede (ver table/walls.ts)
-// foot = quanto ela desce abaixo de y pra chegar no chão mais baixo em volta: só nas erguidas, não fica guardado
+// foot = quanto ela desce abaixo de y pra chegar no chão mais baixo em volta: só nas erguidas (raiseWalls) e nas que o jogador recebe com a névoa
 export interface Wall extends WallSpan { y: number; h: number; color: string; foot?: number }
 // variação da porta (B-55): dupla (2 quadrados), de metal, cor da folha e trancada
 export interface DoorLook { wide: boolean; metal: boolean; color: string; locked: boolean }
@@ -110,6 +110,8 @@ export interface Opening extends WallEdge, DoorLook { kind: OpeningKind; open: b
 export interface FloorRect { x: number; z: number; w: number; l: number }
 // h = altura do topo, a partir do nível zero, em degraus (ver table/floors.ts)
 export interface Floor extends FloorRect { h: number; color: string }
+// névoa (B-30): ligada ou não, e o que já foi revelado (o resto está coberto). Desligar não apaga o que foi revelado
+export interface Fog { on: boolean; open: FloorRect[] }
 
 // música (B-04): uma faixa por vez, igual pra todos. Quem está ouvindo calcula onde a faixa deveria
 // estar agora: pos + (hora do mestre agora - at), se estiver tocando. Quando acaba, para (a não ser com loop).
@@ -167,6 +169,7 @@ export interface TableState {
   walls: Wall[] // paredes (B-35), já juntadas em trechos: só mudam por table/walls.ts
   openings: Opening[] // portas e janelas dessas paredes
   floors: Floor[] // chão em blocos (B-54), já juntado em retângulos: só muda por table/floors.ts
+  fog: Fog // névoa de guerra (B-30), igual pra todos os jogadores: ver table/fog.ts
   music: Music | null // música tocando (B-04)
   combat: Combat | null // combate com ordem de iniciativa (B-16)
 }
@@ -223,6 +226,10 @@ export type Action =
   | { type: 'clearWalls' } // só o mestre
   | { type: 'addFloors'; floors: Floor[] } // só o mestre: põe, ou troca a altura e a cor de quem já está lá
   | { type: 'eraseFloors'; rects: FloorRect[] } // só o mestre
+  | { type: 'fogOn'; on: boolean } // só o mestre, como as outras duas
+  | { type: 'fogArea'; rect: FloorRect; open: boolean } // revela (open) ou cobre
+  | { type: 'fogReset' } // cobre tudo de novo
+  | { type: 'view'; set: Partial<TableState> } // só do mestre pros jogadores, com a névoa ligada: o que mudou no que eles veem
   | SayAction
   | MusicAction
   | CombatAction

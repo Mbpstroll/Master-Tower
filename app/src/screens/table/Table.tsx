@@ -13,6 +13,9 @@ import DiceOverlay from '../../scene/dice/DiceOverlay'
 import ToolOptions from '../../ui/ToolOptions'
 import BuildOptions from '../../ui/BuildOptions'
 import { useBuildTool } from './useBuildTool'
+import { useFogTool } from './useFogTool'
+import FogOptions from '../../ui/FogOptions'
+import { fogCells, NO_FOG } from '../../table/fog'
 import type { ShakeRef, WallPickRef, WallView } from '../../scene/Walls'
 import { openingAt } from '../../table/openings'
 import { KNOCK_GAP } from '../../net/fx'
@@ -154,6 +157,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const base = state?.walls ?? NONE_W, floors = state?.floors ?? NONE_F
   const shownWalls = useMemo(() => raiseWalls(base, floors), [base, floors])
   const build = useBuildTool({ tool, base, walls: shownWalls, floors, openings: state?.openings ?? NONE_O, dispatch, wallPick: wallPickRef, pick: pickRef, ground: groundRef, say })
+  // névoa (B-30), só o mestre
+  const fog = state?.fog ?? NO_FOG
+  const fogTool = useFogTool({ tool, fog, dispatch, pick: pickRef, say })
+  // o jogador pode soltar um token num bloco que ele não vê (ou o mestre empurrar pro quadrado do lado): a altura certa é o mestre que sabe
+  const settleKey = isHost && state && (fog.on || floors.length) ? state.tokens.map(t => `${t.id}:${t.x}:${t.z}`).join() : ''
   // porta no Selecionar (B-55): o mestre abre e fecha; a trancada treme pra todos, e só o mestre vê o "Destrancar"
   const shakeRef: ShakeRef = useRef(null)
   const { knock, onKnock } = session
@@ -170,7 +178,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     shakeRef.current?.(o); knock(o)
   }
   // mouse na mesa: repassa o clique pra ferramenta ativa
-  const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, build, pickRef, projRef, setPicked, onDoor, onBoxStart: () => setNewTok(false) })
+  const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, build, fogTool, pickRef, projRef, setPicked, onDoor, onBoxStart: () => setNewTok(false) })
 
   // mestre: reassenta tudo no chão quando o mapa carrega ou muda de escala
   const onSettle = useCallback((groundY: GroundFn) => {
@@ -204,11 +212,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       // atalhos da barra (V, H...); com Ctrl/Cmd/Alt é atalho do navegador (Ctrl+V cola)
       if (!narrow && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const t = toolForKey(e.key, isHost)
-        if (t) { build.cancel(); setTool(t); return } // no meio de uma parede: desiste dela
+        if (t) { build.cancel(); fogTool.cancel(); setTool(t); return } // no meio de uma parede: desiste dela
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && draw.picked) { removeArea(draw.picked.id); return }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length && isHost) removeSel()
-      if (e.key === 'Escape') { setPicked([]); setTipAt(null); draw.setPickedArea(null); draw.cancel(); build.cancel(); if (rp.ruler.active()) rp.ruler.end() }
+      if (e.key === 'Escape') { setPicked([]); setTipAt(null); draw.setPickedArea(null); draw.cancel(); build.cancel(); fogTool.cancel(); if (rp.ruler.active()) rp.ruler.end() }
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
@@ -290,10 +298,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
       {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
       <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
-        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-floors={floorCells(floors)} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''}>
-      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
+        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-floors={floorCells(floors)} data-fog={fog.on ? fogCells(fog) : 'off'} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''}>
+      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows gl={{ stencil: true }} dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef, lockTip: tipDoor?.locked ? tipDoor : null, onUnlock: () => { if (tipAt) dispatch({ type: 'unlockDoor', at: tipAt }); setTipAt(null) }, groundRef, build: build.view }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef, lockTip: tipDoor?.locked ? tipDoor : null, onUnlock: () => { if (tipAt) dispatch({ type: 'unlockDoor', at: tipAt }); setTipAt(null) }, groundRef, build: build.view }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
@@ -322,6 +330,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {!narrow && isHost && tool === 'build' && <BuildOptions mode={build.mode} setMode={build.setMode} look={build.look} setLook={build.setLook} color={build.color} setColor={build.setColor}
         height={build.height} setHeight={build.setHeight} floorColor={build.floorColor} setFloorColor={build.setFloorColor} floorH={build.floorH} setFloorH={build.setFloorH} erase={build.erase} setErase={build.setErase}
         canClear={(build.erase === 'floor' ? floors : base).length > 0} onClear={() => dispatch(build.erase === 'floor' ? { type: 'eraseFloors', rects: floors } : { type: 'clearWalls' })} />}
+
+      {!narrow && isHost && tool === 'fog' && <FogOptions on={fog.on} setOn={on => dispatch({ type: 'fogOn', on })} mode={fogTool.mode} setMode={fogTool.setMode} canReset={fog.open.length > 0} onReset={() => dispatch({ type: 'fogReset' })} />}
 
       {!leftOpen && (
         <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
@@ -379,6 +389,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           : tool === 'draw' ? <>Desenhar: arraste com o esquerdo · até 10 traços seus (o 11º apaga o seu mais antigo) · E é a borracha · direito move a câmera</>
           : tool === 'erase' ? <>Borracha: clique ou passe por cima de um traço pra apagar (qualquer traço){isHost ? ' · "Limpar tudo" apaga todos' : ''} · direito move a câmera · V volta pra Selecionar</>
           : tool === 'area' ? <>Área: arraste da origem pra direção · [ e ] abrem e fecham o cone · pra remover, clique nela no Selecionar · direito move a câmera</>
+          : tool === 'fog' ? <>Névoa: arraste um retângulo pra {fogTool.mode === 'open' ? 'revelar' : 'cobrir'} · um clique pega um quadrado · os jogadores só veem o que está revelado · token de jogador sempre aparece · Esc cancela</>
           : tool === 'build' ? (build.mode === 'wall'
             ? <>Construir: arraste pelas linhas da grade · por cima de uma parede pronta, troca a cor e a altura · Esc cancela · direito move a câmera</>
             : build.mode === 'floor' ? <>Chão: arraste um retângulo · um clique põe um quadrado só · por cima de um chão pronto, troca a altura e a cor · Esc cancela · direito move a câmera</>

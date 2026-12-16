@@ -5,8 +5,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { addWalls, clampWallH, dragToSpan, joinWalls, MAX_WALL_CELLS, MAX_WALL_COORD, raiseWalls, spanCells, WALL_COLORS, WALL_MAX_H, wallKey } from '../../table/walls'
 import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, MIN_OPENING_H, openingAt, PLAIN, spotFor, wallAt, WOOD_COLOR, type NoFit } from '../../table/openings'
-import { addFloors, cellKey, clampFloorH, eraseFloors, floorCell, FLOOR_COLORS, floorHeights, FLOOR_STEP, MAX_FLOOR_CELLS, rectBetween, rectText } from '../../table/floors'
+import { addFloors, cellKey, clampFloorH, eraseFloors, FLOOR_COLORS, floorHeights, FLOOR_STEP, MAX_FLOOR_CELLS, rectText } from '../../table/floors'
 import { METERS_PER_CELL } from '../../table/grid'
+import { useCellRect } from './useCellRect'
 import { store } from '../../ui/storage'
 import type { GroundFn } from '../../scene/Scene'
 import type { BuildView, WallPickRef } from '../../scene/Walls'
@@ -82,14 +83,12 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
   // grab = metade da dupla que o mouse segura. Arrastou (moved): muda de lugar; só clicou: põe ou troca
   const placing = useRef<{ kind: OpeningKind; from: Opening | null; under: WallEdge | null; grab: number; moved: boolean } | null>(null)
   const lastHover = useRef(0)
-  // chão: from = quadrado onde começou, plane = altura em que o mouse anda durante o arrasto
-  const flooring = useRef<{ from: { x: number; z: number }; plane: number; rect: FloorRect } | null>(null)
-  const [rect, setRect] = useState<{ r: FloorRect; drag: boolean } | null>(null)
+  const cells = useCellRect(pick), { rect, cancel: cancelRect } = cells // chão
 
   const cancel = useCallback(() => {
-    drag.current = null; erasing.current = null; placing.current = null; flooring.current = null
-    setGhost([]); setMarked([]); setMarkedPieces([]); setPiece(null); setHover(null); setRect(null)
-  }, [])
+    drag.current = null; erasing.current = null; placing.current = null; cancelRect()
+    setGhost([]); setMarked([]); setMarkedPieces([]); setPiece(null); setHover(null)
+  }, [cancelRect])
   const setMode = useCallback((m: BuildMode) => { cancel(); setModeState(m) }, [cancel])
 
   const setErase = useCallback((e: EraseWhat) => { cancel(); setEraseState(e) }, [cancel])
@@ -102,11 +101,6 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
     return g ? Math.round(Math.min(...pts.map(([x, z]) => g(x, z))) * 100) / 100 : 0
   }
   const floor = (c: WallSpan) => lowest(c.d === 'x' ? [[c.x + 0.5, c.z - 0.5], [c.x + 0.5, c.z + 0.5]] : [[c.x - 0.5, c.z + 0.5], [c.x + 0.5, c.z + 0.5]])
-  // quadrado sob o mouse; plane = altura fixa, no meio de um arrasto
-  const cellAt = (s: Pt, plane?: number) => {
-    const p = pick.current?.(s.x, s.y, plane)
-    return p ? { x: floorCell(p.x), z: floorCell(p.z), y: p.y } : null
-  }
   // cruzamento da grade sob o mouse, em cima do bloco de chão mais alto em volta. Se o mouse parou em algo alto do mapa (pilar, parede), vale o chão atrás dele
   // plane = altura em que o mouse pegou, pro arrasto seguir dali sem pular
   const corner = (s: Pt): (Pos & { plane: number }) | null => {
@@ -155,14 +149,7 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
 
   // botão esquerdo num ponto da tela. Devolve true se começou um arrasto
   const down = (s: Pt): boolean => {
-    if (onFloor) {
-      const c = cellAt(s)
-      if (!c) return false
-      const r = rectBetween(c, c)
-      flooring.current = { from: c, plane: c.y, rect: r }
-      setRect({ r, drag: true })
-      return true
-    }
+    if (onFloor) return cells.down(s)
     if (mode === 'erase') { erasing.current = { cells: new Map(), pieces: new Map(), last: s }; eraseAt(s); return true }
     if (mode !== 'wall') {
       const under = wallPick.current?.(s.x, s.y) ?? null, from = (under && openingAt(openings, under)) ?? null
@@ -178,14 +165,7 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
     return true
   }
   const move = (s: Pt) => {
-    const fl = flooring.current
-    if (fl) {
-      const c = cellAt(s, fl.plane), r = c && rectBetween(fl.from, c)
-      if (!r || JSON.stringify(r) === JSON.stringify(fl.rect)) return
-      fl.rect = r
-      setRect({ r, drag: true })
-      return
-    }
+    if (cells.busy()) { cells.move(s); return }
     if (erasing.current) { eraseAt(s); return }
     const pl = placing.current
     if (pl) {
@@ -206,13 +186,13 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
     setGhost(d.ghost)
   }
   const up = () => {
-    const fl = flooring.current
+    const fl = cells.current()
     if (fl) {
-      const add = mode === 'floor', put = [{ ...fl.rect, h: floorH, color: floorColor }]
-      const next = add ? addFloors(floors, put) : eraseFloors(floors, [fl.rect])
+      const add = mode === 'floor', put = [{ ...fl, h: floorH, color: floorColor }]
+      const next = add ? addFloors(floors, put) : eraseFloors(floors, [fl])
       if (next !== floors) {
         if (fitOpenings(raiseWalls(base, next), openings) !== openings) say('Uma porta dupla ficou com um lado mais alto que o outro, então saiu.')
-        dispatch(add ? { type: 'addFloors', floors: put } : { type: 'eraseFloors', rects: [fl.rect] })
+        dispatch(add ? { type: 'addFloors', floors: put } : { type: 'eraseFloors', rects: [fl] })
       } else if (add && new Set([...heights.keys(), ...floorHeights(put).keys()]).size > MAX_FLOOR_CELLS) say(`A mesa chegou no limite de ${MAX_FLOOR_CELLS} quadrados de chão. Apague algum pra continuar.`)
       cancel()
       return
@@ -240,11 +220,7 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
   const hoverAt = (s: Pt) => {
     if (Date.now() - lastHover.current < HOVER_EVERY) return
     lastHover.current = Date.now()
-    if (onFloor) {
-      const c = cellAt(s), show = c && (mode === 'floor' || heights.has(cellKey(c.x, c.z)))
-      setRect(cur => (show ? (cur && cur.r.x === c.x && cur.r.z === c.z ? cur : { r: rectBetween(c, c), drag: false }) : null))
-      return
-    }
+    if (onFloor) { cells.hover(s, c => mode === 'floor' || heights.has(cellKey(c.x, c.z))); return }
     if (mode === 'erase') return
     if (mode !== 'wall') { const under = wallPick.current?.(s.x, s.y); showPiece(under ? plan(under, mode) : null); return }
     const c = corner(s)
@@ -268,5 +244,5 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
     return { floor, hover: mode === 'wall' ? hover : null, ghost: raiseWalls(ghost, floors), erase: marked, erasePieces: markedPieces, piece, label: len ? `${len} q · ${fmtM(len * METERS_PER_CELL)} m` : '' }
   }, [tool, mode, hover, ghost, marked, markedPieces, piece, rect, floors, floorH, floorColor])
 
-  return { mode, setMode, erase, setErase, floorColor, setFloorColor, floorH, setFloorH, look, setLook, color, setColor, height, setHeight, down, move, up, cancel, hoverAt, doorAt, toggleDoor, busy: () => !!(drag.current || erasing.current || placing.current || flooring.current), view }
+  return { mode, setMode, erase, setErase, floorColor, setFloorColor, floorH, setFloorH, look, setLook, color, setColor, height, setHeight, down, move, up, cancel, hoverAt, doorAt, toggleDoor, busy: () => !!(drag.current || erasing.current || placing.current || cells.busy()), view }
 }

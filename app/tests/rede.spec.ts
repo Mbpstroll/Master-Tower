@@ -482,3 +482,60 @@ test('combate na conexão direta (B-16)', async ({ browser }) => {
   check('direta: sem erros de JavaScript (combate)', !errors.length, errors.join('; '))
   for (const c of [H.ctx, P.ctx]) await c.close()
 })
+
+test('névoa na conexão direta: nada coberto sai do computador do mestre (B-30)', async ({ browser }) => {
+  // guarda o texto de cada mensagem que o mestre põe no canal, antes de qualquer tratamento do jogador
+  const H = await openDirect(browser), host = H.page
+  await host.evaluate(() => {
+    const w = globalThis as unknown as { __sent: string[] }, send = RTCDataChannel.prototype.send, dec = new TextDecoder('latin1')
+    w.__sent = []
+    RTCDataChannel.prototype.send = function (this: RTCDataChannel, d: never) {
+      const x = d as unknown
+      w.__sent.push(typeof x === 'string' ? x : x instanceof ArrayBuffer ? dec.decode(x) : ArrayBuffer.isView(x) ? dec.decode(x) : '?')
+      return send.call(this, d)
+    }
+  })
+  // id de verdade: entre aspas (texto) ou com o marcador de texto de 2 letras do PeerJS (\xb2). Solto, "t6" também
+  // aparece por acaso num código sorteado ou num número em binário
+  const has = (txt: string, id: string) => txt.includes(`"${id}"`) || txt.includes(`\xb2${id}`)
+  const sent = () => host.evaluate(() => (globalThis as unknown as { __sent: string[] }).__sent.splice(0))
+  type Net = { __mesaNet: { state?: TableState; syncs: number; dropNextAct: boolean } }
+  const state = (p: Page) => p.evaluate(() => (globalThis as unknown as Net).__mesaNet.state)
+  await host.fill('.field input', 'Mestre'); await host.click('text=Criar mesa nova'); await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  const at = await projector(host)
+  // névoa ligada antes de alguém entrar: o primeiro pacote já tem que ir filtrado
+  await host.keyboard.press('n'); await host.locator('.fog-switch').click()
+  const P = await openDirect(browser, '#' + code), player = P.page
+  await joinAs(player, 'Ana')
+  await player.waitForSelector('.tag', { timeout: 20000 })
+  check('jogador entra só com o que está à vista', await until(async () => (await player.locator('.tag').count()) === 4))
+  let all = (await sent()).join('\n')
+  check('o primeiro envio da mesa não tem inimigo nem objeto coberto', all.includes('Aria') && !/goblin|barril/i.test(all) && !has(all, 't5') && !has(all, 't6'), `${all.length} letras`)
+
+  // ---- arrastar inimigo no escuro: nem ao vivo, nem ao soltar ----
+  await host.keyboard.press('v')
+  const [gx, gy] = await tagPos(host, 'Goblin')
+  await host.mouse.move(gx + 52, gy + 100); await host.mouse.down(); await host.mouse.move(...at(4.5, -2.5), { steps: 10 }); await host.waitForTimeout(300); await host.mouse.up() // passo do mouse: a presença tem tempo de sair
+  await until(async () => (await state(host))!.tokens.find(t => t.id === 't5')!.x !== 7.5)
+  await until(async () => (await state(player))!.rev === (await state(host))!.rev)
+  all = (await sent()).join('\n')
+  check('arrastar inimigo no escuro não manda nada dele', !has(all, 't5') && !/goblin/i.test(all))
+  check('e o jogador continua na mesma versão, sem pedir a mesa de novo', (await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.syncs)) <= 1 && (await state(player))!.rev === (await state(host))!.rev)
+
+  // ---- revelar: aí sim ----
+  await host.keyboard.press('n')
+  await host.mouse.move(...at(3.5, -3.5)); await host.mouse.down(); await host.mouse.move(...at(5.5, -1.5), { steps: 5 }); await host.mouse.up()
+  check('revelou a sala: o inimigo aparece pro jogador', await until(async () => (await player.locator('.tag').count()) === 5, 15000))
+  all = (await sent()).join('\n')
+  check('e só ele: o Chefe Goblin continua fora', has(all, 't5') && !has(all, 't6') && !/chefe/i.test(all))
+
+  // ---- mensagem perdida: pede a mesa, que vem filtrada ----
+  await player.evaluate(() => { (globalThis as unknown as Net).__mesaNet.dropNextAct = true })
+  await host.mouse.click(...at(0.5, 0.5)); await host.waitForTimeout(300); await host.mouse.click(...at(1.5, 2.5)) // passo do mouse: duas mudanças, a primeira se perde
+  check('perdeu uma mensagem e se recuperou', await until(async () => JSON.stringify((await state(player))!.fog) === JSON.stringify((await state(host))!.fog), 15000))
+  all = (await sent()).join('\n')
+  check('a mesa reenviada também vai filtrada', !has(all, 't6') && !/chefe/i.test(all))
+  check('sem erros de JavaScript', !H.errors.length && !P.errors.length, [...H.errors, ...P.errors].join('; '))
+  await P.ctx.close(); await H.ctx.close()
+})

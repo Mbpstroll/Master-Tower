@@ -11,6 +11,7 @@ import { applyCombat, dropFromCombat, setInit } from './combat'
 import { fitOpenings, moveOpening, putOpening, removeOpenings, setDoor } from './openings'
 import { addWalls, eraseWalls, raiseWalls } from './walls'
 import { addFloors, eraseFloors } from './floors'
+import { setFogArea } from './fog'
 import type { Action, RollLogEntry, TableState, MsgLogEntry } from './types'
 
 // desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
@@ -128,6 +129,16 @@ export function applyAction(s: TableState, a: Action): TableState {
       const floors = a.type === 'addFloors' ? addFloors(s.floors, a.floors) : eraseFloors(s.floors, a.rects)
       return floors === s.floors ? s : { ...s, floors, openings: fitOpenings(raiseWalls(s.walls, floors), s.openings) }
     }
+    case 'fogOn':
+      return s.fog.on === a.on ? s : { ...s, fog: { ...s.fog, on: a.on } }
+    case 'fogArea': {
+      const fog = setFogArea(s.fog, a.rect, a.open)
+      return fog === s.fog ? s : { ...s, fog }
+    }
+    case 'fogReset':
+      return s.fog.open.length ? { ...s, fog: { ...s.fog, open: [] } } : s
+    case 'view':
+      return { ...s, ...a.set }
     case 'putOpening':
     case 'moveOpening':
     case 'setDoor':

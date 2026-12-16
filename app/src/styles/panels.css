@@ -132,7 +132,13 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .opt-row > .opt-group:first-child { margin-left: 0; padding-left: 0; border-left: 0; }
 .wall-height input { width: 96px; }
 .wall-height b { min-width: 44px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.app.tool-build .stage { cursor: crosshair; }
+.app.tool-build .stage, .app.tool-fog .stage { cursor: crosshair; }
+/* Névoa (B-30): liga e desliga */
+.tool-opts .fog-switch { display: inline-flex; align-items: center; gap: 8px; }
+.fog-switch .knob { width: 28px; height: 16px; border-radius: 8px; background: rgba(255, 245, 225, 0.18); position: relative; }
+.fog-switch .knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
+.fog-switch.on .knob { background: var(--gold); }
+.fog-switch.on .knob::after { transform: translateX(12px); background: #1a1410; }
 /* área selecionada: etiqueta no topo com Remover */
 .area-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; border-width: 1px; border-style: solid; }
 .area-label { transform: none; }

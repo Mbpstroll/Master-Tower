@@ -12,8 +12,8 @@ test.afterAll(() => {
 test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const on = async (page: typeof host) => page.locator('.tool-btn.on').getAttribute('data-tool')
-  check('barra aparece com as 7 ferramentas, e o Construir a mais só pro mestre',
-    (await host.locator('.tool-btn').count()) === 8 && (await player.locator('.tool-btn').count()) === 7)
+  check('barra aparece com as 7 ferramentas, e Construir e Névoa a mais só pro mestre',
+    (await host.locator('.tool-btn').count()) === 9 && (await player.locator('.tool-btn').count()) === 7)
   check('começa em Selecionar', (await on(player)) === 'select' && (await on(host)) === 'select')
 
   // painel aberto + tecla H: vai pra Mover e o painel fecha
