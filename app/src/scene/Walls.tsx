@@ -1,13 +1,13 @@
 // Paredes da mesa (B-35). Leve de propósito: todos os trechos são um InstancedMesh só (uma chamada de desenho,
 // mais uma da sombra), sem textura, e a conta de rebaixar só roda quando a câmera ou as paredes mudam.
-// Visualização, como no The Sims: inteiras (padrão, Miguel), em corte (a parede entre a câmera e o ponto pra onde
-// ela olha abaixa) ou todas baixas. É só visual e de cada pessoa: nada disso vai pela rede.
+// Visualização, como no The Sims: inteiras (padrão, Miguel), baixas de perto ('cut': a câmera chega perto e as da
+// frente abaixam, ver lowersNear) ou todas baixas. É só visual e de cada pessoa: nada disso vai pela rede.
 import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls } from 'three-stdlib'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
-import { coversView, wallKey } from '../table/walls'
+import { lowersNear, roomSides, wallKey } from '../table/walls'
 import type { Wall, WallSpan } from '../table/types'
 
 const T = 0.2 // grossura
@@ -54,6 +54,7 @@ export default function Walls({ walls, view, pickRef }: { walls: Wall[]; view: W
   // no jogador a lista chega nova a cada ação da mesa, mesmo igual: só refaz se o conteúdo mudou
   const sig = JSON.stringify(walls)
   const runs = useMemo(() => toRuns(JSON.parse(sig) as Wall[]), [sig])
+  const rooms = useMemo(() => roomSides(runs.map(r => r.w)), [runs])
   const low = useRef(new Set<string>()) // trechos rebaixados
   const height = useRef(new Map<string, number>()) // altura na tela agora (pra animar)
   const moving = useRef(false)
@@ -83,12 +84,12 @@ export default function Walls({ walls, view, pickRef }: { walls: Wall[]; view: W
   const check = useCallback(() => {
     if (!controls) return
     const next = new Set<string>()
-    for (const r of runs) if (view === 'down' || (view === 'cut' && coversView(r.w, camera.position, controls.target, low.current.has(r.key)))) next.add(r.key)
+    runs.forEach((r, i) => { if (view === 'down' || (view === 'cut' && lowersNear(r.w, rooms[i], camera.position, controls.target, low.current.has(r.key)))) next.add(r.key) })
     low.current = next
     stats.current.calc++
     stats.current.low = next.size
     if (runs.some(r => height.current.get(r.key) !== goal(r))) { moving.current = true; invalidate() }
-  }, [runs, view, controls, camera, invalidate])
+  }, [runs, rooms, view, controls, camera, invalidate])
 
   useLayoutEffect(() => {
     const keep = new Map<string, number>()
@@ -107,7 +108,7 @@ export default function Walls({ walls, view, pickRef }: { walls: Wall[]; view: W
   }, [runs, check, write, cap])
 
   useLayoutEffect(() => {
-    if (view !== 'cut' || !controls || !runs.length) return // só o corte depende da câmera
+    if (view !== 'cut' || !controls || !runs.length) return // só o 'cut' depende da câmera
     controls.addEventListener('change', check)
     return () => controls.removeEventListener('change', check)
   }, [view, controls, check, runs.length])

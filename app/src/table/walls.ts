@@ -71,13 +71,37 @@ export function dragToSpan(a: { x: number; z: number }, p: { x: number; z: numbe
   return len ? { d, x: d === 'x' ? start : a.x, z: d === 'z' ? start : a.z, len } : null
 }
 
-// Rebaixar: a parede está entre a câmera e o ponto olhado? Com folga pra entrar e pra sair, senão ela ficaria
-// subindo e descendo na beirada. Parede vista de lado ou câmera quase de cima não tapam nada: continuam inteiras
+// ---- visualização "baixas de perto" ----
+// pra cada trecho, se tem sala de cada lado da linha: [lado negativo, lado positivo].
+// Um quadrado é de sala se tem parede em pelo menos 3 das 4 direções (um vão ou um lado aberto ainda conta)
+export function roomSides(walls: readonly Wall[]): [boolean, boolean][] {
+  const cols = new Map<number, [number, number]>(), rows = new Map<number, [number, number]>() // [primeira, última] parede que cruza a coluna ou a fileira
+  for (const c of walls.flatMap(spanCells)) {
+    const [map, k, v] = c.d === 'x' ? [cols, c.x, c.z] : [rows, c.z, c.x]
+    const r = map.get(k)
+    map.set(k, r ? [Math.min(r[0], v), Math.max(r[1], v)] : [v, v])
+  }
+  const isRoom = (x: number, z: number) => {
+    const c = cols.get(x), r = rows.get(z)
+    return [!!c && c[0] <= z, !!c && c[1] > z, !!r && r[0] <= x, !!r && r[1] > x].filter(Boolean).length >= 3
+  }
+  return walls.map(w => {
+    const cells = spanCells(w)
+    return [cells.some(c => (c.d === 'x' ? isRoom(c.x, c.z - 1) : isRoom(c.x - 1, c.z))), cells.some(c => isRoom(c.x, c.z))]
+  })
+}
+
+const NEAR = 16, FAR = 18 // distância da câmera (em quadrados) pra abaixar e pra levantar
+// De perto a parede abaixa, menos a do fundo (a sala está do lado de cá e atrás dela não tem sala), a vista de lado
+// e quando se olha quase de cima. Vale a direção do olhar, não a posição: chegar mais perto nunca levanta de volta.
+// wasLow dá uma folga, senão ela ficaria subindo e descendo na beirada
 type P3 = { x: number; y: number; z: number }
-export function coversView(w: WallSpan, cam: P3, target: P3, wasLow: boolean): boolean {
-  const ax = w.d === 'x' ? 'z' : 'x'
-  const side = cam[ax] > w[ax] ? 1 : -1
-  const past = (w[ax] - target[ax]) * side // quanto o ponto olhado está pra trás da parede
-  const facing = Math.abs(target[ax] - cam[ax]) / (Math.hypot(cam.x - target.x, cam.y - target.y, cam.z - target.z) || 1)
-  return wasLow ? past > -0.3 && facing > 0.3 : past > 0.3 && facing > 0.4
+export function lowersNear(w: Wall, [neg, pos]: [boolean, boolean], cam: P3, target: P3, wasLow: boolean): boolean {
+  const ax = w.d === 'x' ? 'z' : 'x', look = target[ax] - cam[ax]
+  const facing = Math.abs(look) / (Math.hypot(cam.x - target.x, cam.y - target.y, cam.z - target.z) || 1)
+  if (facing < (wasLow ? 0.3 : 0.4)) return false
+  const [here, behind] = look < 0 ? [pos, neg] : [neg, pos]
+  if (here && !behind) return false
+  const dx = cam.x - clamp(cam.x, w.x, w.d === 'x' ? w.x + w.len : w.x), dz = cam.z - clamp(cam.z, w.z, w.d === 'z' ? w.z + w.len : w.z)
+  return Math.hypot(dx, cam.y - w.y, dz) < (wasLow ? FAR : NEAR)
 }

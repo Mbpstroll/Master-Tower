@@ -1,12 +1,12 @@
 // Testes das paredes (B-35): regras sem navegador, a ferramenta Construir entre mestre e jogador,
-// o botão de visualização (inteiras, corte, baixas) e o peso de uma mesa cheia.
+// o botão de visualização (inteiras, baixas de perto, baixas) e o peso de uma mesa cheia.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
 import { applyAction } from '../src/table/actions'
 import { canDo } from '../src/table/permissions'
 import { defaultState, normalizeState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
-import { addWalls, coversView, dragToSpan, eraseWalls, MAX_WALL_CELLS, wallCells, WALL_MAX_H } from '../src/table/walls'
+import { addWalls, dragToSpan, eraseWalls, lowersNear, MAX_WALL_CELLS, roomSides, wallCells, WALL_MAX_H } from '../src/table/walls'
 import type { TableState, Wall } from '../src/table/types'
 import { check, openPair, OUT, results, savedState, tagPos, textOf, until } from './helpers'
 
@@ -39,13 +39,21 @@ test('paredes: regras (sem navegador)', () => {
   check('arrasto segue a direção mais longa', JSON.stringify(dragToSpan({ x: 2, z: 1 }, { x: -1.2, z: 2.1 })) === JSON.stringify({ d: 'x', x: -1, z: 1, len: 3 }))
   check('arrasto curto não faz parede', dragToSpan({ x: 2, z: 1 }, { x: 2.3, z: 1.4 }) === null)
 
-  // rebaixar: câmera no sul, olhando pro centro
-  const cam = { x: 0, y: 11, z: 19 }, o = { x: 0, y: 0, z: 0 }
-  check('parede entre a câmera e o centro rebaixa', coversView(W('x', -3, 5, 6), cam, o, false))
-  check('parede do outro lado fica inteira', !coversView(W('x', -3, -5, 6), cam, o, false))
-  check('parede vista de lado fica inteira', !coversView(W('z', 5, -3, 6), cam, o, false))
-  check('câmera de cima não rebaixa nada', !coversView(W('x', -3, 5, 6), { x: 0, y: 25, z: 0.01 }, o, false))
-  check('na beirada não fica subindo e descendo', !coversView(W('x', 0, 0, 2), cam, o, false) && coversView(W('x', 0, 0, 2), cam, o, true))
+  // baixas de perto: sala de 6 x 6 no centro; [fundo, frente, esquerda, direita] pra quem olha do sul
+  const room = [W('x', -3, -3, 6), W('x', -3, 3, 6), W('z', -3, -3, 6), W('z', 3, -3, 6)]
+  const o = { x: 0, y: 0, z: 0 }, near = { x: 0, y: 7, z: 12 }
+  const lows = (list: Wall[], cam: typeof o, target = o, was = false) => { const r = roomSides(list); return list.map((it, k) => (lowersNear(it, r[k], cam, target, was) ? 1 : 0)).join('') }
+  check('de perto, do sul: só a da frente', lows(room, near) === '0100', lows(room, near))
+  check('girando a câmera, a da frente muda', lows(room, { x: 0, y: 7, z: -12 }) === '1000' && lows(room, { x: 12, y: 7, z: 0 }) === '0001' && lows(room, { x: -12, y: 7, z: 0 }) === '0010')
+  check('pela quina: as duas da frente', lows(room, { x: 9, y: 7, z: 9 }) === '0101', lows(room, { x: 9, y: 7, z: 9 }))
+  check('de longe: todas inteiras', lows(room, { x: 0, y: 22, z: 38 }) === '0000')
+  check('chegar ainda mais perto não levanta de volta', [10, 6, 3, 1].every(z => lows(room, { x: 0, y: z * 0.58, z }) === '0100'))
+  check('olhando outro ponto a distância continua valendo', lows(room, { x: 0, y: 7, z: 12 }, { x: 0, y: 0, z: 5 }) === '0100')
+  check('de cima nenhuma abaixa', lows(room, { x: 0, y: 12, z: 0.01 }) === '0000')
+  check('na beirada não fica subindo e descendo', lows(room, { x: 0, y: 9, z: 17 }) === '0000' && lows(room, { x: 0, y: 9, z: 17 }, o, true) === '0100')
+  check('sala com vão na frente também conta', lows([W('x', -3, -3, 6), W('x', -3, 3, 2), W('x', 1, 3, 2), W('z', -3, -3, 6), W('z', 3, -3, 6)], near) === '01100')
+  check('parede solta abaixa de perto', lows([W('x', -3, 0, 6)], near) === '1')
+  check('duas salas coladas: a do meio abaixa, a do fundo não', lows([W('x', -3, -6, 6), W('x', -3, -1, 6), W('x', -3, 4, 6), W('z', -3, -6, 10), W('z', 3, -6, 10)], near) === '01100', lows([W('x', -3, -6, 6), W('x', -3, -1, 6), W('x', -3, 4, 6), W('z', -3, -6, 10), W('z', 3, -6, 10)], near))
 
   const s0 = defaultState()
   const s1 = applyAction(s0, { type: 'addWalls', walls: a })
@@ -108,9 +116,17 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   check('começa com todas inteiras, nos dois', (await view(host).getAttribute('data-view')) === 'up' && (await stats(host)).low === 0 && (await stats(player)).low === 0)
   await host.screenshot({ path: path.join(OUT, 'paredes_sala.png') })
   await view(host).click()
-  check('corte: abaixa só a da frente', await until(async () => (await stats(host)).low === 1), JSON.stringify(await stats(host)))
+  await host.waitForTimeout(400) // fixa de propósito: prova que de longe NENHUMA abaixa
+  check('baixas de perto: de longe ficam inteiras', (await view(host).getAttribute('data-view')) === 'cut' && (await stats(host)).low === 0)
+  const wheel = async (n: number) => { for (let k = 0; k < Math.abs(n); k++) { await host.mouse.move(...at(1, 0)); await host.mouse.wheel(0, n < 0 ? -240 : 240); await host.waitForTimeout(60) } }
+  await wheel(-8)
+  check('chegou perto: abaixa só a da frente', await until(async () => (await stats(host)).low === 1), JSON.stringify(await stats(host)))
   await host.waitForTimeout(600) // fixa de propósito: a animação termina antes do print
   await host.screenshot({ path: path.join(OUT, 'paredes_corte.png') })
+  await wheel(30)
+  check('afastou: todas levantam', await until(async () => (await stats(host)).low === 0), JSON.stringify(await stats(host)))
+  await host.screenshot({ path: path.join(OUT, 'paredes_longe.png') })
+  await host.locator('button', { hasText: 'Perspectiva' }).click()
   await view(host).click()
   check('baixas: abaixa todas', await until(async () => (await stats(host)).low === 4), JSON.stringify(await stats(host)))
   await host.waitForTimeout(600) // fixa de propósito: a animação termina antes do print
@@ -222,7 +238,7 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   await host.waitForTimeout(500) // fixa de propósito: prova que a câmera NÃO gerou conta
   check('paredes inteiras: mexer a câmera não gasta conta nenhuma', (await stats(host)).calc === c1)
   await view(host).click()
-  check('corte numa mesa cheia', await until(async () => (await stats(host)).low > 100), JSON.stringify(await stats(host)))
+  check('baixas de perto numa mesa cheia', await until(async () => (await stats(host)).low > 50), JSON.stringify(await stats(host)))
   const c0 = (await stats(host)).calc
   await host.waitForTimeout(1500) // fixa de propósito: prova que parado NÃO faz conta
   check('câmera parada não gasta conta nenhuma', (await stats(host)).calc === c0)

@@ -1,8 +1,8 @@
-// Botão de visualização das paredes (B-35), como no The Sims: inteiras, corte (só as da frente abaixam) ou baixas.
+// Botão de visualização das paredes (B-35), como no The Sims: inteiras, baixas de perto (as da frente abaixam quando a câmera chega perto) ou baixas.
 // É de cada pessoa: fica neste navegador e não vai pela rede.
 import type { WallView } from '../scene/Walls'
 
-const NAMES: Record<WallView, string> = { up: 'inteiras', cut: 'em corte', down: 'baixas' }
+const NAMES: Record<WallView, string> = { up: 'inteiras', cut: 'baixas de perto', down: 'baixas' }
 const NEXT: Record<WallView, WallView> = { up: 'cut', cut: 'down', down: 'up' }
 
 // uma salinha vista de cima: fechada, cortada na frente, ou só com a base
