@@ -22,15 +22,19 @@ interface Opts {
   pickRef: GroundPickRef // tela -> chão
   projRef: ProjectRef // mundo -> tela
   setPicked: (fn: (cur: Picked[]) => Picked[]) => void
+  onDoor: (o: Opening | null) => void // clicou numa porta; null = apertou em outro lugar
   onBoxStart: () => void // a caixa vai mexer na seleção: fecha o formulário de "+ Token"
 }
 type Box = { x0: number; y0: number; x1: number; y1: number; shift: boolean }
 
-export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, pickRef, projRef, setPicked, onBoxStart }: Opts) {
+export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, pickRef, projRef, setPicked, onDoor, onBoxStart }: Opts) {
   const stageRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<Box | null>(null)
   const doorRef = useRef<Opening | null>(null) // porta embaixo de onde o botão foi apertado
   const lastDoor = useRef(0)
+  const tap = useRef<{ x: number; y: number } | null>(null) // toque que ainda pode ser numa porta
+  // o mestre clica em qualquer porta; o jogador, só na trancada (pra tentar abrir)
+  const doorUnder = (e: React.PointerEvent) => { const o = build.doorAt(boxPt(e)); return o && (isHost || o.locked) ? o : null }
   const selecting = tool === 'select'
   const mouseLeft = (e: React.PointerEvent) => e.button === 0 && e.pointerType === 'mouse'
 
@@ -66,10 +70,17 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
       if (build.down(boxPt(e))) e.currentTarget.setPointerCapture(e.pointerId)
       return
     }
+    if (selecting) onDoor(null)
+    // no toque, a porta responde a um toque parado; dois dedos ou arrasto são da câmera
+    if (selecting && e.pointerType !== 'mouse') {
+      tap.current = e.isPrimary && !onItem ? boxPt(e) : null
+      doorRef.current = tap.current && doorUnder(e)
+      return
+    }
     if (!selecting || !mouseLeft(e)) return
     if (onItem) { draw.setPickedArea(null); return }
-    // porta (só o mestre): clique abre e fecha; se arrastar, vira a caixa de seleção normal
-    doorRef.current = isHost && !e.shiftKey ? build.doorAt(boxPt(e)) : null
+    // porta: clique abre e fecha (ou tenta); se arrastar, vira a caixa de seleção normal
+    doorRef.current = !e.shiftKey ? doorUnder(e) : null
     // clique em cima de uma área de efeito: seleciona a área (em vez de começar a caixa)
     const gp = groundPt(e, false)
     const hit = gp && !e.shiftKey && !doorRef.current ? draw.areaAt(gp) : null
@@ -101,9 +112,9 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
     }
     if (!box) {
       // mãozinha em cima da porta; a procura é leve, mas não precisa ser a cada movimento
-      if (selecting && isHost && !e.buttons && e.pointerType === 'mouse' && Date.now() - lastDoor.current > 40) {
+      if (selecting && !e.buttons && e.pointerType === 'mouse' && Date.now() - lastDoor.current > 40) {
         lastDoor.current = Date.now()
-        stageRef.current!.style.cursor = build.doorAt(boxPt(e)) ? 'pointer' : ''
+        stageRef.current!.style.cursor = doorUnder(e) ? 'pointer' : ''
       }
       return
     }
@@ -115,13 +126,19 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, p
     if (build.busy()) { if (e.button === 0) build.up(); return }
     if (rp.ruler.active()) { rp.ruler.end(); return }
     if (draw.busy()) { draw.up(); return }
+    if (e.pointerType !== 'mouse' && tap.current) {
+      const p = boxPt(e), t = tap.current
+      tap.current = null
+      if (doorRef.current && Math.hypot(p.x - t.x, p.y - t.y) < 10) onDoor(doorRef.current)
+      return
+    }
     if (!box) return
     const b = box
     setBox(null)
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
     const [l, r] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [t, bt] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)]
     if (r - l < 5 && bt - t < 5) { // clique no vazio, ou numa porta
-      if (doorRef.current) build.toggleDoor(doorRef.current)
+      if (doorRef.current) onDoor(doorRef.current)
       else if (!b.shift) setPicked(() => [])
       return
     }

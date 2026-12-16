@@ -7,8 +7,8 @@ import { canDo } from '../src/table/permissions'
 import { defaultState, normalizeState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { addWalls, dragToSpan, eraseWalls, lowersNear, MAX_WALL_CELLS, roomSides, wallCells, WALL_MAX_H } from '../src/table/walls'
-import { cantPlace, fitOpenings, MAX_OPENINGS, moveOpening, putOpening, setDoor } from '../src/table/openings'
-import type { Action, Opening, TableState, Wall } from '../src/table/types'
+import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, moveOpening, openingAt, PLAIN, putOpening as put, setDoor, spotFor, WOOD_COLOR } from '../src/table/openings'
+import type { Action, DoorLook, Opening, TableState, Wall, WallEdge } from '../src/table/types'
 import { check, openPair, OUT, results, savedState, tagPos, textOf, until } from './helpers'
 
 test.afterAll(() => {
@@ -70,19 +70,22 @@ test('paredes: regras (sem navegador)', () => {
   check('trecho gigante vindo de fora é recusado', parseState({ ...s1, walls: [W('x', 0, 0, 1e9)] }) === null)
 })
 
+// clique num quadrado: põe, ou troca a peça que está ali
+const putOpening = (ws: Wall[], l: Opening[], e: WallEdge, kind: 'door' | 'window', look: DoorLook = PLAIN) => put(ws, l, e, kind, look, openingAt(l, e) ?? null)
+
 test('portas e janelas: regras (sem navegador)', () => {
   const E = (d: 'x' | 'z', x: number, z: number) => ({ d, x, z })
   const ws = [W('x', 0, 0, 6), W('z', 8, 0, 4, { h: 1 })]
   let o = putOpening(ws, [], E('x', 2, 0), 'door')
-  check('porta entra fechada na parede', JSON.stringify(o) === JSON.stringify([{ d: 'x', x: 2, z: 0, kind: 'door', open: false }]))
+  check('porta entra fechada na parede', JSON.stringify(o) === JSON.stringify([{ d: 'x', x: 2, z: 0, kind: 'door', open: false, wide: false, metal: false, color: WOOD_COLOR, locked: false }]))
   check('a mesma peça de novo não muda nada', putOpening(ws, o, E('x', 2, 0), 'door') === o)
   check('janela em cima da porta troca a peça', (() => { const n = putOpening(ws, o, E('x', 2, 0), 'window'); return n.length === 1 && n[0].kind === 'window' })())
   check('sem parede não entra', putOpening(ws, o, E('x', 9, 0), 'door') === o && cantPlace(ws, o, E('x', 9, 0)) === 'nowall')
   check('parede baixa não aceita', putOpening(ws, o, E('z', 8, 1), 'door') === o && cantPlace(ws, o, E('z', 8, 1)) === 'low')
-  o = setDoor(o, E('x', 2, 0), true)
-  check('porta abre', o[0].open && setDoor(o, E('x', 2, 0), true) === o)
+  o = setDoor(o, E('x', 2, 0), { open: true })
+  check('porta abre', o[0].open && setDoor(o, E('x', 2, 0), { open: true }) === o)
   o = putOpening(ws, o, E('x', 4, 0), 'window')
-  check('janela não abre', setDoor(o, E('x', 4, 0), true) === o)
+  check('janela não abre', setDoor(o, E('x', 4, 0), { open: true }) === o)
   check('mover pra cima de outra peça não vale', moveOpening(ws, o, E('x', 2, 0), E('x', 4, 0)) === o)
   o = moveOpening(ws, o, E('x', 2, 0), E('x', 0, 0))
   check('mover leva a porta aberta junto', o.length === 2 && o.some(it => it.x === 0 && it.kind === 'door' && it.open) && !o.some(it => it.x === 2))
@@ -92,16 +95,47 @@ test('portas e janelas: regras (sem navegador)', () => {
   check('peça fica se a parede dela fica', fitOpenings(ws, o) === o)
 
   const run = (st: TableState, ...as: Action[]) => as.reduce(applyAction, st)
-  const s1 = run(defaultState(), { type: 'addWalls', walls: ws }, { type: 'putOpening', at: E('x', 2, 0), kind: 'door' }, { type: 'putOpening', at: E('x', 4, 0), kind: 'window' })
+  const s1 = run(defaultState(), { type: 'addWalls', walls: ws }, { type: 'putOpening', at: E('x', 2, 0), kind: 'door', look: PLAIN, over: null }, { type: 'putOpening', at: E('x', 4, 0), kind: 'window', look: PLAIN, over: null })
   check('apagar a parede leva a peça', run(s1, { type: 'eraseWalls', spans: [{ ...E('x', 1, 0), len: 2 }], openings: [] }).openings.length === 1)
   const s2 = run(s1, { type: 'eraseWalls', spans: [], openings: [E('x', 2, 0)] })
   check('apagar só a peça deixa a parede', s2.openings.length === 1 && s2.walls === s1.walls)
   check('abaixar a parede tira a peça dela', run(s1, { type: 'addWalls', walls: [W('x', 2, 0, 1, { h: 0.6 })] }).openings.length === 1)
   check('trocar a cor da parede não mexe na peça', run(s1, { type: 'addWalls', walls: [W('x', 0, 0, 6, { color: '#000000' })] }).openings === s1.openings)
   check('limpar leva tudo', run(s1, { type: 'clearWalls' }).openings.length === 0)
-  check('só o mestre põe, move e abre', (['putOpening', 'moveOpening', 'setDoor'] as const).every(t => !canDo('jogador', { type: t, at: E('x', 2, 0), from: E('x', 2, 0), to: E('x', 1, 0), open: true, kind: 'door' } as never, s1)))
+  check('só o mestre põe, move, abre e destranca', (['putOpening', 'moveOpening', 'setDoor', 'unlockDoor'] as const).every(t => !canDo('jogador', { type: t, at: E('x', 2, 0), from: E('x', 2, 0), to: E('x', 1, 0), open: true, kind: 'door' } as never, s1)))
   const { openings: _o, ...old } = JSON.parse(JSON.stringify(s1)) as TableState
   check('mesa salva só com paredes abre sem peças', normalizeState(old as TableState).openings.length === 0 && parseState(old)?.openings.length === 0 && parseState(old)?.walls.length === 2)
+})
+
+test('variações de porta: regras (sem navegador)', () => {
+  const E = (x: number, z = 0): WallEdge => ({ d: 'x', x, z })
+  const ws = [W('x', 0, 0, 4), W('x', 4, 0, 2, { color: '#111111' }), W('x', 6, 0, 2, { h: 1.3 })]
+  const wide = { ...PLAIN, wide: true }, locked = { ...PLAIN, locked: true }
+  let o = putOpening(ws, [], E(1), 'door', wide)
+  check('dupla ocupa 2 quadrados', openingAt(o, E(1)) === o[0] && openingAt(o, E(2)) === o[0] && !openingAt(o, E(3)) && !openingAt(o, E(0)))
+  check('nada entra na segunda metade', cantPlace(ws, o, E(2)) === 'taken' && cantPlace(ws, o, E(0), true) === 'taken' && !cantPlace(ws, o, E(3), true))
+  check('dupla pode pegar duas cores de parede, mas não duas alturas', !cantPlace(ws, [], E(3), true) && cantPlace(ws, [], E(5), true) === 'narrow' && cantPlace(ws, [], E(7), true) === 'narrow')
+  check('na ponta da parede ela encosta pro outro lado', spotFor(ws, [], E(5), true).x === 4 && spotFor(ws, [], E(0), true).x === 0)
+  check('mover a dupla 1 quadrado passa por cima dela mesma', moveOpening(ws, o, E(1), E(2))[0].x === 2 && moveOpening(ws, o, E(2), E(0))[0].x === 0)
+  check('apagar por qualquer metade tira a dupla', applyAction({ ...defaultState(), walls: ws, openings: o }, { type: 'eraseWalls', spans: [], openings: [E(2)] }).openings.length === 0)
+  check('parede apagada ou mais baixa em uma metade tira a dupla', fitOpenings(eraseWalls(ws, [{ ...E(2), len: 1 }]), o).length === 0 && fitOpenings(addWalls(ws, [W('x', 2, 0, 1, { h: 1.4 })]), o).length === 0)
+  check('dupla não passa por cima de duas peças', (() => { const two = putOpening(ws, putOpening(ws, [], E(1), 'door'), E(2), 'window'); return put(ws, two, E(1), 'door', wide, E(1)) === two })())
+
+  o = setDoor(putOpening(ws, [], E(1), 'door'), E(1), { open: true })
+  const red = putOpening(ws, o, E(1), 'door', { ...PLAIN, metal: true, color: '#aa0000' })
+  check('trocar material e cor não fecha a porta', red.length === 1 && red[0].open && red[0].metal && red[0].color === '#aa0000')
+  o = putOpening(ws, o, E(1), 'door', locked)
+  check('trancar fecha a porta', o[0].locked && !o[0].open)
+  check('trancada não abre', setDoor(o, E(1), { open: true }) === o)
+  const free = setDoor(o, E(1), { locked: false })
+  check('destrancar deixa abrir, sem abrir sozinha', !free[0].locked && !free[0].open && setDoor(free, E(1), { open: true })[0].open)
+  check('janela ignora as variações', (() => { const n = putOpening(ws, [], E(1), 'window', { wide: true, metal: true, color: '#aa0000', locked: true })[0]; return !n.wide && !n.metal && !n.locked })())
+
+  const s1 = { ...defaultState(), walls: ws, openings: red }
+  const old = JSON.parse(JSON.stringify(s1)) as TableState
+  for (const it of old.openings as Partial<Opening>[]) { delete it.wide; delete it.metal; delete it.color; delete it.locked }
+  check('porta salva antes das variações abre simples, de madeira', [normalizeState(old), parseState(old)].every(st => { const d = st?.openings[0]; return !!d && d.open && !d.wide && !d.metal && !d.locked && d.color === WOOD_COLOR }))
+  check('as variações chegam inteiras no jogador', JSON.stringify(parseState(s1)?.openings[0]) === JSON.stringify(red[0]) || ['wide', 'metal', 'color', 'locked', 'open', 'x'].every(k => parseState(s1)?.openings[0][k as keyof Opening] === red[0][k as keyof Opening]))
 })
 
 // ponto da mesa -> ponto da tela, com a câmera inicial (posição 0, 11, 19 olhando pro centro, fov 45)
@@ -114,9 +148,9 @@ async function projector(page: Page) {
     return [b.x + b.width / 2 + (x * k) / depth, b.y + b.height / 2 - (up * k) / depth]
   }
 }
-type Stats = { calc: number; low: number; runs: number; pieces: number; info: () => { calls: number; triangles: number } }
+type Stats = { calc: number; low: number; runs: number; pieces: number; shakes: number; info: () => { calls: number; triangles: number } }
 type G = { __mesaWalls: Stats; __mesaNet: { state?: TableState; emit: (t: string, d: unknown) => void } }
-const stats = (p: Page) => p.evaluate(() => { const s = (globalThis as unknown as G).__mesaWalls; return { calc: s.calc, low: s.low, runs: s.runs, pieces: s.pieces, ...s.info() } })
+const stats = (p: Page) => p.evaluate(() => { const s = (globalThis as unknown as G).__mesaWalls; return { calc: s.calc, low: s.low, runs: s.runs, pieces: s.pieces, shakes: s.shakes, ...s.info() } })
 const walls = (p: Page) => p.evaluate(() => (globalThis as unknown as G).__mesaNet.state?.walls ?? [])
 const view = (p: Page) => p.locator('.wall-view')
 const cells = async (p: Page) => Number(await p.locator('.stage').getAttribute('data-walls'))
@@ -356,6 +390,85 @@ test('portas e janelas: pôr, mover, abrir e apagar (B-35)', async ({ browser })
   await ctx.close()
 })
 
+test('variações de porta: dupla, metal, cor e trancada (B-55)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const at = await projector(host)
+  const list = (p: Page) => p.evaluate(() => (globalThis as unknown as G).__mesaNet.state?.openings ?? [])
+  const both = (f: (l: Opening[]) => boolean) => until(async () => f(await list(host)) && f(await list(player)))
+  const opt = (sel: string) => host.locator(`.build-opts ${sel}`).click()
+  const drag = async (a: [number, number], b: [number, number]) => { await host.mouse.move(...a); await host.mouse.down(); await host.mouse.move(...b, { steps: 8 }); await host.mouse.up() }
+  const shakes = async (p: Page) => (await stats(p)).shakes
+  const S = at(-2.5, -1, 0.5), D = at(1, -1, 0.5) // porta simples em x=-3, dupla em x=0
+
+  await host.keyboard.press('w')
+  await drag(at(-5, -1), at(4, -1))
+  await until(async () => (await cells(player)) === 9)
+  await opt('[data-mode="door"]')
+  await host.mouse.click(...S)
+  await both(l => l.length === 1)
+  await opt('[data-door="size-1"]'); await opt('[data-door="material-1"]')
+  check('metal já vem com a cor de metal', (await host.locator('.build-opts .sw.on').getAttribute('aria-label')) === `Cor da porta ${METAL_COLOR}`)
+  const opts = (await host.locator('.build-opts').boundingBox())!, chat = (await host.locator('.panel.chat').boundingBox())!
+  check('as opções da porta não ficam embaixo do chat', opts.x + opts.width <= chat.x, `${opts.x + opts.width} / ${chat.x}`)
+  await host.mouse.click(...at(0.5, -1, 0.5))
+  check('dupla de metal, nos dois', await both(l => l.length === 2 && l[1].wide && l[1].metal && l[1].x === 0), JSON.stringify(await list(player)))
+
+  // ---- clicar numa porta pronta aplica o painel ----
+  await opt('[data-door="size-0"]'); await opt('[data-door="material-0"]'); await opt('.sw:nth-child(4)'); await opt('.lock')
+  await host.mouse.click(...S)
+  check('porta pronta ganha cor e cadeado', await both(l => l.length === 2 && l.some(o => o.x === -3 && o.locked && !o.metal && o.color === '#8f4a3a')), JSON.stringify(await list(player)))
+  await host.mouse.move(...at(3, 8)); await host.waitForTimeout(300) // passo do mouse: a prévia some antes do print
+  await host.screenshot({ path: path.join(OUT, 'portas_variacoes.png') })
+
+  // ---- jogador tenta a trancada ----
+  const p0 = await shakes(player), h0 = await shakes(host)
+  await player.mouse.move(S[0] + 3, S[1]); await player.waitForTimeout(80); await player.mouse.move(...S)
+  check('mãozinha do jogador na trancada', await until(async () => (await player.locator('.stage').evaluate(el => (el as HTMLElement).style.cursor)) === 'pointer'))
+  await player.mouse.click(...S)
+  check('jogador tenta: treme pra todos', await until(async () => (await shakes(player)) === p0 + 1 && (await shakes(host)) === h0 + 1), `${await shakes(player)} ${await shakes(host)}`)
+  check('não abre, e o jogador não vê Destrancar', !(await list(host)).some(o => o.open) && (await player.locator('.unlock-door').count()) === 0 && (await host.locator('.unlock-door').count()) === 0)
+  await player.mouse.click(...D)
+  await player.waitForTimeout(600) // fixa de propósito: prova que a destrancada NÃO responde pro jogador
+  check('porta destrancada não responde pro jogador', !(await list(host)).some(o => o.open) && (await shakes(player)) === p0 + 1)
+  // celular: um toque parado tenta; arrastar o dedo é da câmera
+  const cdp = await ctx.newCDPSession(player)
+  const touch = (type: string, x?: number, y?: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: x === undefined ? [] : [{ x, y: y! }] })
+  await touch('touchStart', ...S); await touch('touchMove', S[0] + 60, S[1]); await touch('touchEnd')
+  await player.waitForTimeout(700) // fixa de propósito: prova que o arrasto NÃO tenta abrir
+  check('arrastar o dedo na porta não tenta abrir', (await shakes(player)) === p0 + 1)
+  await player.locator('button', { hasText: 'Perspectiva' }).click(); await player.waitForTimeout(700) // passo: a câmera volta pro lugar
+  await touch('touchStart', ...S); await touch('touchEnd')
+  check('no toque, um toque na trancada também tenta', await until(async () => (await shakes(player)) === p0 + 2), `${await shakes(player)}`)
+  await player.waitForTimeout(600) // o limite entre duas tentativas é a regra
+  // insistindo e forjando
+  const h1 = await shakes(host)
+  await player.evaluate(() => { const n = (globalThis as unknown as G).__mesaNet
+    for (let i = 0; i < 20; i++) n.emit('knock', { d: 'x', x: -3, z: -1 })
+    for (const t of ['draw', 'patch', 'move', 'knock']) { n.emit(t, { type: 'unlockDoor', at: { d: 'x', x: -3, z: -1 } }); n.emit(t, { type: 'setDoor', at: { d: 'x', x: -3, z: -1 }, open: true }) } })
+  await host.waitForTimeout(900) // fixa de propósito: prova que o mestre NÃO obedeceu
+  check('insistir não passa do limite, e pedido forjado não destranca', (await shakes(host)) <= h1 + 2 && (await list(host)).some(o => o.locked && !o.open), `${h1} -> ${await shakes(host)}`)
+
+  // ---- mestre: treme, aparece o Destrancar ----
+  await host.keyboard.press('v')
+  await host.mouse.click(...S)
+  check('mestre na trancada: treme e aparece Destrancar', await until(async () => (await host.locator('.unlock-door').count()) === 1) && (await list(host)).every(o => !o.open))
+  await host.screenshot({ path: path.join(OUT, 'portas_destrancar.png') })
+  await host.mouse.click(...at(3, 8))
+  check('clicar fora esconde o botão', await until(async () => (await host.locator('.unlock-door').count()) === 0))
+  await host.waitForTimeout(500) // o limite entre duas tentativas é a regra
+  await host.mouse.click(...S)
+  await host.locator('.unlock-door').click()
+  check('Destrancar tira o cadeado, sem abrir', await both(l => l.every(o => !o.locked && !o.open)) && (await host.locator('.unlock-door').count()) === 0)
+  await host.mouse.click(...S)
+  check('destrancada abre no clique', await both(l => l.some(o => o.x === -3 && o.open)))
+  await host.mouse.click(...D)
+  check('a dupla abre', await both(l => l.every(o => o.open)))
+  await host.waitForTimeout(700) // fixa de propósito: a animação termina antes do print
+  await host.screenshot({ path: path.join(OUT, 'portas_variacoes_abertas.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   const { ctx, host, player, code, errors } = await openPair(browser)
   // a mesa vazia, com uma parede só pra ligar a medição
@@ -382,7 +495,7 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   // o pior caso: 600 pedaços soltos, cada um de uma cor, nenhum juntando com o vizinho
   const worst: Wall[] = []
   for (let z = -12; z <= 12 && worst.length < MAX_WALL_CELLS; z++) for (let x = -12; x < 12 && worst.length < MAX_WALL_CELLS; x++) worst.push(W('x', x, z, 1, { color: (x + z) % 2 ? '#8c8276' : '#7a5236' }))
-  const full = await load(worst, worst.slice(0, MAX_OPENINGS).map((w, i) => ({ d: w.d, x: w.x, z: w.z, kind: i % 2 ? 'window' as const : 'door' as const, open: i % 4 === 0 })))
+  const full = await load(worst, worst.slice(0, MAX_OPENINGS).map((w, i) => ({ d: w.d, x: w.x, z: w.z, kind: i % 2 ? 'window' as const : 'door' as const, open: i % 4 === 0, wide: false, metal: i % 4 === 0, color: METAL_COLOR, locked: i % 4 === 2 })))
   const f1 = await frames(host)
   console.log(`  vazia: ${JSON.stringify(empty)} ${f0} q/s\n  cheia: ${JSON.stringify(full)} ${f1} q/s (sem placa de vídeo)`)
   check('mesa cheia, com portas e janelas, gasta no máximo 2 desenhos a mais que a vazia', full.calls - empty.calls <= 2 && full.runs === worst.length, `${empty.calls} -> ${full.calls}`)

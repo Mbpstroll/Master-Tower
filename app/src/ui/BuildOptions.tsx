@@ -1,6 +1,8 @@
-// Opções da ferramenta Construir (B-35), ao lado da barra: Parede, Porta, Janela ou Apagar, cor, altura e "Limpar paredes" (no Apagar).
+// Opções da ferramenta Construir (B-35), ao lado da barra: Parede, Porta, Janela ou Apagar, cor, altura, variações da porta (B-55) e "Limpar paredes" (no Apagar).
 import { useState } from 'react'
 import { WALL_COLORS, WALL_MAX_H, WALL_MIN_H } from '../table/walls'
+import { DOOR_COLORS } from '../table/openings'
+import type { DoorLook } from '../table/types'
 import { wallHeightText, type BuildMode } from '../screens/table/useBuildTool'
 
 const MODES: [BuildMode, string][] = [['wall', 'Parede'], ['door', 'Porta'], ['window', 'Janela'], ['erase', 'Apagar']]
@@ -8,6 +10,8 @@ const MODES: [BuildMode, string][] = [['wall', 'Parede'], ['door', 'Porta'], ['w
 interface Props {
   mode: BuildMode
   setMode: (m: BuildMode) => void
+  look: DoorLook
+  setLook: (p: Partial<DoorLook>) => void
   color: string
   setColor: (c: string) => void
   height: number
@@ -16,7 +20,7 @@ interface Props {
   onClear: () => void
 }
 
-export default function BuildOptions({ mode, setMode, color, setColor, height, setHeight, hasWalls, onClear }: Props) {
+export default function BuildOptions({ mode, setMode, look, setLook, color, setColor, height, setHeight, hasWalls, onClear }: Props) {
   const [asking, setAsking] = useState(false) // "Limpar paredes" pede confirmação aqui mesmo
   return (
     <div className="tool-opts build-opts" role="toolbar" aria-label="Opções de construir">
@@ -25,18 +29,21 @@ export default function BuildOptions({ mode, setMode, color, setColor, height, s
       ))}
       {mode === 'wall' && (
         <>
-          <span className="opt-group swatches">
-            {WALL_COLORS.map(c => (
-              <button key={c} className={`sw ${c === color ? 'on' : ''}`} style={{ background: c }} aria-label={`Cor da parede ${c}`} aria-pressed={c === color} onClick={() => setColor(c)} />
-            ))}
-            <input type="color" className="wall-color" value={color} title="Outra cor" aria-label="Outra cor de parede" onChange={e => setColor(e.target.value)} />
-          </span>
+          <Colors what="parede" list={WALL_COLORS} color={color} setColor={setColor} />
           <label className="opt-group wall-height">Altura
             {/* solta o foco no fim, senão os atalhos da mesa ficam parados */}
             <input type="range" min={WALL_MIN_H} max={WALL_MAX_H} step={0.1} value={height} aria-label="Altura da parede"
               onChange={e => setHeight(Number(e.target.value))} onPointerUp={e => e.currentTarget.blur()} />
             <b>{wallHeightText(height)}</b>
           </label>
+        </>
+      )}
+      {mode === 'door' && (
+        <>
+          <Pair name="size" options={['Simples', 'Dupla']} second={look.wide} set={wide => setLook({ wide })} />
+          <Pair name="material" options={['Madeira', 'Metal']} second={look.metal} set={metal => setLook({ metal })} />
+          <Colors what="porta" list={DOOR_COLORS} color={look.color} setColor={c => setLook({ color: c })} />
+          <span className="opt-group"><button className={`opt lock ${look.locked ? 'on' : ''}`} aria-pressed={look.locked} onClick={() => setLook({ locked: !look.locked })}>Trancada</button></span>
         </>
       )}
       {mode === 'erase' && <span className="opt-group">
@@ -47,5 +54,26 @@ export default function BuildOptions({ mode, setMode, color, setColor, height, s
           : <button className="opt clear-walls" disabled={!hasWalls} onClick={() => setAsking(true)}>Limpar paredes</button>}
       </span>}
     </div>
+  )
+}
+
+function Colors({ what, list, color, setColor }: { what: string; list: string[]; color: string; setColor: (c: string) => void }) {
+  return (
+    <span className="opt-group swatches">
+      {list.map(c => (
+        <button key={c} className={`sw ${c === color ? 'on' : ''}`} style={{ background: c }} aria-label={`Cor da ${what} ${c}`} aria-pressed={c === color} onClick={() => setColor(c)} />
+      ))}
+      <input type="color" className="wall-color" value={color} title="Outra cor" aria-label={`Outra cor de ${what}`} onChange={e => setColor(e.target.value)} />
+    </span>
+  )
+}
+
+function Pair({ name, options, second, set }: { name: string; options: [string, string]; second: boolean; set: (second: boolean) => void }) {
+  return (
+    <span className="opt-group">
+      {options.map((label, i) => (
+        <button key={label} className={`opt sm ${second === !!i ? 'on' : ''}`} data-door={`${name}-${i}`} aria-pressed={second === !!i} onClick={() => set(!!i)}>{label}</button>
+      ))}
+    </span>
   )
 }

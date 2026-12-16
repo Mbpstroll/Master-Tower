@@ -242,6 +242,7 @@ test('mensagens no chat (B-22)', async ({ browser }) => {
 })
 
 test('dados no chat', async ({ browser }) => {
+  test.setTimeout(8 * 60_000) // 150 rolagens seguidas: com a bateria toda rodando, 5 min é pouco (B-52)
   const { ctx, host, player, errors } = await openPair(browser)
   const chat = player.locator('.panel.chat')
   check('chat aberto e vazio no começo', (await chat.count()) === 1 && (await chat.locator('li.entry').count()) === 0)

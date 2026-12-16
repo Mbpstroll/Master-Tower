@@ -8,30 +8,33 @@ import type { OrbitControls } from 'three-stdlib'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { lowersNear, roomSides, wallKey } from '../table/walls'
-import { wallAt } from '../table/openings'
-import { openingPieces, openLeafBox, pieceMatrix, toPieces, toRuns, type Piece, type Run } from './wallPieces'
-import type { Opening, OpeningKind, Wall, WallEdge } from '../table/types'
+import { MIN_OPENING_H, openingAt, wallAt } from '../table/openings'
+import { openingPieces, openLeafBoxes, pieceMatrix, toPieces, toRuns, type Piece, type Run } from './wallPieces'
+import type { Opening, Wall, WallEdge } from '../table/types'
 
 const LOW_H = 0.25 // altura da parede rebaixada
+const SHAKE_MS = 450 // quanto tempo a porta trancada treme
 const ANIM = 14 // velocidade de subir e descer (maior = mais rápido)
 
 export type WallView = 'up' | 'cut' | 'down'
 // parede sob o mouse: ponto da tela -> quadrado de parede (o vão de uma porta ou janela também conta)
 export type WallPickRef = RefObject<((x: number, y: number) => WallEdge | null) | null>
+// treme a porta trancada que está nesse quadrado
+export type ShakeRef = RefObject<((e: WallEdge) => void) | null>
 // o que a ferramenta Construir está mostrando agora
 export interface BuildView {
   hover: { x: number; y: number; z: number } | null // cruzamento da grade onde a parede começaria
   ghost: Wall[] // parede sendo puxada
   erase: Wall[] // pedaços marcados pra apagar
   erasePieces: Opening[] // portas e janelas marcadas pra apagar
-  piece: { at: WallEdge; kind: OpeningKind; ok: boolean } | null // porta ou janela que vai ser posta
+  piece: { o: Opening; ok: boolean } | null // porta ou janela que vai ser posta
   label: string
 }
 
 const box = new THREE.BoxGeometry(1, 1, 1)
 const noRay = () => null
 
-export default function Walls({ walls, openings, view, pickRef }: { walls: Wall[]; openings: Opening[]; view: WallView; pickRef: WallPickRef }) {
+export default function Walls({ walls, openings, view, pickRef, shakeRef }: { walls: Wall[]; openings: Opening[]; view: WallView; pickRef: WallPickRef; shakeRef: ShakeRef }) {
   const camera = useThree(s => s.camera), size = useThree(s => s.size), gl = useThree(s => s.gl)
   const controls = useThree(s => s.controls) as unknown as OrbitControls | null
   const invalidate = useThree(s => s.invalidate)
@@ -46,8 +49,9 @@ export default function Walls({ walls, openings, view, pickRef }: { walls: Wall[
   const low = useRef(new Set<string>()) // trechos rebaixados
   const height = useRef(new Map<string, number>()) // altura na tela agora (pra animar)
   const turn = useRef(new Map<string, number>()) // quanto cada porta está aberta na tela agora (0 a 1)
+  const shakes = useRef(new Map<string, number>()) // porta tremendo -> quando começou
   const moving = useRef(false)
-  const stats = useRef({ calc: 0, low: 0, runs: 0, pieces: 0, info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }) })
+  const stats = useRef({ calc: 0, low: 0, runs: 0, pieces: 0, shakes: 0, info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }) })
   const cap = Math.max(32, 2 ** Math.ceil(Math.log2(pieces.length || 1))) // sobra de espaço: não recria a cada parede nova
 
   const goal = (r: Run) => (low.current.has(r.key) ? Math.min(r.w.h, LOW_H) : r.w.h)
@@ -56,10 +60,12 @@ export default function Walls({ walls, openings, view, pickRef }: { walls: Wall[
   const write = useCallback(() => {
     const m = mesh.current
     if (!m) return
-    const mat = new THREE.Matrix4()
+    const mat = new THREE.Matrix4(), now = performance.now()
+    // vai e volta até uns 6 graus, cada vez menos
+    const shake = (k: string) => { const t = (now - (shakes.current.get(k) ?? -1e9)) / SHAKE_MS; return t < 1 ? Math.sin(t * Math.PI * 5) * 0.08 * (1 - t) : 0 }
     pieces.forEach((p, i) => {
       const r = runs[p.run], cut = (height.current.get(r.key) ?? r.w.h) - (r.w.d === 'z' ? 0.002 : 0)
-      m.setMatrixAt(i, pieceMatrix(p, r, cut, p.door ? turn.current.get(p.door) ?? 0 : 0, mat))
+      m.setMatrixAt(i, pieceMatrix(p, r, cut, p.door ? (turn.current.get(p.door) ?? 0) + shake(p.door) : 0, mat))
     })
     m.count = pieces.length
     m.instanceMatrix.needsUpdate = true
@@ -120,6 +126,7 @@ export default function Walls({ walls, openings, view, pickRef }: { walls: Wall[
     }
     for (const r of runs) step(height.current, r.key, goal(r))
     for (const o of opens) if (o.kind === 'door') step(turn.current, wallKey(o), Number(o.open))
+    for (const [k, t0] of shakes.current) { if (performance.now() - t0 < SHAKE_MS) busy = true; else shakes.current.delete(k) }
     moving.current = busy
     write()
   })
@@ -149,13 +156,24 @@ export default function Walls({ walls, openings, view, pickRef }: { walls: Wall[
       for (const o of opens) {
         const r = o.kind === 'door' && o.open && runs.find(it => wallAt([it.w], o))
         if (!r) continue
-        openLeafBox(o, r.w, cut(r), b)
-        test(() => ({ d: o.d, x: o.x, z: o.z }))
+        for (const leaf of openLeafBoxes(o, r.w, cut(r))) { b.copy(leaf); test(() => ({ d: o.d, x: o.x, z: o.z })) }
       }
       return best
     }
     return () => { pickRef.current = null }
   }, [runs, opens, camera, size, pickRef])
+
+  useLayoutEffect(() => {
+    shakeRef.current = e => {
+      const o = openingAt(opens, e)
+      if (!o?.locked) return
+      shakes.current.set(wallKey(o), performance.now())
+      stats.current.shakes++
+      moving.current = true
+      invalidate()
+    }
+    return () => { shakeRef.current = null }
+  }, [opens, invalidate, shakeRef])
 
   if (!runs.length) return null
   return (
@@ -167,12 +185,12 @@ export default function Walls({ walls, openings, view, pickRef }: { walls: Wall[
 
 // o que está sendo puxado ou marcado agora (só o mestre vê)
 export function BuildPreview({ b, walls }: { b: BuildView; walls: Wall[] }) {
-  const tint = (at: WallEdge, kind: OpeningKind, color?: string) => {
-    const w = wallAt(walls, at)
+  const tint = (o: Opening, color: string) => {
+    const w = wallAt(walls, o)
     if (!w) return null
     // numa parede baixa demais mostra a peça na altura mínima, em vermelho
-    const cell = toRuns([{ ...w, ...at, len: 1 }])[0]
-    return openingPieces(0, kind, at.d === 'x' ? at.x : at.z, Math.max(w.h, 1.2)).map((p, i) => <PieceBox key={i} p={p} r={cell} color={color} />)
+    const cell = toRuns([{ ...w, x: o.x, z: o.z, len: 1 }])[0]
+    return openingPieces(0, o, Math.max(w.h, MIN_OPENING_H)).map((p, i) => <PieceBox key={i} p={p} r={cell} color={color} />)
   }
   const last = b.ghost[b.ghost.length - 1]
   return (
@@ -185,8 +203,8 @@ export function BuildPreview({ b, walls }: { b: BuildView; walls: Wall[] }) {
       )}
       {toRuns(b.ghost).map(r => <Bar key={r.key} r={r} color={r.w.color} opacity={0.7} />)}
       {toRuns(b.erase).map(r => <Bar key={r.key} r={r} color="#ff4d3d" opacity={0.55} grow={0.04} />)}
-      {b.erasePieces.map(o => <group key={wallKey(o)}>{tint(o, o.kind, '#ff4d3d')}</group>)}
-      {b.piece && tint(b.piece.at, b.piece.kind, b.piece.ok ? '#f2c14e' : '#ff4d3d')}
+      {b.erasePieces.map(o => <group key={wallKey(o)}>{tint(o, '#ff4d3d')}</group>)}
+      {b.piece && tint(b.piece.o, b.piece.ok ? '#f2c14e' : '#ff4d3d')}
       {last && b.label && (
         <Html position={[last.x + (last.d === 'x' ? last.len / 2 : 0), last.y + last.h + 0.3, last.z + (last.d === 'z' ? last.len / 2 : 0)]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="ruler-label wall-label">{b.label}</div>
@@ -206,8 +224,20 @@ function Bar({ r, color, opacity, grow = 0 }: { r: Run; color: string; opacity: 
   )
 }
 
+// botão em cima da porta trancada que o mestre acabou de clicar
+export function UnlockTip({ o, walls, onUnlock }: { o: Opening; walls: Wall[]; onUnlock: () => void }) {
+  const w = wallAt(walls, o), half = o.wide ? 1 : 0.5
+  if (!w) return null
+  return (
+    <Html position={[o.x + (o.d === 'x' ? half : 0), w.y + w.h + 0.25, o.z + (o.d === 'z' ? half : 0)]} center zIndexRange={[30, 25]}>
+      {/* o clique não pode chegar na mesa, que está embaixo */}
+      <button className="btn sm unlock-door" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={onUnlock}>Destrancar</button>
+    </Html>
+  )
+}
+
 // uma caixa da peça em prévia: por cima de tudo, porque ela aparece dentro da parede ainda inteira
-function PieceBox({ p, r, color = p.color }: { p: Piece; r: Run; color?: string }) {
+function PieceBox({ p, r, color }: { p: Piece; r: Run; color: string }) {
   const matrix = useMemo(() => pieceMatrix(p, r, 99, 0, new THREE.Matrix4()), [p, r])
   return (
     <mesh geometry={box} raycast={noRay} matrixAutoUpdate={false} matrix={matrix} renderOrder={11}>

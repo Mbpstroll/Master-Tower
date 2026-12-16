@@ -123,9 +123,11 @@ export function applyAction(s: TableState, a: Action): TableState {
       return s.walls.length ? { ...s, walls: [], openings: [] } : s
     case 'putOpening':
     case 'moveOpening':
-    case 'setDoor': {
-      const openings = a.type === 'putOpening' ? putOpening(s.walls, s.openings, a.at, a.kind)
-        : a.type === 'moveOpening' ? moveOpening(s.walls, s.openings, a.from, a.to) : setDoor(s.openings, a.at, a.open)
+    case 'setDoor':
+    case 'unlockDoor': {
+      const openings = a.type === 'putOpening' ? putOpening(s.walls, s.openings, a.at, a.kind, a.look, a.over)
+        : a.type === 'moveOpening' ? moveOpening(s.walls, s.openings, a.from, a.to)
+        : setDoor(s.openings, a.at, a.type === 'setDoor' ? { open: a.open } : { locked: false })
       return openings === s.openings ? s : { ...s, openings }
     }
     case 'music': {

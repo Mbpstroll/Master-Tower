@@ -1,6 +1,6 @@
 // Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
 // e das mensagens que passam pela sala entre mestre e jogadores.
-import type { Action, AreaShape, CombatOp, DrawAction, MusicOp, Pos, Role, TableState, TokenPatch, DieSides } from '../table/types'
+import type { Action, AreaShape, CombatOp, DrawAction, MusicOp, Pos, Role, TableState, TokenPatch, DieSides, WallEdge } from '../table/types'
 import type { SheetOp } from '../sheet/types'
 
 // ---- presença (o que cada pessoa anuncia sobre si) ----
@@ -121,8 +121,9 @@ export interface WireMessages {
   // passageiras (B-27, B-31): não mudam a mesa e não ficam salvas
   ping: Pos // qualquer um -> todos: sinal pulsando num ponto
   look: { p: [number, number, number]; t: [number, number, number] } // mestre -> todos: câmera (posição e alvo)
+  knock: WallEdge // qualquer um -> todos: tentou abrir a porta trancada que está ali (B-55); ela treme
 }
-export type FxTopic = 'ping' | 'look'
+export type FxTopic = 'ping' | 'look' | 'knock'
 export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music' | 'turn'
 
 // o que fica salvo no banco em 'mesas/<código>'

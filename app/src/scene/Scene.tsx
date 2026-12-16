@@ -11,7 +11,7 @@ import Labels, { type LabelRefs } from './Labels'
 import { groundAt, type MapRef } from './ground'
 import { AreaMesh, Ping, Ruler, StrokeLine, type PingView, type RulerView } from './Fx'
 import type { AreaView, StrokeView } from './Fx'
-import Walls, { BuildPreview, type BuildView, type WallPickRef, type WallView } from './Walls'
+import Walls, { BuildPreview, UnlockTip, type BuildView, type ShakeRef, type WallPickRef, type WallView } from './Walls'
 import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
@@ -74,6 +74,9 @@ interface Props {
   openings: Opening[] // portas e janelas delas
   wallView: WallView
   wallPickRef: WallPickRef
+  shakeRef: ShakeRef // porta trancada que alguém tentou abrir (B-55)
+  lockTip: Opening | null // porta trancada que o mestre clicou: mostra o "Destrancar"
+  onUnlock: () => void
   build: BuildView | null // o que a ferramenta Construir está mostrando
   interactive: boolean // false fora de Selecionar: tokens e objetos travados
   camLeft: boolean // true só na ferramenta Mover: botão esquerdo arrasta a câmera
@@ -90,7 +93,7 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, walls, openings, wallView, wallPickRef, build }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
   const mapRef = useRef<THREE.Group>(null)
   // reassenta tokens e objetos na superfície do mapa (só o mestre, depois de carregar ou mudar escala)
   const resettle = useCallback(() => {
@@ -184,7 +187,8 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
           onSelect={shift => onPick({ type: 'token', id: t.id }, shift)}
           {...dragOf('t', t.id)} />
       ))}
-      <Walls walls={walls} openings={openings} view={wallView} pickRef={wallPickRef} />
+      <Walls walls={walls} openings={openings} view={wallView} pickRef={wallPickRef} shakeRef={shakeRef} />
+      {lockTip && <UnlockTip o={lockTip} walls={walls} onUnlock={onUnlock} />}
       {build && <BuildPreview b={build} walls={walls} />}
       <Labels tokens={tokens} labelRefs={labelRefs} />
       {areas.map(a => <AreaMesh key={a.key} a={a} />)}

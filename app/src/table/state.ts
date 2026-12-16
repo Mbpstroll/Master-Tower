@@ -1,5 +1,6 @@
 // Formato do estado da mesa e a mesa inicial de exemplo.
 // O estado é um objeto JSON simples: o mestre guarda, salva e distribui pros jogadores.
+import { PLAIN } from './openings'
 import { DEFAULT_SYSTEM, isSystemId, type SystemId } from '../system'
 import type { AssetRef, TableAsset, TableState, Token, TokenInit, TokenKind } from './types'
 
@@ -66,7 +67,7 @@ export function normalizeState(s: TableState): TableState {
     strokes: Array.isArray(s.strokes) ? s.strokes.map(st => (typeof st.by === 'string' ? st : { ...st, by: '' })) : [], // mesa salva antes do B-28
     areas: Array.isArray(s.areas) ? s.areas : [],
     walls: Array.isArray(s.walls) ? s.walls : [], // mesa salva antes do B-35
-    openings: Array.isArray(s.openings) ? s.openings : [], // mesa salva antes das portas e janelas
+    openings: Array.isArray(s.openings) ? s.openings.map(o => ({ ...PLAIN, ...o })) : [], // mesa salva antes das portas e janelas, ou das variações (B-55)
     music: s.music ?? null, // mesa salva antes do B-04
     combat: s.combat ?? null, // mesa salva antes do B-16
     tokens: s.tokens.map(t => (t.kind === 'player' || t.kind === 'enemy' ? t : { ...t, kind: 'player' })),

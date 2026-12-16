@@ -317,9 +317,13 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
   await host.mouse.move(cx - 200, cy + 240); await host.mouse.down(); await host.mouse.move(cx + 100, cy + 240, { steps: 6 }); await host.mouse.up()
   const wn = await until(async () => (await n(host, 'data-walls')) > 0) ? await n(host, 'data-walls') : -1
   check('direta: parede chega em todos', await until(async () => (await n(A.page, 'data-walls')) === wn && (await n(B.page, 'data-walls')) === wn), `${wn} quadrados`)
-  await host.locator('[data-mode="door"]').click()
+  await host.locator('[data-mode="door"]').click(); await host.locator('.build-opts .lock').click()
   await host.mouse.click(cx - 50, cy + 225)
   check('direta: porta chega em todos', await until(async () => (await n(A.page, 'data-openings')) === 1 && (await n(B.page, 'data-openings')) === 1))
+  // tentar abrir a trancada (B-55): um jogador tenta, o mestre e o outro jogador veem tremer
+  const shakes = (p: typeof host) => p.evaluate(() => (globalThis as unknown as { __mesaWalls: { shakes: number } }).__mesaWalls.shakes)
+  await A.page.evaluate(() => { const g = (globalThis as unknown as { __mesaNet: { state: { openings: { d: string; x: number; z: number }[] }; emit: (t: string, d: unknown) => void } }).__mesaNet, o = g.state.openings[0]; g.emit('knock', { d: o.d, x: o.x, z: o.z }) })
+  check('direta: porta trancada treme pra todos', await until(async () => (await shakes(host)) === 1 && (await shakes(B.page)) === 1), `${await shakes(host)} ${await shakes(B.page)}`)
   await host.locator('[data-mode="erase"]').click(); await host.locator('.clear-walls').click(); await host.locator('.clear-walls-yes').click()
   check('direta: limpar paredes chega em todos', await until(async () => (await n(A.page, 'data-walls')) === 0 && (await n(B.page, 'data-walls')) === 0))
   await host.keyboard.press('v')

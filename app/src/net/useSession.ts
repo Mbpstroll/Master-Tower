@@ -20,6 +20,7 @@
 //   'act'   mestre -> todos    { rev, a }             ação aplicada, que gerou a versão rev (B-44)
 //   'st'    mestre -> todos    { rev, i, n, part }    estado em pedaços (limite de 4 KB por mensagem)
 //   'ping'  qualquer um -> todos { x, y, z }        sinal pulsando (B-27), passageiro
+//   'knock' qualquer um -> todos { d, x, z }        tentou abrir porta trancada (B-55): ela treme, passageiro
 //   'look'  mestre -> todos    { p, t }             "olhem pra cá": câmera do mestre (B-31), passageiro
 // Presença: { nick, role, joinedAt, color, drag, ruler } (drag e ruler = ao vivo, só visual)
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -28,11 +29,11 @@ import { applyAction } from '../table/actions'
 import { cleanAction, parseState } from '../table/validate'
 import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
-import type { Action, Pos, Role, TableState } from '../table/types'
+import type { Action, Pos, Role, TableState, WallEdge } from '../table/types'
 import type { SystemId } from '../system'
 import type { AreaDraft, DocRef, DragPresence, Peer, Room, RulerPresence, Runtime, WireMessages } from './types'
 import { ID_PREFIX, webrtcRuntime } from './webrtc'
-import { colorOf, LookSchema, PING_GAP, PingSchema, personColor } from './fx'
+import { colorOf, KNOCK_GAP, KnockSchema, LookSchema, PING_GAP, PingSchema, personColor } from './fx'
 import { ActSchema, fromWire, PLAYER_TOPICS, StateChunkSchema, toWire } from './wire'
 import { answerClock, askClock } from './clock'
 import { netStats } from './stats'
@@ -370,6 +371,23 @@ export function useSession(baseRt: Runtime) {
       fn(p.data, colorOf(room.peers().find(x => x.peer === msg.peer)?.presence))
     })
   }, [])
+  // tentou abrir uma porta trancada (B-55): mesma ideia do ping. Quem recebe confere se tem porta trancada ali
+  const knock = useCallback((e: WallEdge) => {
+    const msg: WireMessages['knock'] = { d: e.d, x: e.x, z: e.z }
+    roomRef.current?.emit('knock', msg).catch(() => {})
+  }, [])
+  const onKnock = useCallback((fn: (e: WallEdge) => void) => {
+    const room = roomRef.current
+    if (!room) return () => {}
+    const last: Record<string, number> = {}
+    return room.on('knock', msg => {
+      if (msg.isMe && msg.sameTab) return
+      const now = Date.now(), e = KnockSchema.safeParse(msg.data)
+      if (!e.success || now - (last[msg.peer] || 0) < KNOCK_GAP) return
+      last[msg.peer] = now
+      fn(e.data)
+    })
+  }, [])
   // câmera do mestre: o jogador só aceita se vier do mestre
   // (conexão direta: a própria conexão do mestre; página do Claude: quem está na sala como mestre)
   const onLook = useCallback((fn: (l: WireMessages['look']) => void) => {
@@ -390,7 +408,7 @@ export function useSession(baseRt: Runtime) {
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
-    setRuler, setSketch, ping, look, onPing, onLook, myColor, hostNow,
+    setRuler, setSketch, ping, look, knock, onPing, onLook, onKnock, myColor, hostNow,
   }
 }
 

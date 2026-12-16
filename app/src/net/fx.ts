@@ -26,6 +26,9 @@ export const colorOf = (presence: { color?: unknown; nick?: unknown } | undefine
 const PosSchema = z.object({ x: coord, y: coord, z: coord })
 export const PingSchema = PosSchema
 export const LookSchema = z.object({ p: z.tuple([coord, coord, coord]), t: z.tuple([coord, coord, coord]) })
+// tentar abrir porta trancada (B-55): o quadrado da porta
+export const KnockSchema = z.object({ d: z.enum(['x', 'z']), x: z.number().int(), z: z.number().int() })
+export const KNOCK_GAP = 500 // de uma mesma pessoa, no máximo uma tentativa nesse intervalo
 const RulerSchema = z.object({ a: PosSchema, b: PosSchema })
 
 export function cleanRuler(r: unknown): RulerPresence | null {

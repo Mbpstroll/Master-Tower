@@ -98,9 +98,11 @@ export interface WallEdge { d: 'x' | 'z'; x: number; z: number } // 1 quadrado d
 export interface WallSpan extends WallEdge { len: number }
 // y = altura do chão onde foi desenhada; h = altura da parede (ver table/walls.ts)
 export interface Wall extends WallSpan { y: number; h: number; color: string }
-// porta ou janela num quadrado de parede (ver table/openings.ts); open só vale pra porta
+// variação da porta (B-55): dupla (2 quadrados), de metal, cor da folha e trancada
+export interface DoorLook { wide: boolean; metal: boolean; color: string; locked: boolean }
+// porta ou janela num quadrado de parede (ver table/openings.ts); open e o DoorLook só valem pra porta
 export type OpeningKind = 'door' | 'window'
-export interface Opening extends WallEdge { kind: OpeningKind; open: boolean }
+export interface Opening extends WallEdge, DoorLook { kind: OpeningKind; open: boolean }
 
 // música (B-04): uma faixa por vez, igual pra todos. Quem está ouvindo calcula onde a faixa deveria
 // estar agora: pos + (hora do mestre agora - at), se estiver tocando. Quando acaba, para (a não ser com loop).
@@ -206,9 +208,10 @@ export type Action =
   | { type: 'removeArea'; id: string }
   | { type: 'addWalls'; walls: Wall[] } // só o mestre: põe, ou troca cor e altura de quem já está lá
   | { type: 'eraseWalls'; spans: WallSpan[]; openings: WallEdge[] } // só o mestre: paredes e peças apagadas no mesmo arrasto
-  | { type: 'putOpening'; at: WallEdge; kind: OpeningKind } // só o mestre
+  | { type: 'putOpening'; at: WallEdge; kind: OpeningKind; look: DoorLook; over: WallEdge | null } // só o mestre; over = a peça que está ali e vai ser trocada
   | { type: 'moveOpening'; from: WallEdge; to: WallEdge } // só o mestre
   | { type: 'setDoor'; at: WallEdge; open: boolean } // só o mestre
+  | { type: 'unlockDoor'; at: WallEdge } // só o mestre
   | { type: 'clearWalls' } // só o mestre
   | SayAction
   | MusicAction
