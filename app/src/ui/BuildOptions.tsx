@@ -24,11 +24,11 @@ export default function BuildOptions({ mode, setMode, look, setLook, color, setC
   const [asking, setAsking] = useState(false) // "Limpar paredes" pede confirmação aqui mesmo
   return (
     <div className="tool-opts build-opts" role="toolbar" aria-label="Opções de construir">
-      {MODES.map(([m, label]) => (
+      <div className="opt-row">{MODES.map(([m, label]) => (
         <button key={m} className={`opt ${mode === m ? 'on' : ''}`} data-mode={m} aria-pressed={mode === m} onClick={() => { setMode(m); setAsking(false) }}>{label}</button>
-      ))}
+      ))}</div>
       {mode === 'wall' && (
-        <>
+        <div className="opt-row">
           <Colors what="parede" list={WALL_COLORS} color={color} setColor={setColor} />
           <label className="opt-group wall-height">Altura
             {/* solta o foco no fim, senão os atalhos da mesa ficam parados */}
@@ -36,23 +36,23 @@ export default function BuildOptions({ mode, setMode, look, setLook, color, setC
               onChange={e => setHeight(Number(e.target.value))} onPointerUp={e => e.currentTarget.blur()} />
             <b>{wallHeightText(height)}</b>
           </label>
-        </>
+        </div>
       )}
       {mode === 'door' && (
-        <>
+        <div className="opt-row">
           <Pair name="size" options={['Simples', 'Dupla']} second={look.wide} set={wide => setLook({ wide })} />
           <Pair name="material" options={['Madeira', 'Metal']} second={look.metal} set={metal => setLook({ metal })} />
           <Colors what="porta" list={DOOR_COLORS} color={look.color} setColor={c => setLook({ color: c })} />
           <span className="opt-group"><button className={`opt lock ${look.locked ? 'on' : ''}`} aria-pressed={look.locked} onClick={() => setLook({ locked: !look.locked })}>Trancada</button></span>
-        </>
+        </div>
       )}
-      {mode === 'erase' && <span className="opt-group">
+      {mode === 'erase' && <div className="opt-row">
         {asking && hasWalls
           ? <>Tirar todas?
             <button className="opt sm clear-walls-yes" onClick={() => { onClear(); setAsking(false) }}>Sim</button>
             <button className="opt sm" onClick={() => setAsking(false)}>Não</button></>
           : <button className="opt clear-walls" disabled={!hasWalls} onClick={() => setAsking(true)}>Limpar paredes</button>}
-      </span>}
+      </div>}
     </div>
   )
 }
