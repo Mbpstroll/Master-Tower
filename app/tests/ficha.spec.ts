@@ -1,7 +1,7 @@
 // Testes da ficha (B-02, entrega a): regras puras da ficha e a ficha em mestre + jogador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, openSheet, OUT, readResult, results, savedSheet, savedState, synced, typeInto, until } from './helpers'
+import { check, openPair, openSheet, OUT, readResult, results, rollDice, samePoint, savedSheet, savedState, savedTokens, steady, synced, tagPos, textOf, typeInto, until, dragToken } from './helpers'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
 import { cleanAction } from '../src/table/validate'
@@ -348,6 +348,122 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   check('volta pra lista', (await player.locator('.sheet-sortable.columns').count()) === 1)
   await player.keyboard.press('Escape')
   await player.screenshot({ path: path.join(OUT, 'token_barra_extra.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('ficha flutuante (B-59): mesa continua funcionando com ela aberta', async ({ browser }) => {
+  test.setTimeout(300_000)
+  const { ctx, host, player, errors } = await openPair(browser, { bigSheet: false })
+  const sheet = host.locator('.sheet')
+  const boxOf = async () => (await sheet.boundingBox())!
+  const loop = () => host.locator('.stage').getAttribute('data-calm')
+  await openSheet(host, 'Kira')
+  const b0 = await boxOf()
+  check('abre menor, inteira na tela e sem cobrir o meio da mesa nem o chat', b0.width === 520 && b0.x >= 0 && b0.y + b0.height <= 800 && b0.x + b0.width < 640, JSON.stringify(b0))
+  check('sem fundo escuro por cima da mesa', (await host.locator('.sheet-backdrop').count()) === 0)
+  await host.screenshot({ path: path.join(OUT, 'ficha_flutuante.png') })
+
+  // cada página cabe na largura da janela, sem rolagem pro lado
+  const fits = () => host.locator('.sheet-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1)
+  for (const t of ['Combate', 'Inventário', 'Anotações', 'Personagem']) {
+    await host.click(`.sheet-tab:has-text("${t}")`)
+    if (t === 'Combate') { await host.locator('button:has-text("+ Arma")').click(); await host.locator('button:has-text("+ Habilidade")').click(); await until(async () => (await host.locator('.sheet-card.skill').count()) === 1) }
+    if (t === 'Inventário') { await host.locator('button:has-text("+ Item")').click(); await until(async () => (await host.locator('.sheet-sortable li').count()) === 1) }
+    check(`${t}: cabe na janela pequena`, await fits())
+    await host.screenshot({ path: path.join(OUT, `ficha_flutuante_${t}.png`) })
+  }
+
+  // ---- a cena descansa só com o mouse na ficha ----
+  await host.mouse.move(b0.x + 200, b0.y + 300)
+  check('mouse na ficha: a cena descansa', await until(async () => (await loop()) === '1'))
+  await host.mouse.move(760, 700)
+  check('mouse na mesa: a cena volta ao normal', await until(async () => (await loop()) === '0'))
+
+  // ---- mover token e clicar na mesa com a ficha aberta ----
+  await host.locator('.panel.right .x').click() // o painel do token cobre parte da mesa nesta largura
+  const name = 'Thalos'
+  const at0 = (await savedTokens(host)).find(t => t.name === name)!
+  await dragToken(host, name, { dx: 5, dy: 8 })
+  check('mestre move token com a ficha aberta', await until(async () => { const t = (await savedTokens(host)).find(t => t.name === name)!; return t.x !== at0.x || t.z !== at0.z }), name)
+  await synced(host, player)
+  check('jogador vê o token no lugar novo', await until(async () => samePoint(await tagPos(host, name), await tagPos(player, name))))
+  check('mexer na mesa não fecha a ficha', (await sheet.count()) === 1)
+  await rollDice(host.locator('.panel.chat'), 20)
+  check('dados do chat rolam com a ficha aberta', await until(async () => (await host.locator('.panel.chat li.entry').count()) === 1))
+
+  // ---- teclado ----
+  await host.mouse.click(760, 740)
+  await host.keyboard.press('r')
+  check('atalho da mesa funciona com a ficha aberta (R = Régua)', await until(async () => (await host.locator('.app.tool-ruler').count()) === 1))
+  await host.mouse.move(700, 560); await host.mouse.down(); await host.mouse.move(800, 600, { steps: 4 })
+  await until(async () => (await host.locator('.stage').getAttribute('data-rulers')) === '1')
+  await host.keyboard.press('Escape')
+  check('Esc no meio da régua cancela a régua e deixa a ficha', await until(async () => (await host.locator('.stage').getAttribute('data-rulers')) === '0') && (await sheet.count()) === 1)
+  await host.mouse.up()
+  await host.keyboard.press('v')
+  const n0 = (await savedTokens(host)).length
+  const [tx, ty] = await tagPos(host, name)
+  await host.mouse.click(tx + 52, ty + 100)
+  await host.waitForSelector('.panel.right')
+  await host.locator('.sheet-tab', { hasText: 'Combate' }).click()
+  await host.keyboard.press('Delete'); await host.keyboard.press('r')
+  await host.mouse.move(760, 740) // só tirar o mouse não basta: o foco continua na ficha
+  await host.keyboard.press('Delete')
+  await host.waitForTimeout(600) // fixa de propósito: prova que nada foi apagado
+  check('Delete e atalhos usando a ficha não mexem na mesa', (await savedTokens(host)).length === n0 && (await host.locator('.app.tool-select').count()) === 1)
+
+  // ---- arrastar, redimensionar e lembrar ----
+  const drag = async (from: [number, number], dx: number, dy: number) => { await host.mouse.move(...from); await host.mouse.down(); await host.mouse.move(from[0] + dx, from[1] + dy, { steps: 6 }); await host.mouse.up() }
+  const a = await boxOf()
+  await drag([a.x + 220, a.y + 14], 120, 30)
+  const m = await boxOf()
+  check('arrastar pelo topo leva a janela', Math.abs(m.x - a.x - 120) < 2 && Math.abs(m.y - a.y - 30) < 2 && m.width === a.width, JSON.stringify(m))
+  await drag([m.x + m.width - 6, m.y + m.height - 6], 100, -150)
+  const z = await boxOf()
+  check('puxar o canto muda o tamanho', Math.abs(z.width - m.width - 100) < 2 && Math.abs(z.height - m.height + 150) < 2 && z.x === m.x, JSON.stringify(z))
+  await drag([z.x + 220, z.y + 14], -900, -900)
+  const c = await boxOf()
+  check('não sai da tela', c.x === 0 && c.y === 0)
+  await drag([c.x + c.width - 6, c.y + c.height - 6], -600, -600)
+  const s = await boxOf()
+  check('tem tamanho mínimo', s.width === 380 && s.height === 300)
+  for (const t of ['Personagem', 'Combate', 'Inventário', 'Anotações']) { await host.click(`.sheet-tab:has-text("${t}")`); check(`${t}: cabe no tamanho mínimo`, await fits()) }
+  await host.screenshot({ path: path.join(OUT, 'ficha_flutuante_minima.png') })
+  await drag([s.x + 220, s.y + 14], 300, 200)
+  const last = await boxOf()
+  await host.click('[aria-label="Fechar ficha"]')
+  check('× fecha', (await sheet.count()) === 0)
+  await host.reload()
+  await host.click('text=Retomar mesa')
+  await host.waitForSelector('.tag', { timeout: 20000 })
+  await steady(host, 'Kira')
+  await openSheet(host, 'Kira')
+  check('lugar e tamanho lembrados depois de recarregar', JSON.stringify(await boxOf()) === JSON.stringify(last), JSON.stringify(last))
+  await host.setViewportSize({ width: 900, height: 420 })
+  check('tela menor: a janela continua inteira dentro dela', await until(async () => { const b = await boxOf(); return b.x + b.width <= 900 && b.y + b.height <= 420 }))
+  await host.setViewportSize({ width: 390, height: 800 })
+  check('no celular ocupa a tela toda, sem canto de redimensionar', await until(async () => { const b = await boxOf(); return b.x === 0 && b.y === 0 && b.width === 390 && b.height === 800 }) && (await host.locator('.sheet-resize').count()) === 0)
+  await host.setViewportSize({ width: 1280, height: 800 })
+  check('voltando pro desktop, volta pro lugar dela', await until(async () => JSON.stringify(await boxOf()) === JSON.stringify(last)))
+
+  // ---- trocar de ficha sem perder o que estava sendo digitado ----
+  await host.click('.sheet-tab:has-text("Anotações")')
+  await host.locator('[aria-label="Anotações"]').fill('da Kira')
+  await host.locator('.panel.right .x').click()
+  await host.locator('[aria-label="Fechar ficha"]').click()
+  await openSheet(host, 'Aria')
+  check('abre a ficha do outro token', (await sheet.getAttribute('aria-label')) === 'Ficha de Aria')
+  const kira = (await savedTokens(host)).find(t => t.name === 'Kira')!
+  check('o texto da primeira ficha foi salvo nela', await until(async () => ((await savedSheet(host, kira.id)) as { notes?: string }).notes === 'da Kira'))
+
+  // sem mestre na mesa ninguém sorteia: a seleção de dados fica (B-58)
+  await host.locator('[aria-label="Fechar ficha"]').click()
+  await host.click('text=Sair da mesa')
+  await until(async () => (await player.locator('.people li').count()) === 1, 20000)
+  await rollDice(player.locator('.panel.chat'), 6)
+  await player.waitForTimeout(500) // fixa de propósito: prova que a seleção não some
+  check('sem mestre, os dados escolhidos ficam (B-58)', (await textOf(player.locator('.pool'))) === '1d6')
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

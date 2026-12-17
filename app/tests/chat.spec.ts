@@ -1,7 +1,7 @@
 // Testes do chat: dados 3D (B-17), mensagens (B-22) e rolagens no chat. Modo local: mestre e jogador em abas do mesmo navegador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, OUT, readResult, results, tagPos, until, textOf } from './helpers'
+import { check, openPair, OUT, readResult, results, rollDice, tagPos, until, textOf } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -94,7 +94,7 @@ test('dados 3D (B-17)', async ({ browser }) => {
   await player.evaluate(() => { (globalThis as { __mesaDiceFreeze?: boolean }).__mesaDiceFreeze = true })
   const n0 = await chat.locator('li.entry').count()
   await armChatTimer(player)
-  await chat.locator("button:has-text('Rolar')").click()
+  await rollDice(chat, 20)
   await player.waitForTimeout(4800) // fixa de propósito: o teste é sobre o que acontece depois de 4 s rolando
   check('rolando há mais de 4 s: o chat não diz que o mestre sumiu', !(await chat.locator('.composer').innerText()).includes('não respondeu'))
   await player.waitForFunction(n => document.querySelectorAll('.panel.chat li.entry').length > n, n0, { timeout: 10000 }).catch(() => {})
@@ -107,7 +107,7 @@ test('dados 3D (B-17)', async ({ browser }) => {
   // desligado: o resultado sai na hora e nenhum dado aparece (só pra quem desligou)
   await player.locator('.dice3d-toggle').uncheck()
   const n1 = await chat.locator('li.entry').count()
-  await hc.locator("button:has-text('Rolar')").click()
+  await rollDice(hc, 6)
   await player.waitForFunction(n => document.querySelectorAll('.panel.chat li.entry').length > n, n1, { timeout: 3000 }).catch(() => {})
   check('desligado: resultado no chat na hora', (await chat.locator('li.entry').count()) === n1 + 1)
   check('desligado: nenhum dado na tela de quem desligou', (await player.locator('.dice3d canvas').count()) === 0)
@@ -252,6 +252,7 @@ test('dados no chat', async ({ browser }) => {
   for (let i = 0; i < 3; i++) await chat.locator('[aria-label="Aumentar bônus"]').click()
   check('fórmula montada', (await chat.locator('.pool').innerText()) === '2d6 + 1d20 + 3')
   await chat.locator("button:has-text('Rolar')").click()
+  check('depois de rolar, dados e bônus voltam pro zero (B-58)', await until(async () => (await textOf(chat.locator('.pool'))) === 'Escolha os dados') && (await chat.locator('[aria-label="Bônus"]').inputValue()) === '0' && await chat.locator("button:has-text('Rolar')").isDisabled())
   await host.waitForSelector('.panel.chat li.entry[data-values]')
   await player.waitForSelector('.panel.chat li.entry[data-values]')
   const rh = await readResult(host), rp = await readResult(player)
@@ -265,8 +266,8 @@ test('dados no chat', async ({ browser }) => {
   check('rolagem mais nova aberta com cada dado', bk === 3, `${bk} dados`)
 
   const hc = host.locator('.panel.chat')
-  await hc.locator('[aria-label="Adicionar d4"]').click()
-  await hc.locator("button:has-text('Rolar')").click()
+  await chat.locator('[aria-label="Adicionar d6"]').click()
+  await rollDice(hc, 4)
   await chat.locator("button:has-text('Rolar')").click()
   await until(async () => (await host.locator('.panel.chat li.entry').count()) === 3 && (await player.locator('.panel.chat li.entry').count()) === 3)
   const nh = await host.locator('.panel.chat li.entry').count(), np = await player.locator('.panel.chat li.entry').count()
@@ -278,7 +279,7 @@ test('dados no chat', async ({ browser }) => {
 
   // chat fechado: botão com contador de não lidas
   await player.locator('[aria-label="Fechar chat"]').click()
-  await hc.locator("button:has-text('Rolar')").click()
+  await rollDice(hc, 4)
   await until(async () => (await player.locator('.chat-fab .badge').count()) === 1)
   const badge = (await player.locator('.chat-fab .badge').count()) ? await player.locator('.chat-fab .badge').innerText() : '0'
   check('chat fechado mostra rolagem não lida', badge === '1', badge)
@@ -286,8 +287,15 @@ test('dados no chat', async ({ browser }) => {
 
   // passa do limite de 150 entradas (B-22: rolagens e mensagens juntas). Clique direto no botão: o clique de verdade
   // já foi testado acima, e muitos cliques do Playwright com a cena 3D desenhando por software levam minutos
-  const rollBtn = hc.locator("button:has-text('Rolar')")
-  for (let i = 0; i < 150; i++) await rollBtn.evaluate(el => (el as HTMLButtonElement).click())
+  // (tudo dentro da página: ir e voltar 300 vezes do teste estourava o tempo, B-52)
+  await hc.evaluate(async el => {
+    const next = () => new Promise(r => setTimeout(r)) // dá tempo do React aplicar o clique anterior
+    const btn = (text: string) => [...el.querySelectorAll('button')].find(b => b.textContent === text)!
+    for (let i = 0; i < 150; i++) {
+      el.querySelector<HTMLButtonElement>('[aria-label="Adicionar d4"]')!.click(); await next()
+      btn('Rolar').click(); await next()
+    }
+  })
   await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry').length >= 150, undefined, { timeout: 30_000 }).catch(() => {})
   await host.waitForTimeout(1000) // fixa de propósito: dá tempo de uma entrada a mais aparecer, se o limite falhasse
   const n = await host.locator('.panel.chat li.entry').count()

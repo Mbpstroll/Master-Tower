@@ -133,7 +133,7 @@ export default function ChatPanel({ log = [], rolling, dispatch, hostHere, open,
       </div>
       {tab === 'chat'
         ? <MessageComposer onSay={onSay} onRoll={onRoll} status={status} />
-        : <DiceComposer onRoll={onRoll} status={status} />}
+        : <DiceComposer onRoll={onRoll} status={status} hostHere={hostHere} />}
     </aside>
   )
 }

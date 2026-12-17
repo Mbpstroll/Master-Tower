@@ -53,7 +53,12 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, f
     return center ? { x: cellCenter(p.x), y: p.y, z: cellCenter(p.z) } : p
   }
 
+  // botão apertado na mesa (arrasto em andamento, mesmo que o mouse saia dela)
+  const pressedRef = useRef(false)
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    pressedRef.current = true
+    const off = () => { pressedRef.current = false; window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off) }
+    window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off)
     const onItem = pointerHit.current
     pointerHit.current = false
     if ((tool === 'ruler' || tool === 'ping') && mouseLeft(e)) {
@@ -163,5 +168,5 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, f
 
   const onCancel = () => { setBox(null); draw.cancel(); build.cancel(); fogTool.cancel(); if (rp.ruler.active()) rp.ruler.end() }
 
-  return { stageRef, box, onDown, onMove, onUp, onCancel }
+  return { stageRef, box, pressed: () => pressedRef.current, onDown, onMove, onUp, onCancel }
 }

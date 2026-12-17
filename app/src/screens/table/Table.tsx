@@ -2,6 +2,7 @@
 // Toda mudança na mesa sai daqui como uma ação: session.dispatch({ type, ... }).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Canvas } from '@react-three/fiber'
+import CalmTick from '../../scene/CalmTick'
 import Scene, { type ControlsRef, type GroundFn } from '../../scene/Scene'
 import { selKey, type GroundPickRef, type Moving, type Picked, type ProjectRef } from '../../scene/selection'
 import { useRulerPing } from './useRulerPing'
@@ -65,6 +66,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const [picked, setPicked] = useState<Picked[]>([])
   const [newTok, setNewTok] = useState(false) // formulário de "+ Token" aberto
   const [sheetFor, setSheetFor] = useState<string | null>(null) // id do token com a ficha aberta
+  const [sheetHover, setSheetHover] = useState(false) // mouse em cima da ficha
+  const closeSheet = useCallback(() => setSheetFor(null), [])
   const clearSel = useCallback(() => setPicked([]), [])
   // clique num item: seleciona só ele; com Shift, soma ou tira da seleção. Fecha o formulário de "+ Token"
   const pick = useCallback((s: Picked, shift: boolean) => {
@@ -194,6 +197,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   // a ficha fecha sozinha se o token sumir
   const sheetToken = sheetFor ? state?.tokens.find(t => t.id === sheetFor && t.kind === 'player') : null
 
+  // ficha aberta (B-59): com o mouse nela (ou no celular, onde ela cobre tudo) a cena descansa
+  const calm = !!sheetToken && (sheetHover || narrow)
+  const hostHere = peers.some(p => p.presence?.role === 'mestre')
+
   const removeSel = useCallback(() => {
     if (!selected.length || !isHost) return
     for (const it of selected) dispatch({ type: 'remove', kind: it.type, id: it.id })
@@ -203,8 +210,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return
-      // ficha aberta: Esc fecha a ficha e as teclas da mesa ficam paradas
-      if (sheetFor) { if (e.key === 'Escape') setSheetFor(null); return }
+      // Esc fecha a ficha, a não ser no meio de um arrasto na mesa (aí ele cancela o arrasto)
+      if (sheetToken && !(e.key === 'Escape' && stage.pressed())) {
+        if (e.key === 'Escape') { closeSheet(); return }
+        // mexendo na ficha: as teclas da mesa ficam paradas (Delete ali não apaga o token selecionado)
+        if (sheetHover || narrow || document.activeElement?.closest('.sheet')) return
+      }
       // objeto selecionado (mestre): Q/E giram, antes do atalho da Borracha (E)
       if (asset && isHost && selecting && (e.key === 'q' || e.key === 'e')) { dispatch({ type: 'patchAsset', id: asset.id, patch: { rot: (asset.rot || 0) + (e.key === 'q' ? 1 : -1) * Math.PI / 4 } }); return }
       // Área: [ e ] abrem e fecham o cone de 5 em 5
@@ -296,11 +307,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
-      {/* com a ficha aberta a mesa fica por baixo: só redesenha quando algo muda (poupa a placa de vídeo) */}
+      {/* mouse na ficha: a cena só redesenha quando algo muda, mais o ritmo baixo do CalmTick (poupa a placa de vídeo) */}
       <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
-        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-floors={floorCells(floors)} data-fog={fog.on ? fogCells(fog) : 'off'} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''}>
-      <Canvas frameloop={sheetToken ? 'demand' : 'always'} shadows gl={{ stencil: true }} dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
+        data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-floors={floorCells(floors)} data-fog={fog.on ? fogCells(fog) : 'off'} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''} data-calm={calm ? 1 : 0}>
+      <Canvas frameloop={calm ? 'demand' : 'always'} shadows gl={{ stencil: true }} dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
+        {calm && <CalmTick />}
         <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef, lockTip: tipDoor?.locked ? tipDoor : null, onUnlock: () => { if (tipAt) dispatch({ type: 'unlockDoor', at: tipAt }); setTipAt(null) }, groundRef, build: build.view }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
@@ -373,9 +385,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onRemove={removeSel} onClose={clearSel} />
       )}
 
-      <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} open={chatOpen} setOpen={setChatOpen} />
+      <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} open={chatOpen} setOpen={setChatOpen} />
 
-      {sheetToken && <SheetWindow token={sheetToken} state={state} log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={peers.some(p => p.presence?.role === 'mestre')} onClose={() => setSheetFor(null)} />}
+      {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
 
       <div className="dice3d" data-rolling={dice.batches.length} data-hidden={dice.hidden.size} data-shown={dice.shown.join(';')} data-last={dice.last}>
         <DiceOverlay batches={dice.batches} onSettled={dice.onSettled} onDone={dice.onDone} />

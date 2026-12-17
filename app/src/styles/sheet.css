@@ -1,10 +1,13 @@
 /* Ficha do personagem (B-02). Classes começam com .sheet (CSS é global, nada de nome genérico).
    Visual simples por enquanto; o design de verdade fica pra etapa B-07. */
-.sheet-backdrop { position: absolute; inset: 0; z-index: 5; background: rgba(8, 6, 5, 0.62); display: grid; place-items: center; padding: 20px; }
-.sheet { width: min(980px, 100%); height: min(720px, 100%); display: flex; flex-direction: column; background: #1b1612; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); overflow: hidden; }
+/* janela flutuante (B-59): lugar e tamanho vêm do useFloating. Fundo sólido de propósito: desfocar a cena 3D pesa */
+/* container: as páginas se arrumam pela largura da janela, não da tela */
+.sheet { position: absolute; top: 0; left: 0; z-index: 5; container: sheet / inline-size; display: flex; flex-direction: column; background: #1b1612; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); overflow: hidden; }
 
 /* topo: retrato pequeno, nome, sistema, abas */
-.sheet-top { display: flex; align-items: center; gap: 12px; padding: 12px 14px 0 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.sheet-top { display: flex; align-items: center; gap: 12px; padding: 12px 14px 0 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; cursor: grab; touch-action: none; user-select: none; }
+.sheet-top:active { cursor: grabbing; }
+.sheet-resize { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, rgba(242, 193, 78, 0.55) 50%, transparent 58%, transparent 68%, rgba(242, 193, 78, 0.55) 68%, transparent 76%); }
 .sheet-top-text { display: grid; margin-right: auto; padding-bottom: 10px; }
 .sheet-top-text h2 { margin: 0; color: var(--ink); font-size: 20px; }
 .sheet-system { font-size: 12px; color: var(--dim); }
@@ -175,15 +178,21 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 
 .system-pill { color: var(--gold); }
 
-@media (max-width: 760px) {
+/* janela estreita (e celular) */
+@container sheet (max-width: 700px) {
   .sheet-sortable.columns { grid-template-columns: minmax(0, 1fr); }
-  .sheet-backdrop { padding: 0; }
-  .sheet { height: 100%; border-radius: 0; }
   .sheet-tabs { width: 100%; overflow-x: auto; order: 3; }
+  .sheet-trio { grid-template-columns: 1fr 1fr; }
+  .sheet-trio label:first-child { grid-column: 1 / -1; }
+}
+@container sheet (max-width: 460px) {
   .sheet-hero { flex-direction: column; align-items: center; }
   .sheet-identity { width: 100%; }
   .sheet-fields.three { grid-template-columns: 1fr; }
-  .sheet-trio { grid-template-columns: 1fr 1fr; }
-  .sheet-trio label:first-child { grid-column: 1 / -1; }
+  .sheet-tab { padding-inline: 8px; }
+}
+@media (max-width: 760px) {
+  .sheet { width: 100%; height: 100%; border-radius: 0; }
+  .sheet-top { cursor: default; touch-action: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .sheet-sortable li, .sheet-switch .track, .sheet-switch .knob { transition: none; } }
