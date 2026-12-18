@@ -1,6 +1,6 @@
 // Onde a música deveria estar agora (B-04). Puro: recebe a música da mesa, a hora do mestre e a duração
 // que o player daqui descobriu (null enquanto não sabe).
-import type { Music, MusicSrc } from '../table/types'
+import type { Music, MusicSrc } from '../../table/types'
 
 export interface MusicTarget {
   pos: number // segundo da faixa

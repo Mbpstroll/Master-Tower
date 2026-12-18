@@ -1,7 +1,7 @@
 // Botão de visualização das paredes (B-35), como no The Sims: inteiras, baixas de perto (as da frente abaixam quando a câmera chega perto) ou baixas.
 // É de cada pessoa: fica neste navegador e não vai pela rede.
 import { memo } from 'react'
-import type { WallView } from '../scene/Walls'
+import type { WallView } from '../../scene/Walls'
 
 const NAMES: Record<WallView, string> = { up: 'inteiras', cut: 'baixas de perto', down: 'baixas' }
 const NEXT: Record<WallView, WallView> = { up: 'cut', cut: 'down', down: 'up' }

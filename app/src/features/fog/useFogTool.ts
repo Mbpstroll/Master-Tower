@@ -2,10 +2,10 @@
 import { useMemo, useRef, useState } from 'react'
 import { rectText } from '../../table/floors'
 import { MAX_FOG_CELLS, setFogArea } from '../../table/fog'
-import { useCellRect } from './useCellRect'
+import { useCellRect } from '../tools/useCellRect'
 import type { FloorGhost } from '../../scene/Floors'
 import type { GroundPickRef } from '../../scene/selection'
-import type { Tool } from '../../ui/tools'
+import type { Tool } from '../tools/tools'
 import type { Action, Fog } from '../../table/types'
 
 export type FogMode = 'open' | 'cover'

@@ -5,12 +5,12 @@
 import { useRef, useState } from 'react'
 import { cellCenter } from '../../table/grid'
 import { pointerHit, selKey, type GroundPickRef, type Picked, type ProjectRef } from '../../scene/selection'
-import type { Tool } from '../../ui/tools'
+import type { Tool } from './tools'
 import type { Opening, Pos, TableAsset, Token } from '../../table/types'
-import type { useDrawTools } from './useDrawTools'
-import type { useBuildTool } from './useBuildTool'
-import type { useFogTool } from './useFogTool'
-import type { useRulerPing } from './useRulerPing'
+import type { useDrawTools } from '../draw/useDrawTools'
+import type { useBuildTool } from '../build/useBuildTool'
+import type { useFogTool } from '../fog/useFogTool'
+import type { useRulerPing } from '../ruler/useRulerPing'
 
 interface Opts {
   tool: Tool

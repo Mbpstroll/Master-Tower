@@ -1,5 +1,5 @@
-// O que a tela sabe da música tocando neste navegador (B-04): o useMusic (screens/table) monta,
-// o painel (ui/MusicPanel) e o topo mostram.
+// O que a tela sabe da música tocando neste navegador (B-04): o useMusic (nesta pasta) monta,
+// o painel (MusicPanel) e o topo mostram.
 import type { MusicTarget } from './sync'
 
 export type MusicStatus = 'none' | 'loading' | 'playing' | 'paused' | 'ended' | 'blocked' | 'error'

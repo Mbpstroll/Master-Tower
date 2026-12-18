@@ -3,12 +3,12 @@
 // pela hora do mestre) e corrige: pula se estiver mais de 1 s fora, toca ou pausa conforme a mesa.
 // Volume e mudo são só daqui (lembrados no navegador), não vão pela rede.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BLOCKED, type MusicDevice } from '../../music/device'
-import { ytDevice } from '../../music/youtube'
-import { fileDevice } from '../../music/file'
-import { musicTarget, srcKey, type MusicTarget } from '../../music/sync'
+import { BLOCKED, type MusicDevice } from './device'
+import { ytDevice } from './youtube'
+import { fileDevice } from './file'
+import { musicTarget, srcKey, type MusicTarget } from './sync'
 import type { Music } from '../../table/types'
-import type { MusicStatus, MusicView } from '../../music/view'
+import type { MusicStatus, MusicView } from './view'
 
 const DRIFT = 1 // segundos fora antes de pular pro ponto certo
 const read = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d } catch { return d } }

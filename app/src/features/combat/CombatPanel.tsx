@@ -2,11 +2,11 @@
 // Só avisa: ninguém fica travado. O mestre monta, arrasta, digita valores e encerra;
 // qualquer um rola a iniciativa de token de jogador (inimigo só o mestre).
 import { memo, useRef, useState } from 'react'
-import { rid } from '../net/ids'
-import { initiativePlan, sheetFor } from '../table/combat'
-import { formula } from '../table/dice'
-import type { Action, CombatOp, TableState } from '../table/types'
-import { rendered } from '../renders'
+import { rid } from '../../net/ids'
+import { initiativePlan, sheetFor } from '../../table/combat'
+import { formula } from '../../table/dice'
+import type { Action, CombatOp, TableState } from '../../table/types'
+import { rendered } from '../../renders'
 
 interface Props {
   state: TableState

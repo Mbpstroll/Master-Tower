@@ -3,8 +3,8 @@
 // sai quando eles param ou, se a animação travar ou demorar, depois de REVEAL_MS de qualquer jeito.
 // Nada aqui vai pela rede: cada pessoa anima a rolagem que já chegou pela ação 'roll'.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { simulate, specsFor } from '../../scene/dice/simulate'
-import { trayFor, HOLD_MS, type DiceBatch } from '../../scene/dice/tray'
+import { simulate, specsFor } from './simulate'
+import { trayFor, HOLD_MS, type DiceBatch } from './tray'
 import { personColor } from '../../net/fx'
 import type { LogEntry, RollLogEntry } from '../../table/types'
 

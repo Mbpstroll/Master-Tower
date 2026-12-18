@@ -1,7 +1,7 @@
 // Opções da ferramenta ativa, ao lado da barra: formato e ângulo da Área (B-29), "Limpar tudo" na Borracha (B-28, só o mestre).
 import { memo } from 'react'
-import { CONE_PRESETS, SHAPE_NAMES } from '../table/draw'
-import type { AreaShape } from '../table/types'
+import { CONE_PRESETS, SHAPE_NAMES } from '../../table/draw'
+import type { AreaShape } from '../../table/types'
 import type { Tool } from './tools'
 
 interface Props {

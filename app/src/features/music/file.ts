@@ -1,7 +1,7 @@
 // Arquivo de áudio do mestre (B-04), tocado por um elemento <audio> fora da tela.
 import { BLOCKED, type MusicDevice } from './device'
-import { audioUrl } from '../assets/loadAudio'
-import type { AssetRef } from '../table/types'
+import { audioUrl } from '../../assets/loadAudio'
+import type { AssetRef } from '../../table/types'
 
 export function fileDevice(src: AssetRef): MusicDevice {
   const el = new Audio()

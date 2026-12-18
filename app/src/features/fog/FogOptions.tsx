@@ -1,6 +1,6 @@
 // Opções da Névoa (B-30), ao lado da barra: liga e desliga pra mesa inteira, Revelar ou Cobrir, e "Cobrir tudo".
 import { useState } from 'react'
-import type { FogMode } from '../screens/table/useFogTool'
+import type { FogMode } from './useFogTool'
 
 interface Props { on: boolean; setOn: (on: boolean) => void; mode: FogMode; setMode: (m: FogMode) => void; canReset: boolean; onReset: () => void }
 

@@ -1,11 +1,11 @@
 // Opções da ferramenta Construir (B-35), ao lado da barra: Parede, Porta, Janela, Chão (B-54) ou Apagar, cor, altura,
 // variações da porta (B-55) e, no Apagar, o que sai (paredes ou chão) e o "Limpar".
 import { useState } from 'react'
-import { WALL_COLORS, WALL_MAX_H, WALL_MIN_H } from '../table/walls'
-import { DOOR_COLORS } from '../table/openings'
-import { FLOOR_COLORS, FLOOR_MAX_H, FLOOR_STEP, floorHeightText } from '../table/floors'
-import type { DoorLook } from '../table/types'
-import { wallHeightText, type BuildMode, type EraseWhat } from '../screens/table/useBuildTool'
+import { WALL_COLORS, WALL_MAX_H, WALL_MIN_H } from '../../table/walls'
+import { DOOR_COLORS } from '../../table/openings'
+import { FLOOR_COLORS, FLOOR_MAX_H, FLOOR_STEP, floorHeightText } from '../../table/floors'
+import type { DoorLook } from '../../table/types'
+import { wallHeightText, type BuildMode, type EraseWhat } from './useBuildTool'
 
 const MODES: [BuildMode, string][] = [['wall', 'Parede'], ['door', 'Porta'], ['window', 'Janela'], ['floor', 'Chão'], ['erase', 'Apagar']]
 

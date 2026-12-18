@@ -1,11 +1,11 @@
 // Seção "Música" do painel da esquerda (B-04): o que está tocando, controles, link do YouTube,
 // arquivo de áudio (só o mestre) e o volume desta pessoa.
 import { memo, useEffect, useRef, useState } from 'react'
-import FileButton from './FileButton'
-import { fmtTime, srcKey } from '../music/sync'
-import type { Music } from '../table/types'
-import type { MusicView } from '../music/view'
-import { rendered } from '../renders'
+import FileButton from '../../ui/FileButton'
+import { fmtTime, srcKey } from './sync'
+import type { Music } from '../../table/types'
+import type { MusicView } from './view'
+import { rendered } from '../../renders'
 
 interface Props {
   music: Music | null

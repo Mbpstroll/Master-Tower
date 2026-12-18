@@ -8,7 +8,7 @@ import { newId } from '../../table/state'
 import { cleanAreaDraft, cleanLiveStroke, colorOf, LIVE_STROKE_PTS } from '../../net/fx'
 import type { AreaDraft, Peer } from '../../net/types'
 import type { Action, Area, AreaShape, Pos, Stroke } from '../../table/types'
-import type { Tool } from '../../ui/tools'
+import type { Tool } from '../tools/tools'
 import type { AreaView, StrokeView } from '../../scene/Fx'
 
 

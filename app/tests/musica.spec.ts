@@ -1,11 +1,11 @@
 // Música (B-04): uma faixa por vez, igual pra todos, pela hora do mestre.
-// O YouTube de verdade não abre no ambiente de testes: aqui ele é o player falso (src/music/fake.ts),
+// O YouTube de verdade não abre no ambiente de testes: aqui ele é o player falso (src/features/music/fake.ts),
 // que carrega, toca pelo relógio da página e para no fim como o de verdade. O arquivo de áudio é de verdade.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
 import { check, FIXTURES, openPair, OUT, results, savedState, until } from './helpers'
-import { musicTarget } from '../src/music/sync'
-import { parseYouTube } from '../src/music/youtube'
+import { musicTarget } from '../src/features/music/sync'
+import { parseYouTube } from '../src/features/music/youtube'
 import type { Music } from '../src/table/types'
 
 test.afterAll(() => {
