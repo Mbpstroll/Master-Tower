@@ -2,7 +2,7 @@
 // de desenho, mais uma da sombra; as caixas saem do wallPieces.ts), sem textura, e a conta de rebaixar só roda quando a câmera ou as paredes mudam.
 // Visualização, como no The Sims: inteiras (padrão, Miguel), baixas de perto ('cut': a câmera chega perto e as da
 // frente abaixam, ver lowersNear) ou todas baixas. É só visual e de cada pessoa: nada disso vai pela rede.
-import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls } from 'three-stdlib'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -36,7 +36,7 @@ export interface BuildView {
 const box = new THREE.BoxGeometry(1, 1, 1)
 const noRay = () => null
 
-export default function Walls({ walls, openings, view, pickRef, shakeRef }: { walls: Wall[]; openings: Opening[]; view: WallView; pickRef: WallPickRef; shakeRef: ShakeRef }) {
+function Walls({ walls, openings, view, pickRef, shakeRef }: { walls: Wall[]; openings: Opening[]; view: WallView; pickRef: WallPickRef; shakeRef: ShakeRef }) {
   const camera = useThree(s => s.camera), size = useThree(s => s.size), gl = useThree(s => s.gl)
   const controls = useThree(s => s.controls) as unknown as OrbitControls | null
   const invalidate = useThree(s => s.invalidate)
@@ -247,3 +247,6 @@ function PieceBox({ p, r, color }: { p: Piece; r: Run; color: string }) {
     </mesh>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(Walls)

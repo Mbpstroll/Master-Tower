@@ -33,7 +33,7 @@ import { canDo } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
 import type { Action, Pos, Role, TableState, WallEdge } from '../table/types'
 import type { SystemId } from '../system'
-import type { AreaDraft, DocRef, DragPresence, Peer, Room, RulerPresence, Runtime, WireMessages } from './types'
+import type { AreaDraft, DocRef, DragPresence, Peer, Presence, Room, RulerPresence, Runtime, WireMessages } from './types'
 import { ID_PREFIX, webrtcRuntime } from './webrtc'
 import { colorOf, KNOCK_GAP, KnockSchema, LookSchema, PING_GAP, PingSchema, personColor } from './fx'
 import { ActSchema, fromWire, PLAYER_TOPICS, StateChunkSchema, toWire } from './wire'
@@ -43,6 +43,8 @@ import { netStats } from './stats'
 const CHUNK = 1000
 const ACT_MAX = 3000 // ação maior que isso (ex: anotações longas) vai como mesa inteira
 const KEEP_EVERY = 30000 // reenvio de segurança da mesa inteira
+const PRESENCE_MS = 40 // presença ao vivo: até 25 por segundo (mais que isso ninguém vê)
+const FRAME_MS = 16 // lista de pessoas: uma atualização por quadro da tela
 const SYNC_GAP = 1500 // jogador pede a mesa inteira no máximo uma vez nesse intervalo
 
 const SAY_MAX = 5, SAY_WINDOW = 5000 // mais de 5 mensagens em 5 s da mesma pessoa: o mestre ignora (B-22)
@@ -313,7 +315,10 @@ export function useSession(baseRt: Runtime) {
       netStats().emit = (topic, data) => { room.emit(topic, data).catch(() => {}) }
       nickRef.current = (nick || 'Sem nome').slice(0, 30)
       await room.presence({ nick: nickRef.current, role: asRole, joinedAt: Date.now(), color: personColor(nickRef.current) })
-      cleanup.current.push(room.onPeers(ch => setPeers(ch.peers)))
+      // a lista de pessoas muda a cada movimento de mouse dos outros: a tela recebe no máximo uma por quadro
+      let peersT: ReturnType<typeof setTimeout> | null = null
+      cleanup.current.push(room.onPeers(() => { peersT ??= setTimeout(() => { peersT = null; setPeers(room.peers()) }, FRAME_MS) }))
+      cleanup.current.push(() => { if (peersT) clearTimeout(peersT) })
       cleanup.current.push(room.onConnection(c => setConnected(c)))
       if (room.onGaveUp) cleanup.current.push(room.onGaveUp(g => setGaveUp(g)))
       const doc = rt.db.doc<TableState>('mesas/' + theCode)
@@ -349,19 +354,35 @@ export function useSession(baseRt: Runtime) {
   // arrasto ao vivo (só visual, vai na presença)
   // com a névoa, o mestre não mostra o que faz na parte coberta (o ping mostra: é de propósito)
   const hides = useCallback((p: { x: number; z: number } | undefined) => roleRef.current === 'mestre' && !!p && !!stateRef.current && !isOpen(stateRef.current.fog, p), [])
+  // presença ao vivo (arrasto, régua, desenho): no máximo uma a cada PRESENCE_MS, sempre com o último valor.
+  // Fim (null) vai na hora, pra chegar antes de qualquer coisa que venha depois
+  const pres = useRef<{ patch: Partial<Presence> | null; last: number; timer: ReturnType<typeof setTimeout> | null }>({ patch: null, last: 0, timer: null })
+  const sendPresence = useCallback((patch: Partial<Presence>) => {
+    const p = pres.current
+    p.patch = { ...p.patch, ...patch }
+    const send = () => {
+      if (p.timer) { clearTimeout(p.timer); p.timer = null }
+      const out = p.patch
+      p.patch = null; p.last = Date.now()
+      if (out) roomRef.current?.presence(out).catch(() => {})
+    }
+    const wait = PRESENCE_MS - (Date.now() - p.last)
+    if (Object.values(patch).includes(null) || wait <= 0) send()
+    else p.timer ??= setTimeout(send, wait)
+  }, [])
   const setDrag = useCallback((d: DragPresence[] | null) => {
     if (d && roleRef.current === 'mestre' && stateRef.current) d = shownDrag(stateRef.current, d)
-    roomRef.current?.presence({ drag: d?.length ? d : null }).catch(() => {})
-  }, [])
+    sendPresence({ drag: d?.length ? d : null })
+  }, [sendPresence])
 
   // ---- passageiros: régua (presença), ping e câmera do mestre (mensagens) ----
-  const setRuler = useCallback((r: RulerPresence | null) => { roomRef.current?.presence({ ruler: hides(r?.a) ? null : r }).catch(() => {}) }, [hides])
+  const setRuler = useCallback((r: RulerPresence | null) => { sendPresence({ ruler: hides(r?.a) ? null : r }) }, [hides, sendPresence])
   // desenho e área ao vivo (B-28, B-29): presença, some quando vira ação
   const setSketch = useCallback((p: { stroke?: number[] | null; areaDraft?: AreaDraft | null }) => {
     if (p.stroke && hides({ x: p.stroke[0], z: p.stroke[2] })) p = { stroke: null }
     if (hides(p.areaDraft?.o)) p = { areaDraft: null }
-    roomRef.current?.presence(p).catch(() => {})
-  }, [hides])
+    sendPresence(p)
+  }, [hides, sendPresence])
   const myColor = useCallback(() => personColor(nickRef.current), [])
   const ping = useCallback((p: Pos) => {
     const msg: WireMessages['ping'] = { x: p.x, y: p.y, z: p.z }

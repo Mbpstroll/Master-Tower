@@ -1,5 +1,6 @@
 // Transporte de teste: imita a sala e o banco da página do Claude usando BroadcastChannel
 // e localStorage, então funciona entre abas do mesmo navegador. Usado fora do Claude e nos testes.
+import { netStats } from './stats'
 import { rid } from './ids'
 import type { Db, DocRef, DocSnapshot, Peer, PeersChange, Presence, Room, RoomMessage, Runtime } from './types'
 
@@ -52,6 +53,7 @@ export function localRuntime(): Runtime {
         const next: Record<string, unknown> = { ...mine }
         for (const k in patch) { const v = patch[k as keyof Presence]; if (v === null) delete next[k]; else next[k] = v }
         mine = next as Presence
+        netStats().presenceSent++
         post({ t: 'pr', p: mine })
         notify()
       },

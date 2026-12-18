@@ -2,7 +2,7 @@
 //   Chat: mensagens de texto e o campo de digitar ("/r 2d6+3" também rola)
 //   Dados: rolagens e os botões de dados. A rolagem mais nova aparece aberta; as antigas abrem com um clique.
 // Cada aba conta as não lidas dela; a aba escolhida fica lembrada no navegador.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import RollEntry from './RollEntry'
 import MsgEntry from './MsgEntry'
 import DiceComposer from './DiceComposer'
@@ -10,6 +10,7 @@ import MessageComposer from './MessageComposer'
 import { rid } from '../../net/ids'
 import { myRolls } from './myRolls'
 import type { Action, DieSides, LogEntry, MsgLogEntry, RollLogEntry } from '../../table/types'
+import { rendered } from '../../renders'
 
 interface Props {
   log?: readonly LogEntry[]
@@ -29,7 +30,8 @@ function readTab(): Tab {
   try { return localStorage.getItem(TAB_KEY) === 'chat' ? 'chat' : 'dados' } catch { return 'dados' }
 }
 
-export default function ChatPanel({ log = [], rolling, dispatch, hostHere, open, setOpen }: Props) {
+function ChatPanel({ log = [], rolling, dispatch, hostHere, open, setOpen }: Props) {
+  rendered('ChatPanel')
   const listRef = useRef<HTMLOListElement>(null)
   const [tab, setTabState] = useState<Tab>(readTab)
   const [toggled, setToggled] = useState<Record<string, boolean>>({}) // id -> aberto/fechado escolhido à mão
@@ -137,3 +139,6 @@ export default function ChatPanel({ log = [], rolling, dispatch, hostHere, open,
     </aside>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(ChatPanel)

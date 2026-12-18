@@ -14,7 +14,6 @@ import type { AreaView, StrokeView } from '../../scene/Fx'
 
 const STEP = 0.12 // distância mínima entre dois pontos do traço enquanto desenha
 const ERASE_DIST = 0.35 // a borracha pega o traço a menos disso (em quadrados)
-const LIVE_EVERY = 60 // ms entre dois envios da presença ao vivo
 
 // preferências de quem usa (não vão pela rede): último formato e ângulo do cone
 const load = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
@@ -46,23 +45,15 @@ export function useDrawTools({ tool, snap, strokes, areas, peers, dispatch, setS
   const erasing = useRef<Set<string> | null>(null)
   const [pickedArea, setPickedArea] = useState<string | null>(null)
 
-  // presença ao vivo, no máximo a cada LIVE_EVERY ms (a última sempre chega)
-  const live = useRef<{ last: number; timer: ReturnType<typeof setTimeout> | null }>({ last: 0, timer: null })
-  const cast = useCallback((p: { stroke?: number[] | null; areaDraft?: AreaDraft | null }, now = false) => {
-    const c = live.current
-    if (c.timer) { clearTimeout(c.timer); c.timer = null }
-    const send = () => { c.timer = null; c.last = Date.now(); setSketch(p) }
-    const wait = LIVE_EVERY - (Date.now() - c.last)
-    if (now || wait <= 0) send()
-    else c.timer = setTimeout(send, wait)
-  }, [setSketch])
+  // presença ao vivo (o freio do envio fica na sessão; o fim, null, vai na hora)
+  const cast = setSketch
 
   const flat = (pts: Pos[]) => pts.flatMap(p => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round(p.z * 100) / 100])
 
   // cancela o que estiver no meio (trocar de ferramenta, Esc, pointercancel)
   const cancel = useCallback(() => {
-    if (strokeRef.current) { strokeRef.current = null; setMyStroke(null); cast({ stroke: null }, true) }
-    if (draftRef.current) { draftRef.current = null; setMyDraft(null); cast({ areaDraft: null }, true) }
+    if (strokeRef.current) { strokeRef.current = null; setMyStroke(null); cast({ stroke: null }) }
+    if (draftRef.current) { draftRef.current = null; setMyDraft(null); cast({ areaDraft: null }) }
     erasing.current = null
   }, [cast])
   useEffect(() => { cancel() }, [tool, cancel])
@@ -118,7 +109,7 @@ export function useDrawTools({ tool, snap, strokes, areas, peers, dispatch, setS
     if (s) {
       strokeRef.current = null; setMyStroke(null)
       if (s.length >= 2) dispatch({ type: 'addStroke', stroke: { id: newId('s'), color: myColor(), pts: simplifyStroke(s, MAX_STROKE_PTS), by: '' } })
-      cast({ stroke: null }, true)
+      cast({ stroke: null })
       return
     }
     if (erasing.current) { erasing.current = null; return }
@@ -127,7 +118,7 @@ export function useDrawTools({ tool, snap, strokes, areas, peers, dispatch, setS
       draftRef.current = null; setMyDraft(null)
       // clique sem arrastar não cria área
       if (dr.len >= 0.5) dispatch({ type: 'addArea', area: { id: newId('ar'), color: myColor(), ...dr.d } })
-      cast({ areaDraft: null }, true)
+      cast({ areaDraft: null })
     }
   }
   const busy = () => !!(strokeRef.current || draftRef.current || erasing.current)

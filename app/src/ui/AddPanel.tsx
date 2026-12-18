@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import FileButton from './FileButton'
 import { PROP_KINDS } from '../scene/props/props'
 import type { PropKind } from '../table/types'
@@ -10,7 +11,7 @@ interface Props {
 }
 
 // Painel do mestre: adicionar tokens e objetos
-export default function AddPanel({ busy, onAddToken, onAddProp, onGlb }: Props) {
+function AddPanel({ busy, onAddToken, onAddProp, onGlb }: Props) {
   return (
     <section>
       <h2>Adicionar</h2>
@@ -22,3 +23,6 @@ export default function AddPanel({ busy, onAddToken, onAddProp, onGlb }: Props) 
     </section>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(AddPanel)

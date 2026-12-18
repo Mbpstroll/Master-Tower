@@ -18,6 +18,7 @@ import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
 import type { Fog, MapState, Pos, TableAsset, Token as TokenData, Floor, Opening, Wall } from '../table/types'
+import { rendered } from '../renders'
 
 // guarda na projRef uma função que leva um ponto da mesa pra posição na tela (px, relativo ao canvas)
 // na pickRef o caminho de volta: ponto da tela -> ponto do chão (mapa ou plano zero)
@@ -101,6 +102,7 @@ const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGH
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
 export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, fog, fogView, isHost, settleKey, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
+  rendered('Scene')
   const mapRef = useRef<THREE.Group>(null) // o mapa e os blocos de chão: tudo em que se pisa
   const baseRef = useRef<THREE.Group>(null) // só o mapa
   // reassenta tokens e objetos na superfície do mapa (só o mestre: carregou, mudou a escala, mudou o chão, ou entrou item novo, que nasce no nível zero)

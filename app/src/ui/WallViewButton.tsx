@@ -1,5 +1,6 @@
 // Botão de visualização das paredes (B-35), como no The Sims: inteiras, baixas de perto (as da frente abaixam quando a câmera chega perto) ou baixas.
 // É de cada pessoa: fica neste navegador e não vai pela rede.
+import { memo } from 'react'
 import type { WallView } from '../scene/Walls'
 
 const NAMES: Record<WallView, string> = { up: 'inteiras', cut: 'baixas de perto', down: 'baixas' }
@@ -12,7 +13,7 @@ const ICONS: Record<WallView, [fill: string, lines: string]> = {
   down: ['M3.5 12L10 8.2l6.5 3.8-6.5 3.7z', 'M3.5 12L10 8.2l6.5 3.8-6.5 3.7zM3.5 12v1.8l6.5 3.7 6.5-3.7V12M10 15.7v1.8'],
 }
 
-export default function WallViewButton({ view, setView, text }: { view: WallView; setView: (v: WallView) => void; text?: boolean }) {
+function WallViewButton({ view, setView, text }: { view: WallView; setView: (v: WallView) => void; text?: boolean }) {
   const label = `Paredes ${NAMES[view]}. Clique pra ver ${NAMES[NEXT[view]]}`
   return (
     <button type="button" className={`wall-view ${text ? 'btn wide' : ''}`} data-view={view} title={label} aria-label={label} onClick={() => setView(NEXT[view])}>
@@ -23,3 +24,6 @@ export default function WallViewButton({ view, setView, text }: { view: WallView
     </button>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(WallViewButton)

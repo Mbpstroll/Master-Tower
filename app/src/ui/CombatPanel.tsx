@@ -1,11 +1,12 @@
 // Seção "Combate" do painel da esquerda (B-16): ordem de iniciativa, de quem é a vez e a rodada.
 // Só avisa: ninguém fica travado. O mestre monta, arrasta, digita valores e encerra;
 // qualquer um rola a iniciativa de token de jogador (inimigo só o mestre).
-import { useRef, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import { rid } from '../net/ids'
 import { initiativePlan, sheetFor } from '../table/combat'
 import { formula } from '../table/dice'
 import type { Action, CombatOp, TableState } from '../table/types'
+import { rendered } from '../renders'
 
 interface Props {
   state: TableState
@@ -14,7 +15,8 @@ interface Props {
   dispatch: (a: Action) => void
 }
 
-export default function CombatPanel({ state, isHost, selectedTokens, dispatch }: Props) {
+function CombatPanel({ state, isHost, selectedTokens, dispatch }: Props) {
+  rendered('CombatPanel')
   const c = state.combat
   const send = (op: CombatOp) => dispatch({ type: 'combat', c: op })
   // quem está sendo arrastado: na ref (muda na hora; o estado só pinta a linha)
@@ -128,7 +130,7 @@ export default function CombatPanel({ state, isHost, selectedTokens, dispatch }:
 }
 
 // faixa no topo (B-16): de quem é a vez e a rodada; aparece também no celular
-export function TurnBanner({ state, isHost, dispatch }: { state: TableState; isHost: boolean; dispatch: (a: Action) => void }) {
+function TurnBannerView({ state, isHost, dispatch }: { state: TableState; isHost: boolean; dispatch: (a: Action) => void }) {
   const c = state.combat
   if (!c) return null
   const t = c.turn ? state.tokens.find(it => it.id === c.turn) : null
@@ -141,3 +143,7 @@ export function TurnBanner({ state, isHost, dispatch }: { state: TableState; isH
     </div>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(CombatPanel)
+export const TurnBanner = memo(TurnBannerView)

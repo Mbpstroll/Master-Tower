@@ -28,7 +28,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens e mapa), `tests/ferramentas.spec.ts` (barra, régua, ping, câmera, desenho, área, painel e caixa de seleção), `tests/chat.spec.ts` (dados 3D, mensagens e rolagens), `tests/paredes.spec.ts` (paredes, portas e janelas: regras, construir, rebaixar e peso da mesa cheia), `tests/chao.spec.ts` (chão em blocos), `tests/nevoa.spec.ts` (névoa de guerra), `tests/musica.spec.ts` (música), `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador) e `tests/rede.spec.ts` (conexão direta por WebRTC com um servidor de sinalização local, em contextos separados como computadores diferentes, a conferência do estado completo e a rede mandando só a mudança, inclusive recuperação de mensagem perdida). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 14 minutos: roda 2 arquivos ao mesmo tempo (cada arquivo num trabalhador, por isso eles são divididos por assunto). Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
+`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens e mapa), `tests/ferramentas.spec.ts` (barra, régua, ping, câmera, desenho, área, painel e caixa de seleção), `tests/chat.spec.ts` (dados 3D, mensagens e rolagens), `tests/paredes.spec.ts` (paredes, portas e janelas: regras, construir, rebaixar e peso da mesa cheia), `tests/chao.spec.ts` (chão em blocos), `tests/nevoa.spec.ts` (névoa de guerra), `tests/musica.spec.ts` (música), `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador) `tests/desempenho.spec.ts` (quanto a tela se redesenha num arrasto e o freio da presença) e `tests/rede.spec.ts` (conexão direta por WebRTC com um servidor de sinalização local, em contextos separados como computadores diferentes, a conferência do estado completo e a rede mandando só a mudança, inclusive recuperação de mensagem perdida). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 30 minutos: roda 2 arquivos ao mesmo tempo (cada arquivo num trabalhador, por isso eles são divididos por assunto). Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
 
 Só os tipos: `npm run typecheck`. Etapa não fecha com erro de tipo.
 
@@ -46,7 +46,7 @@ app/
       table/             Table.tsx (junta cena, etiquetas e painéis) e os hooks dela: useStageInput (mouse na mesa,
                          repassa o clique pra ferramenta ativa: ferramenta nova entra aqui), useRulerPing (régua, ping,
                          "Olhem pra cá"), useDrawTools (desenho e área), useBuildTool (paredes, portas, janelas e chão), useFogTool (névoa), useCellRect (arrasto de retângulo na grade, usado pelo chão e pela névoa), useLivePositions (posições ao vivo e espera
-                         do movimento), useDice3d (dados 3D) e useMusic (música)
+                         do movimento), useDice3d (dados 3D), useMusic (música) e useStable (função que não muda, pros painéis com memo)
     table/               regras da mesa, sem 3D e sem rede
       types.ts           tipos centrais: estado, token, objeto, mapa, chat e ações
       state.ts           mesa inicial e criação de token/objeto
@@ -83,7 +83,7 @@ app/
     sheet/               a ficha sem tela: formato (types.ts), limites, ficha nova, mudanças (ops.ts), conferência (Zod)
                          e fórmulas de rolagem (formula.ts: dados, números e nomes da ficha)
     styles/              CSS por área
-  tests/                 testes em Playwright, um arquivo por assunto (mesa, ferramentas, chat, ficha, rede, musica, paredes, chao, nevoa, combate .spec.ts),
+  tests/                 testes em Playwright, um arquivo por assunto (mesa, ferramentas, chat, ficha, rede, musica, paredes, chao, nevoa, combate, desempenho .spec.ts),
                          ajudantes (helpers.ts: openPair, until, synced, steady...) e arquivos de exemplo (fixtures/)
   tsconfig.json          TypeScript do app (modo estrito em tudo)
   tsconfig.node.json     TypeScript da config do Vite, do Playwright e dos testes

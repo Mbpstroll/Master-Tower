@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import Stat from './Stat'
 import type { SheetBar } from '../sheet/types'
 import FileButton from './FileButton'
@@ -21,7 +22,7 @@ interface Props {
 
 // Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
 // Inimigo aberto por um jogador: tudo só pra leitura. Token de jogador tem o botão da ficha (B-02).
-export default function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose }: Props) {
+function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose }: Props) {
   const enemy = isEnemy(token)
   const locked = enemy && !isHost
   return (
@@ -63,3 +64,6 @@ export default function TokenInspector({ token, isHost, canUpload, busy, patch, 
     </aside>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(TokenInspector)

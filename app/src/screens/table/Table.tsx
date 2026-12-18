@@ -10,6 +10,7 @@ import { useStageInput } from './useStageInput'
 import TopBar from '../../ui/TopBar'
 import { useDrawTools } from './useDrawTools'
 import { useDice3d } from './useDice3d'
+import { useStable } from './useStable'
 import DiceOverlay from '../../scene/dice/DiceOverlay'
 import ToolOptions from '../../ui/ToolOptions'
 import BuildOptions from '../../ui/BuildOptions'
@@ -45,11 +46,13 @@ import ChatPanel from '../../ui/chat/ChatPanel'
 import Toolbar from '../../ui/Toolbar'
 import { toolForKey, type Tool } from '../../ui/tools'
 import SheetWindow from '../../ui/sheet/SheetWindow'
-import { getSystem } from '../../system'
+import { DEFAULT_SYSTEM, getSystem } from '../../system'
 import { newSheet } from '../../sheet/create'
+import type { SheetBar } from '../../sheet/types'
 import type { Runtime } from '../../net/types'
 import type { Session } from '../../net/useSession'
-import type { AssetRef, MusicOp, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry, Floor, Opening, Wall, WallEdge } from '../../table/types'
+import type { AssetRef, MusicOp, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry, Floor, Opening, Wall, WallEdge, TokenPatch } from '../../table/types'
+import { rendered } from '../../renders'
 
 // tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
 const NARROW = '(max-width: 760px)'
@@ -58,9 +61,11 @@ const useNarrow = () => useSyncExternalStore(subNarrow, () => matchMedia(NARROW)
 
 // listas vazias fixas (evita refazer o desenho a cada render enquanto a mesa carrega)
 const NONE_S: Stroke[] = [], NONE_A: Area[] = [], NONE_L: LogEntry[] = [], NONE_W: Wall[] = [], NONE_O: Opening[] = [], NONE_F: Floor[] = []
+const NO_BARS: SheetBar[] = []
 const errCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? e.code : undefined)
 
 export default function Table({ rt, session }: { rt: Runtime; session: Session }) {
+  rendered('Table')
   const { state, isHost, peers, code, dispatch } = session
   // seleção: um ou vários itens (caixa de seleção, Shift + clique). É só deste navegador.
   const [picked, setPicked] = useState<Picked[]>([])
@@ -88,12 +93,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const narrow = useNarrow()
   const tool: Tool = narrow ? 'select' : toolPick
   const selecting = tool === 'select' // só Selecionar muda coisas na mesa (B-24)
-  const setTool = useCallback((t: Tool) => {
+  const setTool = useStable((t: Tool) => {
     setToolPick(t)
     clearRuler()
     // Mover não mexe em nada: fecha o painel aberto e tira o cursor de "agarrar" que ficou do token
     if (t !== 'select') { setPicked([]); document.body.style.cursor = '' }
-  }, [clearRuler])
+  })
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
   // painel da esquerda recolhível (pedido do Miguel), lembrado no navegador de cada um
@@ -101,7 +106,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const setLeftOpen = (v: boolean) => { setLeftOpenState(v); try { localStorage.setItem('mesa-left-open', v ? '1' : '0') } catch { /* sem armazenamento */ } }
   // visualização das paredes (B-35), lembrada no navegador de cada um
   const [wallView, setWallViewState] = useState<WallView>(() => { const v = store.get('mesa-wall-view'); return v === 'cut' || v === 'down' ? v : 'up' })
-  const setWallView = (v: WallView) => { setWallViewState(v); store.set('mesa-wall-view', v) }
+  const setWallView = useStable((v: WallView) => { setWallViewState(v); store.set('mesa-wall-view', v) })
   const [busy, setBusy] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
   const labelRefs: LabelRefs = useRef({})
@@ -113,12 +118,22 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const mv = useMusic(music, session.hostNow, { canYouTube: rt.mode !== 'claude', fileReachable: isHost || !session.direct })
   const musicAt = () => mv.target?.pos ?? 0 // onde a faixa está agora (vai junto no pedido)
   const sendMusic = (m: MusicOp) => dispatch({ type: 'music', m })
+  const musicHandlers = {
+    onLink: useStable((text: string) => { const id = parseYouTube(text); if (id) sendMusic({ op: 'set', src: { kind: 'yt', id }, name: 'youtu.be/' + id }); return !!id }),
+    onPlay: useStable(() => sendMusic({ op: 'play', pos: mv.status === 'ended' ? 0 : musicAt() })),
+    onPause: useStable(() => sendMusic({ op: 'pause', pos: musicAt() })),
+    onSeek: useStable((s: number) => sendMusic({ op: 'seek', pos: s })),
+    onLoop: useStable((on: boolean) => sendMusic({ op: 'loop', on, pos: musicAt() })),
+    onStop: useStable(() => sendMusic({ op: 'stop' })),
+  }
 
   const live = useLivePositions(state, peers)
   const { tokens, assets } = live
   // a seleção só guarda o que ainda existe na mesa
   const selected = picked.filter(p => (p.type === 'token' ? state?.tokens : state?.assets)?.some(i => i.id === p.id))
   const selKeys = new Set(selected.map(selKey))
+  const selTokenKey = selected.filter(p => p.type === 'token').map(p => p.id).join(',')
+  const selectedTokens = useMemo(() => (selTokenKey ? selTokenKey.split(',') : []), [selTokenKey])
   const sel = selected.length === 1 ? selected[0] : null // painel só abre com um item
 
   useEffect(() => { if (code) history.replaceState(null, '', '#' + code) }, [code])
@@ -155,7 +170,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const dice = useDice3d(fullLog)
   const visibleLog = useMemo(() => (dice.hidden.size ? fullLog.filter(e => !dice.hidden.has(e.id)) : fullLog), [fullLog, dice.hidden])
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
-  const removeArea = (id: string) => { dispatch({ type: 'removeArea', id }); draw.setPickedArea(null) }
+  const removeArea = useStable((id: string) => { dispatch({ type: 'removeArea', id }); draw.setPickedArea(null) })
   // paredes (B-35) e chão (B-54), só o mestre. A parede aparece em cima do chão: shownWalls
   const base = state?.walls ?? NONE_W, floors = state?.floors ?? NONE_F
   const shownWalls = useMemo(() => raiseWalls(base, floors), [base, floors])
@@ -233,11 +248,18 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     return () => window.removeEventListener('keydown', k)
   })
 
-  const cam = (pos: [number, number, number]) => {
+  const cam = useStable((pos: [number, number, number]) => {
     const c = controlsRef.current
     if (!c) return
     c.object.position.set(...pos); c.target.set(0, 0, 0); c.update()
-  }
+  })
+  const lookHere = useStable(() => rp.lookHere())
+  const onReconnect = useStable(() => session.reconnect())
+  const clearStrokes = useStable(() => dispatch({ type: 'clearStrokes' }))
+  const showMusic = !!music && mv.status !== 'ended' && mv.status !== 'none'
+  const musicTitle = mv.title || music?.name || '', musicBy = music?.by ?? ''
+  const topMusic = useMemo(() => (showMusic ? { title: musicTitle, by: musicBy, blocked: mv.blocked, unlock: mv.unlock } : null), [showMusic, musicTitle, musicBy, mv.blocked, mv.unlock])
+  const wallButton = useMemo(() => narrow && <WallViewButton view={wallView} setView={setWallView} text />, [narrow, wallView, setWallView])
 
   // ---- arquivos (versão de teste: upload pro Claude) ----
   const upload = async <T,>(label: string, fn: () => Promise<T>): Promise<T | null> => {
@@ -249,22 +271,22 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   }
   const glbOk = (f: File) => /\.glb$/i.test(f.name) || (say('Use um arquivo .glb (arquivo único).'), false)
 
-  const onMapGlb = async (f: File) => {
+  const onMapGlb = useStable(async (f: File) => {
     if (!glbOk(f)) return
     const src = await upload('Enviando mapa 3D…', () => uploadGlb(rt, f))
     if (src) dispatch({ type: 'setMap', map: { kind: 'glb', src, name: f.name.slice(0, 60), scale: 1 } })
-  }
-  const onMapImage = async (f: File) => {
+  })
+  const onMapImage = useStable(async (f: File) => {
     const src = await upload('Enviando imagem…', () => uploadMapImage(rt, f))
     if (src) dispatch({ type: 'setMap', map: { kind: 'image', src, name: f.name.slice(0, 60), scale: 1 } })
-  }
-  const onMusicFile = async (f: File) => {
+  })
+  const onMusicFile = useStable(async (f: File) => {
     if (!/^audio\//.test(f.type) && !/\.(mp3|ogg|oga|wav|m4a|aac|flac|webm|opus)$/i.test(f.name)) { say('Use um arquivo de áudio (.mp3, .ogg, .wav…).'); return }
     const src = await upload('Enviando música…', () => uploadAudio(rt, f))
     if (src) sendMusic({ op: 'set', src: { kind: 'file', src }, name: f.name.replace(/\.\w+$/, '').slice(0, 80) })
-  }
+  })
   // "+ Token" abre o formulário; o token só entra na mesa no "Adicionar"
-  const openNewToken = () => { setPicked([]); setNewTok(true) }
+  const openNewToken = useStable(() => { setPicked([]); setNewTok(true) })
   const addToken = async (init: TokenInit, image: File | null, joinCombat = false) => {
     let img: string | null = null
     if (image) {
@@ -282,15 +304,22 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     dispatch({ type: 'addAsset', id, kind, name, src })
     setPicked([{ type: 'asset', id }])
   }
-  const onAssetGlb = async (f: File) => {
+  const onAddProp = useStable((k: PropKind, n: string) => addAsset(k, n))
+  const onAssetGlb = useStable(async (f: File) => {
     if (!glbOk(f)) return
     const src = await upload('Enviando asset 3D…', () => uploadGlb(rt, f))
     if (src) addAsset('glb', f.name.replace(/\.\w+$/, '').slice(0, 40), src)
-  }
-  const onPortrait = async (f: File) => {
+  })
+  const onPortrait = useStable(async (f: File) => {
     const id = await upload('Enviando imagem…', () => uploadPortrait(rt, f))
     if (id && token) dispatch({ type: 'patchToken', id: token.id, patch: { img: id } })
-  }
+  })
+
+  const patchTok = useStable((p: TokenPatch) => { if (token) dispatch({ type: 'patchToken', id: token.id, patch: p }) })
+  const patchBar = useStable((id: string, p: Partial<SheetBar>) => { if (token) dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'patch', list: 'bars', id, patch: p } }) })
+  const openSheet = useStable(() => { if (token) setSheetFor(token.id) })
+  const removeSelS = useStable(removeSel)
+  const blankSheet = useMemo(() => newSheet(getSystem(state?.system ?? DEFAULT_SYSTEM)), [state?.system])
 
   if (!state) {
     return (
@@ -301,9 +330,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       </div></div>
     )
   }
-
-  // ficha que ainda não foi mexida: as barras extras são as do modelo do sistema
-  const blankSheet = newSheet(getSystem(state.system))
 
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
@@ -324,8 +350,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <TopBar code={code} direct={session.direct} system={getSystem(state.system).short} selCount={selected.length}
         pickedArea={selecting ? draw.picked : null} onRemoveArea={removeArea}
-        connected={session.connected} gaveUp={session.gaveUp} isHost={isHost} rev={session.rev} onReconnect={() => session.reconnect()}
-        music={music && mv.status !== 'ended' && mv.status !== 'none' ? { title: mv.title || music.name, by: music.by, blocked: mv.blocked, unlock: mv.unlock } : null}
+        connected={session.connected} gaveUp={session.gaveUp} isHost={isHost} rev={session.rev} onReconnect={onReconnect}
+        music={topMusic}
         say={say} />
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
@@ -337,7 +363,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         </div>
       )}
       {!narrow && <ToolOptions tool={tool} isHost={isHost} shape={draw.shape} setShape={draw.setShape} angle={draw.angle} setAngle={draw.setAngle}
-        strokeCount={state.strokes.length} onClear={() => dispatch({ type: 'clearStrokes' })} />}
+        strokeCount={state.strokes.length} onClear={clearStrokes} />}
 
       {!narrow && isHost && tool === 'build' && <BuildOptions mode={build.mode} setMode={build.setMode} look={build.look} setLook={build.setLook} color={build.color} setColor={build.setColor}
         height={build.height} setHeight={build.setHeight} floorColor={build.floorColor} setFloorColor={build.setFloorColor} floorH={build.floorH} setFloorH={build.setFloorH} erase={build.erase} setErase={build.setErase}
@@ -354,18 +380,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
         <PeopleList peers={peers} isHost={isHost} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
-        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy}
-          onLink={text => { const id = parseYouTube(text); if (id) sendMusic({ op: 'set', src: { kind: 'yt', id }, name: 'youtu.be/' + id }); return !!id }}
-          onFile={onMusicFile}
-          onPlay={() => sendMusic({ op: 'play', pos: mv.status === 'ended' ? 0 : musicAt() })}
-          onPause={() => sendMusic({ op: 'pause', pos: musicAt() })}
-          onSeek={s => sendMusic({ op: 'seek', pos: s })}
-          onLoop={on => sendMusic({ op: 'loop', on, pos: musicAt() })}
-          onStop={() => sendMusic({ op: 'stop' })} />
-        <CombatPanel state={state} isHost={isHost} selectedTokens={selected.filter(p => p.type === 'token').map(p => p.id)} dispatch={dispatch} />
-        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? rp.lookHere : undefined}
-          wallButton={narrow && <WallViewButton view={wallView} setView={setWallView} text />} />
-        {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={(k: PropKind, n: string) => addAsset(k, n)} onGlb={onAssetGlb} />}
+        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicHandlers} />
+        <CombatPanel state={state} isHost={isHost} selectedTokens={selectedTokens} dispatch={dispatch} />
+        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
+        {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>
 
@@ -375,10 +393,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       )}
       {token && !newTok && (
         <TokenInspector token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
-          patch={p => dispatch({ type: 'patchToken', id: token.id, patch: p })}
-          extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : []}
-          patchBar={(id, p) => dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'patch', list: 'bars', id, patch: p } })}
-          onPortrait={onPortrait} onOpenSheet={() => setSheetFor(token.id)} onRemove={removeSel} onClose={clearSel} />
+          patch={patchTok} extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : NO_BARS}
+          patchBar={patchBar} onPortrait={onPortrait} onOpenSheet={openSheet} onRemove={removeSelS} onClose={clearSel} />
       )}
       {asset && isHost && (
         <AssetInspector asset={asset} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}

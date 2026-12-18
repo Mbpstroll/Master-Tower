@@ -1,6 +1,6 @@
 // Chão em blocos (B-54). Leve como as paredes: um InstancedMesh só, mais um desenho de linhas pra grade de cima.
 // Fica dentro do mapRef (Scene.tsx): token, régua, desenho e área acham a altura dele do mesmo jeito que a do mapa.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -10,7 +10,7 @@ const FLAT = 0.016 // piso rente: acima do chão e do tapete do mapa, embaixo da
 const box = new THREE.BoxGeometry(1, 1, 1)
 const noRay = () => null
 
-export default function Floors({ floors, showGrid }: { floors: Floor[]; showGrid: boolean }) {
+function Floors({ floors, showGrid }: { floors: Floor[]; showGrid: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const invalidate = useThree(s => s.invalidate)
   // no jogador a lista chega nova a cada ação da mesa, mesmo igual: só refaz se o conteúdo mudou
@@ -88,3 +88,6 @@ export function FloorPreview({ g: { rect: r, h, color, label } }: { g: FloorGhos
     </group>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(Floors)

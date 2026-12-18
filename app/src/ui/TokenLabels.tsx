@@ -13,6 +13,7 @@ const EnemyIcon = () => (
   </span>
 )
 import type { LabelRefs } from '../scene/Labels'
+import { rendered } from '../renders'
 
 interface Props {
   tokens: Token[]
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function TokenLabels({ tokens, selKeys, labelRefs, extraBars }: Props) {
+  rendered('TokenLabels')
   return (
     <div className="labels" aria-hidden="true">
       {tokens.map(t => {

@@ -1,10 +1,11 @@
 // Seção "Música" do painel da esquerda (B-04): o que está tocando, controles, link do YouTube,
 // arquivo de áudio (só o mestre) e o volume desta pessoa.
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import FileButton from './FileButton'
 import { fmtTime, srcKey } from '../music/sync'
 import type { Music } from '../table/types'
 import type { MusicView } from '../music/view'
+import { rendered } from '../renders'
 
 interface Props {
   music: Music | null
@@ -22,7 +23,8 @@ interface Props {
 
 const STATUS: Record<string, string> = { loading: 'carregando…', playing: 'tocando', paused: 'pausada', ended: 'terminou', blocked: 'som barrado pelo navegador', error: '' }
 
-export default function MusicPanel({ music, view, isHost, busy, onLink, onFile, onPlay, onPause, onSeek, onLoop, onStop }: Props) {
+function MusicPanel({ music, view, isHost, busy, onLink, onFile, onPlay, onPause, onSeek, onLoop, onStop }: Props) {
+  rendered('MusicPanel')
   const [link, setLink] = useState('')
   const [bad, setBad] = useState(false)
   const { status, dur, time, failed } = view
@@ -120,3 +122,6 @@ function Seek({ time, dur, onSeek }: { time: number; dur: number | null; onSeek:
     </label>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(MusicPanel)

@@ -3,10 +3,10 @@
 import type { TableState } from '../table/types'
 
 export type NetStats = {
-  stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; dropNextAct: boolean
+  stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; presenceSent: number; dropNextAct: boolean
   state?: TableState; emit?: (topic: string, data: unknown) => void; retryFor?: number; clock?: number
 }
 export const netStats = (): NetStats => {
   const w = globalThis as unknown as { __mesaNet?: NetStats }
-  return (w.__mesaNet ||= { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0, dropNextAct: false })
+  return (w.__mesaNet ||= { stBytes: 0, stCount: 0, actBytes: 0, actCount: 0, syncs: 0, presenceSent: 0, dropNextAct: false })
 }

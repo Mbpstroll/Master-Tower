@@ -1,5 +1,5 @@
 // Régua (B-26), ping (B-27) e "Olhem pra cá" (B-31): só visual, nada disso fica na mesa.
-// A régua vai na presença (no máximo a cada 60 ms, a última posição sempre chega); o ping e a câmera
+// A régua vai na presença (o freio do envio fica na sessão); o ping e a câmera
 // do mestre são mensagens da sala.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cleanRuler, colorOf, MAX_PINGS, PING_MS } from '../../net/fx'
@@ -19,16 +19,6 @@ export function useRulerPing(session: Session, peers: Peer[], controlsRef: Contr
   const [myRuler, setMyRulerState] = useState<Seg | null>(null)
   const rulerRef = useRef<Seg | null>(null)
   const setMyRuler = useCallback((r: Seg | null) => { rulerRef.current = r; setMyRulerState(r) }, [])
-  const rulerCast = useRef<{ last: number; timer: ReturnType<typeof setTimeout> | null }>({ last: 0, timer: null })
-  const castRuler = useCallback((r: Seg | null) => {
-    const c = rulerCast.current
-    if (c.timer) { clearTimeout(c.timer); c.timer = null }
-    if (!r) { sendRuler(null); return }
-    const wait = 60 - (Date.now() - c.last)
-    const send = () => { c.timer = null; c.last = Date.now(); sendRuler(r) }
-    if (wait <= 0) send()
-    else c.timer = setTimeout(send, wait)
-  }, [sendRuler])
 
   const [pings, setPings] = useState<PingView[]>([])
   const addPing = useCallback((pos: Pos, color: string) => {
@@ -58,12 +48,12 @@ export function useRulerPing(session: Session, peers: Peer[], controlsRef: Contr
 
   const ruler = {
     active: () => !!rulerRef.current,
-    start: (p: Pos) => { const r = { a: p, b: p }; setMyRuler(r); castRuler(r) },
+    start: (p: Pos) => { const r = { a: p, b: p }; setMyRuler(r); sendRuler(r) },
     move: (p: Pos) => {
       const cur = rulerRef.current
-      if (cur && (p.x !== cur.b.x || p.z !== cur.b.z)) { const r = { a: cur.a, b: p }; setMyRuler(r); castRuler(r) }
+      if (cur && (p.x !== cur.b.x || p.z !== cur.b.z)) { const r = { a: cur.a, b: p }; setMyRuler(r); sendRuler(r) }
     },
-    end: () => { setMyRuler(null); castRuler(null) }, // a régua some ao soltar
+    end: () => { setMyRuler(null); sendRuler(null) }, // a régua some ao soltar
     clear: () => { setMyRuler(null); sendRuler(null) }, // trocou de ferramenta
   }
   const pingAt = (p: Pos) => { addPing(p, session.myColor()); session.ping(p) }

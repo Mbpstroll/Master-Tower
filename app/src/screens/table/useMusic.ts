@@ -2,7 +2,7 @@
 // A cada meio segundo compara onde o player está com onde a faixa deveria estar (music/sync.ts,
 // pela hora do mestre) e corrige: pula se estiver mais de 1 s fora, toca ou pausa conforme a mesa.
 // Volume e mudo são só daqui (lembrados no navegador), não vão pela rede.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BLOCKED, type MusicDevice } from '../../music/device'
 import { ytDevice } from '../../music/youtube'
 import { fileDevice } from '../../music/file'
@@ -109,19 +109,22 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
   const setMuted = useCallback((v: boolean) => { setMutedState(v); write('mesa-music-mute', v ? '1' : '0') }, [])
   const unlock = useCallback(() => { const d = dev.current?.d; if (d) { setBlock(false); tryPlay(d) } }, [tryPlay, setBlock])
 
-  // o que a tela mostra (só do retrato: o player em si fica fora do desenho da tela)
+  // o que a tela mostra (só do retrato: o player em si fica fora do desenho da tela).
+  // Guardado entre um desenho e outro: a mesa redesenha a cada movimento de token e o painel da música não precisa
   const s = snap.key === key && usable ? snap : EMPTY
-  const target: MusicTarget | null = music ? musicTarget(music, hostNow(), s.dur) : null
-  const failed = !music ? null
-    : kind === 'yt' && !canYouTube ? 'O YouTube não toca na página do Claude. Use o link do Pages.'
-    : kind === 'file' && !fileReachable ? 'O arquivo do mestre ainda não chega na conexão direta: só ele ouve (B-47).'
-    : s.failed
-  const status: MusicStatus = !music ? 'none' : failed ? 'error' : !s.ready ? 'loading'
-    : blocked ? 'blocked' : target?.ended ? 'ended' : s.playing ? 'playing' : music.playing ? 'loading' : 'paused'
-  return {
-    slotRef: setSlot, status, failed, blocked: blocked && !failed, unlock,
-    time: s.ready ? s.time : target?.pos ?? 0, dur: s.dur, target, title: s.title,
-    vol, setVol, muted, setMuted,
-  }
+  return useMemo(() => {
+    const target: MusicTarget | null = music ? musicTarget(music, hostNow(), s.dur) : null
+    const failed = !music ? null
+      : kind === 'yt' && !canYouTube ? 'O YouTube não toca na página do Claude. Use o link do Pages.'
+      : kind === 'file' && !fileReachable ? 'O arquivo do mestre ainda não chega na conexão direta: só ele ouve (B-47).'
+      : s.failed
+    const status: MusicStatus = !music ? 'none' : failed ? 'error' : !s.ready ? 'loading'
+      : blocked ? 'blocked' : target?.ended ? 'ended' : s.playing ? 'playing' : music.playing ? 'loading' : 'paused'
+    return {
+      slotRef: setSlot, status, failed, blocked: blocked && !failed, unlock,
+      time: s.ready ? s.time : target?.pos ?? 0, dur: s.dur, target, title: s.title,
+      vol, setVol, muted, setMuted,
+    }
+  }, [music, hostNow, s, kind, canYouTube, fileReachable, blocked, unlock, vol, setVol, muted, setMuted])
 }
 

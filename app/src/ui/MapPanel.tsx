@@ -1,5 +1,7 @@
+import { memo } from 'react'
 import FileButton from './FileButton'
 import type { Action, MapState } from '../table/types'
+import { rendered } from '../renders'
 
 interface Props {
   map: MapState
@@ -10,7 +12,8 @@ interface Props {
 }
 
 // Painel do mestre: escolher o mapa (exemplo, .glb ou imagem) e a escala
-export default function MapPanel({ map, busy, dispatch, onGlb, onImage }: Props) {
+function MapPanel({ map, busy, dispatch, onGlb, onImage }: Props) {
+  rendered('MapPanel')
   return (
     <section>
       <h2>Mapa</h2>
@@ -32,3 +35,6 @@ export default function MapPanel({ map, busy, dispatch, onGlb, onImage }: Props)
     </section>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(MapPanel)

@@ -1,4 +1,5 @@
 // Opções da ferramenta ativa, ao lado da barra: formato e ângulo da Área (B-29), "Limpar tudo" na Borracha (B-28, só o mestre).
+import { memo } from 'react'
 import { CONE_PRESETS, SHAPE_NAMES } from '../table/draw'
 import type { AreaShape } from '../table/types'
 import type { Tool } from './tools'
@@ -16,7 +17,7 @@ interface Props {
 
 const SHAPES: AreaShape[] = ['circle', 'cone', 'line']
 
-export default function ToolOptions({ tool, isHost, shape, setShape, angle, setAngle, strokeCount, onClear }: Props) {
+function ToolOptions({ tool, isHost, shape, setShape, angle, setAngle, strokeCount, onClear }: Props) {
   if (tool === 'area') {
     return (
       <div className="tool-opts" role="toolbar" aria-label="Opções da área de efeito">
@@ -43,3 +44,6 @@ export default function ToolOptions({ tool, isHost, shape, setShape, angle, setA
   }
   return null
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(ToolOptions)

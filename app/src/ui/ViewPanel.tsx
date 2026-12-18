@@ -1,4 +1,6 @@
+import { memo } from 'react'
 import type { ReactNode } from 'react'
+import { rendered } from '../renders'
 
 // Câmera e grade (só local, não vai pra rede; o "Olhem pra cá" do mestre é a exceção)
 interface Props {
@@ -13,7 +15,8 @@ interface Props {
   wallButton?: ReactNode // só no celular: lá não tem a barra, onde esse botão fica no desktop
 }
 
-export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, dice3d, setDice3d, onLookHere, wallButton }: Props) {
+function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, dice3d, setDice3d, onLookHere, wallButton }: Props) {
+  rendered('ViewPanel')
   return (
     <section>
       <h2>Visão</h2>
@@ -31,3 +34,6 @@ export default function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, d
     </section>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(ViewPanel)

@@ -1,5 +1,6 @@
 // Barra de ferramentas da mesa (B-24, B-25): uma ferramenta ativa por vez, com atalho de teclado.
 // A ferramenta escolhida é de cada pessoa: fica só neste navegador e não vai pela rede.
+import { memo } from 'react'
 import { TOOLS, type Tool } from './tools'
 
 interface Props {
@@ -8,7 +9,7 @@ interface Props {
   isHost: boolean
 }
 
-export default function Toolbar({ tool, setTool, isHost }: Props) {
+function Toolbar({ tool, setTool, isHost }: Props) {
   return (
     <nav className="toolbar" aria-label="Ferramentas da mesa">
       {TOOLS.filter(t => !t.hostOnly || isHost).map(t => (
@@ -22,3 +23,6 @@ export default function Toolbar({ tool, setTool, isHost }: Props) {
     </nav>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(Toolbar)

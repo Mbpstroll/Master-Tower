@@ -1,6 +1,8 @@
 // Topo da mesa: código (copiar), sistema, quantos selecionados, área selecionada, conexão e a música tocando.
+import { memo } from 'react'
 import { areaLabel } from '../table/draw'
 import type { Area } from '../table/types'
+import { rendered } from '../renders'
 
 interface Props {
   code: string | null
@@ -18,7 +20,8 @@ interface Props {
   say: (msg: string) => void
 }
 
-export default function TopBar({ code, direct, system, selCount, pickedArea, onRemoveArea, connected, gaveUp, isHost, rev, onReconnect, music, say }: Props) {
+function TopBar({ code, direct, system, selCount, pickedArea, onRemoveArea, connected, gaveUp, isHost, rev, onReconnect, music, say }: Props) {
+  rendered('TopBar')
   return (
     <header className="top">
       <h1>Mesa de RPG</h1>
@@ -48,3 +51,6 @@ export default function TopBar({ code, direct, system, selCount, pickedArea, onR
     </header>
   )
 }
+
+// memo: só redesenha quando as props mudam (a mesa redesenha a cada movimento de token)
+export default memo(TopBar)
