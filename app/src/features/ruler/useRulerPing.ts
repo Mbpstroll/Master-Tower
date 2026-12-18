@@ -2,7 +2,8 @@
 // A régua vai na presença (o freio do envio fica na sessão); o ping e a câmera
 // do mestre são mensagens da sala.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cleanRuler, colorOf, MAX_PINGS, PING_MS } from '../../net/fx'
+import { cleanRuler, colorOf, MAX_PINGS } from '../../net/fx'
+import { PING_MS } from '../../scene/Fx'
 import type { PingView, RulerView } from '../../scene/Fx'
 import type { ControlsRef } from '../../scene/Scene'
 import type { Peer } from '../../net/types'

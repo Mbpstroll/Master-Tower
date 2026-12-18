@@ -11,6 +11,7 @@ import { rid } from '../../net/ids'
 import { myRolls } from './myRolls'
 import type { Action, DieSides, LogEntry, MsgLogEntry, RollLogEntry } from '../../table/types'
 import { rendered } from '../../renders'
+import { store } from '../../ui/storage'
 
 interface Props {
   log?: readonly LogEntry[]
@@ -22,13 +23,10 @@ interface Props {
 }
 
 type Tab = 'chat' | 'dados'
-const TAB_KEY = 'mesa-chat-tab'
 const WAIT_MS = 4000
 const GROUP_MS = 120000 // mensagens seguidas da mesma pessoa dentro de 2 min não repetem o nome
 
-function readTab(): Tab {
-  try { return localStorage.getItem(TAB_KEY) === 'chat' ? 'chat' : 'dados' } catch { return 'dados' }
-}
+const readTab = (): Tab => (store.get('mesa-chat-tab') === 'chat' ? 'chat' : 'dados')
 
 function ChatPanel({ log = [], rolling, dispatch, hostHere, open, setOpen }: Props) {
   rendered('ChatPanel')
@@ -49,7 +47,7 @@ function ChatPanel({ log = [], rolling, dispatch, hostHere, open, setOpen }: Pro
 
   const setTab = (t: Tab) => {
     setTabState(t)
-    try { localStorage.setItem(TAB_KEY, t) } catch { /* sem armazenamento: vale só nesta aba */ }
+    store.set('mesa-chat-tab', t)
   }
 
   // tempo relativo ("há 2 min") atualiza sozinho

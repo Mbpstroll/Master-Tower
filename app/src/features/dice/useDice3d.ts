@@ -2,20 +2,17 @@
 // Enquanto os dados rolam, a rolagem fica escondida no chat e no pé da ficha (hidden);
 // sai quando eles param ou, se a animação travar ou demorar, depois de REVEAL_MS de qualquer jeito.
 // Nada aqui vai pela rede: cada pessoa anima a rolagem que já chegou pela ação 'roll'.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { simulate, specsFor } from './simulate'
 import { trayFor, HOLD_MS, type DiceBatch } from './tray'
 import { personColor } from '../../net/fx'
 import type { LogEntry, RollLogEntry } from '../../table/types'
+import { store } from '../../ui/storage'
 
 export const REVEAL_MS = 6000 // tempo limite da animação: passou disso, o resultado sai no chat mesmo assim
 const FRESH_MS = 5000 // rolagem feita antes de abrir a mesa (ao entrar ou recarregar) não rola; 5 s de folga pro relógio de cada computador
 const MAX_BATCHES = 4 // rolagens animando ao mesmo tempo
-const KEY = 'mesa-dice3d'
-
-function readOn(): boolean {
-  try { return localStorage.getItem(KEY) !== '0' } catch { return true }
-}
+const readOn = () => store.get('mesa-dice3d') !== '0'
 
 export function useDice3d(log: readonly LogEntry[]) {
   const [on, setOnState] = useState(readOn)
@@ -81,9 +78,11 @@ export function useDice3d(log: readonly LogEntry[]) {
 
   const setOn = useCallback((v: boolean) => {
     setOnState(v)
-    try { localStorage.setItem(KEY, v ? '1' : '0') } catch { /* navegador sem armazenamento: vale só nesta aba */ }
+    store.set('mesa-dice3d', v ? '1' : '0')
     if (!v) { setBatches([]); setHidden(new Set()) } // desligou no meio: tudo aparece na hora
   }, [])
 
-  return { on, setOn, batches, hidden, shown, last, onSettled, onDone: drop }
+  // o chat e a ficha só mostram a rolagem quando os dados param
+  const visibleLog = useMemo(() => (hidden.size ? log.filter(e => !hidden.has(e.id)) : log), [log, hidden])
+  return { on, setOn, batches, hidden, shown, last, onSettled, onDone: drop, visibleLog }
 }

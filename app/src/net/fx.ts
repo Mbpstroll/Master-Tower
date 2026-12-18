@@ -53,6 +53,5 @@ export function cleanAreaDraft(a: unknown): AreaDraft | null {
   return p.success ? { shape: p.data.shape, o: pick(p.data.o), dir: p.data.dir, size: p.data.size, angle: p.data.angle } : null
 }
 
-export const PING_MS = 3000 // quanto tempo o sinal fica pulsando
 export const PING_GAP = 250 // de uma mesma pessoa, no máximo um ping nesse intervalo
 export const MAX_PINGS = 20 // na tela ao mesmo tempo

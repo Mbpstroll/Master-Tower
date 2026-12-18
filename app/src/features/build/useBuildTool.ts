@@ -244,5 +244,11 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
     return { floor, hover: mode === 'wall' ? hover : null, ghost: raiseWalls(ghost, floors), erase: marked, erasePieces: markedPieces, piece, label: len ? `${len} q · ${fmtM(len * METERS_PER_CELL)} m` : '' }
   }, [tool, mode, hover, ghost, marked, markedPieces, piece, rect, floors, floorH, floorColor])
 
-  return { mode, setMode, erase, setErase, floorColor, setFloorColor, floorH, setFloorH, look, setLook, color, setColor, height, setHeight, down, move, up, cancel, hoverAt, doorAt, toggleDoor, busy: () => !!(drag.current || erasing.current || placing.current || cells.busy()), view }
+  // props do painel BuildOptions; "Limpar" apaga o chão ou as paredes, conforme o que está escolhido no Apagar
+  const options = {
+    mode, setMode, look, setLook, color, setColor, height, setHeight, floorColor, setFloorColor, floorH, setFloorH, erase, setErase,
+    canClear: (erase === 'floor' ? floors : base).length > 0,
+    onClear: () => dispatch(erase === 'floor' ? { type: 'eraseFloors', rects: floors } : { type: 'clearWalls' }),
+  }
+  return { options, mode, erase, down, move, up, cancel, hoverAt, doorAt, toggleDoor, busy: () => !!(drag.current || erasing.current || placing.current || cells.busy()), view }
 }

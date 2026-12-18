@@ -4,7 +4,6 @@
 // Regra: número fora do limite é ajustado pro limite; campo inválido de patch é ignorado;
 // ação sem nada aproveitável vira null.
 import { z } from 'zod'
-import { isAssetId } from '../assets/src'
 import { MAX_DICE, MAX_BONUS, MAX_LOG, MAX_MSG, isDieSides } from './dice'
 import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
 import { isSystemId, type SystemId } from '../system'
@@ -15,6 +14,9 @@ import { fogCells, MAX_FOG_CELLS } from './fog'
 import { MAX_OPENINGS, PLAIN } from './openings'
 import { MAX_WALL_CELLS, MAX_WALL_COORD, WALL_MAX_H } from './walls'
 import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
+
+// id de arquivo no estado: asset da página do Claude ou blob: URL no modo local
+export const isAssetId = (s: unknown): s is string => typeof s === 'string' && (/^[A-Za-z0-9]{16,64}$/.test(s) || s.startsWith('blob:'))
 
 const clamp = (lo: number, hi: number) => z.number().transform(n => Math.max(lo, Math.min(hi, n)))
 const clampInt = (lo: number, hi: number) => clamp(lo, hi).transform(n => Math.round(n))

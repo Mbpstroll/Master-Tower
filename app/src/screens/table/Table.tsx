@@ -1,4 +1,4 @@
-// Tela da mesa: junta a cena 3D, as etiquetas e os painéis.
+// Tela da mesa: monta a cena 3D, as etiquetas, os painéis e as funcionalidades (features/).
 // Toda mudança na mesa sai daqui como uma ação: session.dispatch({ type, ... }).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Canvas } from '@react-three/fiber'
@@ -10,30 +10,27 @@ import { useStageInput } from '../../features/tools/useStageInput'
 import TopBar from '../../ui/TopBar'
 import { useDrawTools } from '../../features/draw/useDrawTools'
 import { useDice3d } from '../../features/dice/useDice3d'
-import { useStable } from './useStable'
-import DiceOverlay from '../../features/dice/DiceOverlay'
-import ToolOptions from '../../features/tools/ToolOptions'
-import BuildOptions from '../../features/build/BuildOptions'
+import Dice3d from '../../features/dice/Dice3d'
+import ToolHint from '../../features/tools/ToolHint'
+import ToolDock from '../../features/tools/ToolDock'
+import { useDoors } from '../../features/build/useDoors'
+import { useWallView } from '../../features/build/useWallView'
+import { useStable } from '../../ui/useStable'
 import { useBuildTool } from '../../features/build/useBuildTool'
 import { useFogTool } from '../../features/fog/useFogTool'
-import FogOptions from '../../features/fog/FogOptions'
 import { fogCells, NO_FOG } from '../../table/fog'
-import type { ShakeRef, WallPickRef, WallView } from '../../scene/Walls'
-import { openingAt } from '../../table/openings'
-import { KNOCK_GAP } from '../../net/fx'
+import type { WallPickRef } from '../../scene/Walls'
 import { floorCells } from '../../table/floors'
 import { raiseWalls, wallCells } from '../../table/walls'
 import type { LabelRefs } from '../../scene/Labels'
-import { newId, tokenDefaults } from '../../table/state'
+import { MAX_PEOPLE, newId, tokenDefaults } from '../../table/state'
 import { uploadAudio, uploadGlb, uploadMapImage, uploadPortrait } from '../../assets/claudeSource'
-import { useMusic } from '../../features/music/useMusic'
-import { parseYouTube } from '../../features/music/youtube'
+import { useMusic, useMusicControls } from '../../features/music/useMusic'
 import MusicPanel from '../../features/music/MusicPanel'
 import CombatPanel, { TurnBanner } from '../../features/combat/CombatPanel'
 import { useLivePositions } from './useLivePositions'
 import TokenLabels from '../../ui/TokenLabels'
 import PeopleList from '../../ui/PeopleList'
-import { MAX_PEOPLE } from '../../table/state'
 import MapPanel from '../../ui/MapPanel'
 import WallViewButton from '../../features/build/WallViewButton'
 import { store } from '../../ui/storage'
@@ -43,7 +40,6 @@ import NewTokenForm from '../../ui/NewTokenForm'
 import TokenInspector from '../../ui/TokenInspector'
 import AssetInspector from '../../ui/AssetInspector'
 import ChatPanel from '../../features/chat/ChatPanel'
-import Toolbar from '../../features/tools/Toolbar'
 import { toolForKey, type Tool } from '../../features/tools/tools'
 import SheetWindow from '../../ui/sheet/SheetWindow'
 import { DEFAULT_SYSTEM, getSystem } from '../../system'
@@ -51,7 +47,7 @@ import { newSheet } from '../../sheet/create'
 import type { SheetBar } from '../../sheet/types'
 import type { Runtime } from '../../net/types'
 import type { Session } from '../../net/useSession'
-import type { AssetRef, MusicOp, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry, Floor, Opening, Wall, WallEdge, TokenPatch } from '../../table/types'
+import type { AssetRef, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry, Floor, Opening, Wall, TokenPatch } from '../../table/types'
 import { rendered } from '../../renders'
 
 // tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
@@ -102,11 +98,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
   // painel da esquerda recolhível (pedido do Miguel), lembrado no navegador de cada um
-  const [leftOpen, setLeftOpenState] = useState(() => { try { return localStorage.getItem('mesa-left-open') !== '0' } catch { return true } })
-  const setLeftOpen = (v: boolean) => { setLeftOpenState(v); try { localStorage.setItem('mesa-left-open', v ? '1' : '0') } catch { /* sem armazenamento */ } }
-  // visualização das paredes (B-35), lembrada no navegador de cada um
-  const [wallView, setWallViewState] = useState<WallView>(() => { const v = store.get('mesa-wall-view'); return v === 'cut' || v === 'down' ? v : 'up' })
-  const setWallView = useStable((v: WallView) => { setWallViewState(v); store.set('mesa-wall-view', v) })
+  const [leftOpen, setLeftOpenState] = useState(() => store.get('mesa-left-open') !== '0')
+  const setLeftOpen = (v: boolean) => { setLeftOpenState(v); store.set('mesa-left-open', v ? '1' : '0') }
+  const [wallView, setWallView] = useWallView() // visualização das paredes (B-35)
   const [busy, setBusy] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
   const labelRefs: LabelRefs = useRef({})
@@ -116,16 +110,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   // música (B-04): toca aqui e fica no ponto certo pela hora do mestre
   const music = state?.music ?? null
   const mv = useMusic(music, session.hostNow, { canYouTube: rt.mode !== 'claude', fileReachable: isHost || !session.direct })
-  const musicAt = () => mv.target?.pos ?? 0 // onde a faixa está agora (vai junto no pedido)
-  const sendMusic = (m: MusicOp) => dispatch({ type: 'music', m })
-  const musicHandlers = {
-    onLink: useStable((text: string) => { const id = parseYouTube(text); if (id) sendMusic({ op: 'set', src: { kind: 'yt', id }, name: 'youtu.be/' + id }); return !!id }),
-    onPlay: useStable(() => sendMusic({ op: 'play', pos: mv.status === 'ended' ? 0 : musicAt() })),
-    onPause: useStable(() => sendMusic({ op: 'pause', pos: musicAt() })),
-    onSeek: useStable((s: number) => sendMusic({ op: 'seek', pos: s })),
-    onLoop: useStable((on: boolean) => sendMusic({ op: 'loop', on, pos: musicAt() })),
-    onStop: useStable(() => sendMusic({ op: 'stop' })),
-  }
+  const musicCtl = useMusicControls(music, mv, dispatch)
 
   const live = useLivePositions(state, peers)
   const { tokens, assets } = live
@@ -166,11 +151,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   // ---- desenho (B-28), borracha e área de efeito (B-29) ----
   // dados 3D (B-17): a rolagem só aparece no chat e na ficha quando os dados param
-  const fullLog = state?.log ?? NONE_L
-  const dice = useDice3d(fullLog)
-  const visibleLog = useMemo(() => (dice.hidden.size ? fullLog.filter(e => !dice.hidden.has(e.id)) : fullLog), [fullLog, dice.hidden])
+  const dice = useDice3d(state?.log ?? NONE_L)
+  const visibleLog = dice.visibleLog
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
-  const removeArea = useStable((id: string) => { dispatch({ type: 'removeArea', id }); draw.setPickedArea(null) })
   // paredes (B-35) e chão (B-54), só o mestre. A parede aparece em cima do chão: shownWalls
   const base = state?.walls ?? NONE_W, floors = state?.floors ?? NONE_F
   const shownWalls = useMemo(() => raiseWalls(base, floors), [base, floors])
@@ -180,23 +163,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const fogTool = useFogTool({ tool, fog, dispatch, pick: pickRef, say })
   // o jogador pode soltar um token num bloco que ele não vê (ou o mestre empurrar pro quadrado do lado): a altura certa é o mestre que sabe
   const settleKey = isHost && state && (fog.on || floors.length) ? state.tokens.map(t => `${t.id}:${t.x}:${t.z}`).join() : ''
-  // porta no Selecionar (B-55): o mestre abre e fecha; a trancada treme pra todos, e só o mestre vê o "Destrancar"
-  const shakeRef: ShakeRef = useRef(null)
-  const { knock, onKnock } = session
-  useEffect(() => onKnock(e => shakeRef.current?.(e)), [onKnock, code])
-  const lastKnock = useRef(0)
-  const [tipAt, setTipAt] = useState<WallEdge | null>(null)
-  const tipDoor = tipAt && tool === 'select' ? openingAt(state?.openings ?? NONE_O, tipAt) : undefined
-  const onDoor = (o: Opening | null) => {
-    setTipAt(o?.locked && isHost ? { d: o.d, x: o.x, z: o.z } : null)
-    if (!o) return
-    if (!o.locked) { build.toggleDoor(o); return }
-    if (Date.now() - lastKnock.current < KNOCK_GAP) return
-    lastKnock.current = Date.now()
-    shakeRef.current?.(o); knock(o)
-  }
+  // porta no Selecionar (B-55)
+  const doors = useDoors({ session, openings: state?.openings ?? NONE_O, selecting, toggleDoor: build.toggleDoor })
   // mouse na mesa: repassa o clique pra ferramenta ativa
-  const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, build, fogTool, pickRef, projRef, setPicked, onDoor, onBoxStart: () => setNewTok(false) })
+  const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, build, fogTool, pickRef, projRef, setPicked, onDoor: doors.onDoor, onBoxStart: () => setNewTok(false) })
 
   // mestre: reassenta tudo no chão quando o mapa carrega ou muda de escala
   const onSettle = useCallback((groundY: GroundFn) => {
@@ -240,9 +210,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         const t = toolForKey(e.key, isHost)
         if (t) { build.cancel(); fogTool.cancel(); setTool(t); return } // no meio de uma parede: desiste dela
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && draw.picked) { removeArea(draw.picked.id); return }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && draw.picked) { draw.removeArea(draw.picked.id); return }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected.length && isHost) removeSel()
-      if (e.key === 'Escape') { setPicked([]); setTipAt(null); draw.setPickedArea(null); draw.cancel(); build.cancel(); fogTool.cancel(); if (rp.ruler.active()) rp.ruler.end() }
+      if (e.key === 'Escape') { setPicked([]); doors.clearTip(); draw.setPickedArea(null); draw.cancel(); build.cancel(); fogTool.cancel(); if (rp.ruler.active()) rp.ruler.end() }
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
@@ -255,10 +225,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   })
   const lookHere = useStable(() => rp.lookHere())
   const onReconnect = useStable(() => session.reconnect())
-  const clearStrokes = useStable(() => dispatch({ type: 'clearStrokes' }))
-  const showMusic = !!music && mv.status !== 'ended' && mv.status !== 'none'
-  const musicTitle = mv.title || music?.name || '', musicBy = music?.by ?? ''
-  const topMusic = useMemo(() => (showMusic ? { title: musicTitle, by: musicBy, blocked: mv.blocked, unlock: mv.unlock } : null), [showMusic, musicTitle, musicBy, mv.blocked, mv.unlock])
   const wallButton = useMemo(() => narrow && <WallViewButton view={wallView} setView={setWallView} text />, [narrow, wallView, setWallView])
 
   // ---- arquivos (versão de teste: upload pro Claude) ----
@@ -283,7 +249,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const onMusicFile = useStable(async (f: File) => {
     if (!/^audio\//.test(f.type) && !/\.(mp3|ogg|oga|wav|m4a|aac|flac|webm|opus)$/i.test(f.name)) { say('Use um arquivo de áudio (.mp3, .ogg, .wav…).'); return }
     const src = await upload('Enviando música…', () => uploadAudio(rt, f))
-    if (src) sendMusic({ op: 'set', src: { kind: 'file', src }, name: f.name.replace(/\.\w+$/, '').slice(0, 80) })
+    if (src) musicCtl.send({ op: 'set', src: { kind: 'file', src }, name: f.name.replace(/\.\w+$/, '').slice(0, 80) })
   })
   // "+ Token" abre o formulário; o token só entra na mesa no "Adicionar"
   const openNewToken = useStable(() => { setPicked([]); setNewTok(true) })
@@ -339,7 +305,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       <Canvas frameloop={calm ? 'demand' : 'always'} shadows gl={{ stencil: true }} dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
         {calm && <CalmTick />}
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef, lockTip: tipDoor?.locked ? tipDoor : null, onUnlock: () => { if (tipAt) dispatch({ type: 'unlockDoor', at: tipAt }); setTipAt(null) }, groundRef, build: build.view }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef: doors.shakeRef, lockTip: doors.lockTip, onUnlock: doors.onUnlock, groundRef, build: build.view }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
@@ -349,27 +315,14 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         extraBars={t => (t.kind === 'player' ? (state.sheets?.[t.id] ?? blankSheet).bars : [])} />
 
       <TopBar code={code} direct={session.direct} system={getSystem(state.system).short} selCount={selected.length}
-        pickedArea={selecting ? draw.picked : null} onRemoveArea={removeArea}
+        pickedArea={selecting ? draw.picked : null} onRemoveArea={draw.removeArea}
         connected={session.connected} gaveUp={session.gaveUp} isHost={isHost} rev={session.rev} onReconnect={onReconnect}
-        music={topMusic}
+        music={musicCtl.top}
         say={say} />
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
-      {!narrow && (
-        <div className="tool-col">
-          <Toolbar tool={tool} setTool={setTool} isHost={isHost} />
-          <WallViewButton view={wallView} setView={setWallView} />
-        </div>
-      )}
-      {!narrow && <ToolOptions tool={tool} isHost={isHost} shape={draw.shape} setShape={draw.setShape} angle={draw.angle} setAngle={draw.setAngle}
-        strokeCount={state.strokes.length} onClear={clearStrokes} />}
-
-      {!narrow && isHost && tool === 'build' && <BuildOptions mode={build.mode} setMode={build.setMode} look={build.look} setLook={build.setLook} color={build.color} setColor={build.setColor}
-        height={build.height} setHeight={build.setHeight} floorColor={build.floorColor} setFloorColor={build.setFloorColor} floorH={build.floorH} setFloorH={build.setFloorH} erase={build.erase} setErase={build.setErase}
-        canClear={(build.erase === 'floor' ? floors : base).length > 0} onClear={() => dispatch(build.erase === 'floor' ? { type: 'eraseFloors', rects: floors } : { type: 'clearWalls' })} />}
-
-      {!narrow && isHost && tool === 'fog' && <FogOptions on={fog.on} setOn={on => dispatch({ type: 'fogOn', on })} mode={fogTool.mode} setMode={fogTool.setMode} canReset={fog.open.length > 0} onReset={() => dispatch({ type: 'fogReset' })} />}
+      {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} />}
 
       {!leftOpen && (
         <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
@@ -380,7 +333,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
         <PeopleList peers={peers} isHost={isHost} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
-        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicHandlers} />
+        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
         <CombatPanel state={state} isHost={isHost} selectedTokens={selectedTokens} dispatch={dispatch} />
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}
@@ -405,27 +358,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
 
-      <div className="dice3d" data-rolling={dice.batches.length} data-hidden={dice.hidden.size} data-shown={dice.shown.join(';')} data-last={dice.last}>
-        <DiceOverlay batches={dice.batches} onSettled={dice.onSettled} onDone={dice.onDone} />
-      </div>
-
-      <footer className="hint">
-        {selecting
-          ? <>Esquerdo no vazio faz a caixa de seleção · Shift soma · arraste tokens{isHost ? ' e objetos' : ''} · direito move a câmera · meio gira · roda dá zoom{isHost ? ' · Q/E giram objeto · Delete remove' : ''}</>
-          : tool === 'ruler' ? <>Régua: arraste com o esquerdo de um ponto a outro (some ao soltar) · 1 quadrado = 1,5 m, diagonal conta 1 · direito move a câmera · V volta pra Selecionar</>
-          : tool === 'ping' ? <>Apontar: clique com o esquerdo pra mostrar um sinal pra todos · direito move a câmera · V volta pra Selecionar</>
-          : tool === 'draw' ? <>Desenhar: arraste com o esquerdo · até 10 traços seus (o 11º apaga o seu mais antigo) · E é a borracha · direito move a câmera</>
-          : tool === 'erase' ? <>Borracha: clique ou passe por cima de um traço pra apagar (qualquer traço){isHost ? ' · "Limpar tudo" apaga todos' : ''} · direito move a câmera · V volta pra Selecionar</>
-          : tool === 'area' ? <>Área: arraste da origem pra direção · [ e ] abrem e fecham o cone · pra remover, clique nela no Selecionar · direito move a câmera</>
-          : tool === 'fog' ? <>Névoa: arraste um retângulo pra {fogTool.mode === 'open' ? 'revelar' : 'cobrir'} · um clique pega um quadrado · os jogadores só veem o que está revelado · token de jogador sempre aparece · Esc cancela</>
-          : tool === 'build' ? (build.mode === 'wall'
-            ? <>Construir: arraste pelas linhas da grade · por cima de uma parede pronta, troca a cor e a altura · Esc cancela · direito move a câmera</>
-            : build.mode === 'floor' ? <>Chão: arraste um retângulo · um clique põe um quadrado só · por cima de um chão pronto, troca a altura e a cor · Esc cancela · direito move a câmera</>
-            : build.mode !== 'erase' ? <>{build.mode === 'door' ? 'Porta' : 'Janela'}: clique numa parede pra colocar{build.mode === 'door' && ', ou numa porta pronta pra trocar'} · arraste uma peça pra mudar de lugar{build.mode === 'door' && ' · no Selecionar, clique na porta pra abrir e fechar'} · Esc cancela</>
-            : build.erase === 'floor' ? <>Apagar chão: arraste um retângulo · tokens, objetos e paredes descem junto · Esc cancela · direito move a câmera</>
-            : <>Apagar: clique ou arraste por cima (o que ficar vermelho sai ao soltar) · porta e janela saem sem levar a parede · Esc cancela · direito move a câmera</>)
-          : <>Mover: botão esquerdo arrasta a câmera · direito gira · roda dá zoom · tokens{isHost ? ' e objetos' : ''} travados · V volta pra Selecionar</>}
-      </footer>
+      <Dice3d dice={dice} />
+      <ToolHint tool={tool} isHost={isHost} buildMode={build.mode} erase={build.erase} fogMode={fogTool.mode} />
 
       {busy && <div className="toast info" role="status">{busy}</div>}
       {!busy && (toast || session.saveErr) && <div className="toast" role="status">{toast || session.saveErr}</div>}

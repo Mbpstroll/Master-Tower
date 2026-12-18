@@ -43,20 +43,21 @@ app/
   src/
     App.tsx              decide entre a tela de entrada e a mesa
     screens/             telas: Lobby (entrada) e table/ (a mesa)
-      table/             Table.tsx (monta a mesa: cena, etiquetas, painéis e funcionalidades), useLivePositions (posições
-                         ao vivo e espera do movimento) e useStable (função que não muda, pros painéis com memo)
+      table/             Table.tsx (monta a mesa: chama o hook de cada funcionalidade e põe os painéis no lugar; a lógica
+                         de cada uma fica na pasta dela em features/) e useLivePositions (posições ao vivo e espera do movimento)
     features/            uma pasta por funcionalidade, com o hook, o painel e o CSS dela juntos. Funcionalidade nova
                          ganha pasta própria aqui; as regras puras dela continuam em table/ (o applyAction precisa de todas)
-      tools/             barra de ferramentas (Toolbar, tools.tsx: ferramenta nova entra aqui), opções da ferramenta
-                         (ToolOptions), useStageInput (mouse na mesa, repassa o clique pra ferramenta ativa) e useCellRect
+      tools/             barra de ferramentas (Toolbar, tools.tsx: ferramenta nova entra aqui), ToolDock (a barra e o
+                         painel de opções da ferramenta ativa), opções do desenho e da área (ToolOptions), dica do rodapé (ToolHint), useStageInput (mouse na mesa, repassa o clique pra ferramenta ativa) e useCellRect
                          (arrasto de retângulo na grade, usado pelo chão e pela névoa)
       ruler/             régua, ping e "Olhem pra cá" (useRulerPing)
       draw/              desenho e área de efeito (useDrawTools)
-      build/             paredes, portas, janelas e chão (useBuildTool, BuildOptions, WallViewButton)
+      build/             paredes, portas, janelas e chão (useBuildTool, BuildOptions), portas no Selecionar (useDoors) e
+                         visualização das paredes (useWallView, WallViewButton)
       fog/               névoa (useFogTool, FogOptions)
       chat/              chat com rolagens e caixa de dados
-      dice/              dados 3D (B-17): useDice3d, formatos, física (cannon-es), faces e a camada por cima da tela
-      music/             música (B-04): useMusic, MusicPanel, onde a faixa deveria estar (sync.ts), players do YouTube e
+      dice/              dados 3D (B-17): useDice3d, Dice3d (a camada), formatos, física (cannon-es), faces e a camada por cima da tela
+      music/             música (B-04): useMusic (player) e useMusicControls (botões e topo), MusicPanel, onde a faixa deveria estar (sync.ts), players do YouTube e
                          de arquivo (youtube.ts, file.ts) com a mesma forma (device.ts), o que a tela sabe da música
                          (view.ts) e o player falso dos testes (fake.ts)
       combat/            turnos e iniciativa (B-16): CombatPanel e TurnBanner
@@ -85,7 +86,8 @@ app/
       webrtc.ts          conexão direta (WebRTC + PeerJS): o mestre é o centro e repassa tudo
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
     assets/              de onde vêm os arquivos (.glb, imagens, texturas, áudio)
-    ui/                  painéis e componentes da interface (TopBar é o topo da mesa)
+    ui/                  painéis e componentes da interface (TopBar é o topo da mesa), storage.ts (preferências do navegador:
+                         todas as chaves mesa-* na lista PREFS) e useStable (função que não muda, pros painéis com memo)
       sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
                          fields/ (campos reaproveitáveis: texto, número, lista arrastável, liga/desliga, tirar)
     system/              sistemas de RPG (D&D 5e, Call of Cthulhu, Livre): o modelo de ficha de cada um
@@ -104,6 +106,7 @@ app/
 - **Toda mudança na mesa é uma ação.** A interface chama `session.dispatch({ type, ... })`. O mestre aplica com `applyAction` (table/actions.ts); o jogador só manda o pedido. Funcionalidade nova = ação nova: tipo na união `Action` (table/types.ts), caso em `table/actions.ts` (+ permissão em `table/permissions.ts` e schema Zod em `table/validate.ts` se o jogador puder pedir).
 - **O mestre é a autoridade.** Tudo que vem de jogador passa por `table/validate.ts` (Zod) antes de ser aplicado. O TypeScript confere o código; o Zod confere os dados que chegam pela rede.
 - **Pela rede vai só a mudança.** O mestre manda a ação que aplicou (`'act'`, com o número da versão) e cada jogador aplica na cópia dele com o mesmo `applyAction`; por isso `applyAction` tem que ser pura e sem sorteio (ids e resultados de dado vêm dentro da ação). A mesa inteira (`'st'`) só vai quando alguém entra, quando o jogador pula uma versão e pede (`'sync'`), quando a ação passa de 3 KB e a cada 30 s como segurança.
+- **Funcionalidade nova ganha pasta em `src/features/`:** o hook (estado e lógica da tela), o painel e o CSS dela. O hook devolve o que o painel precisa pronto (ex: `options` do Construir e da Névoa) e funções estáveis, então o Table só chama o hook e põe o painel no lugar. Prop nova pra painel com memo sai estável (`useStable` ou `useMemo`), senão ele volta a redesenhar a cada movimento de token. Preferência nova do navegador entra na lista `PREFS` (ui/storage.ts).
 - **A rede fica só em `net/`.** O WebRTC do programa instalado entra como um novo transporte, sem mexer no resto.
 - **Arquivos ficam só em `assets/`.** O upload pro Claude (`claudeSource.ts`) vai ser trocado pela pasta local do mestre.
 - **Dados: qualquer um rola a qualquer momento, sem trava.** O jogador pede, o mestre sorteia (`resolveRoll`) e o resultado entra no chat da mesa (`state.log`, últimas 60 entradas). O chat é um registro com tipos (`kind: 'roll'` hoje; mensagens entram como outro tipo).

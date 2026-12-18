@@ -1,5 +1,16 @@
-// Preferências deste navegador (nome, última mesa). Pode não existir: nunca guardar nada importante aqui.
+// Preferências deste navegador. Pode não existir: nunca guardar nada importante aqui.
+// Todas as chaves ficam nesta lista. Não trocar os nomes: é o que já está salvo no navegador de cada um.
+export const PREFS = [
+  'mesa-nick', 'mesa-last-host', 'mesa-last-system', 'mesa-direct', // entrada
+  'mesa-left-open', 'mesa-chat-tab', 'mesa-dice3d', // painéis
+  'mesa-wall-view', 'mesa-wall-color', 'mesa-wall-h', 'mesa-floor-color', 'mesa-floor-h', // construir
+  'mesa-area-shape', 'mesa-cone-angle', // área de efeito
+  'mesa-music-vol', 'mesa-music-mute', // música
+  'mesa-sheet-rect', 'mesa-inv-view', // ficha
+] as const
+export type PrefKey = (typeof PREFS)[number]
+
 export const store = {
-  get: (k: string): string | null => { try { return localStorage.getItem(k) } catch { return null } },
-  set: (k: string, v: string): void => { try { localStorage.setItem(k, v) } catch { /* sem storage */ } },
+  get: (k: PrefKey): string | null => { try { return localStorage.getItem(k) } catch { return null } },
+  set: (k: PrefKey, v: string): void => { try { localStorage.setItem(k, v) } catch { /* sem storage: vale só nesta aba */ } },
 }

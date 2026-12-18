@@ -1,5 +1,5 @@
 // Ferramenta Névoa (B-30), só do mestre: arrasta um retângulo na grade pra revelar ou cobrir.
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { rectText } from '../../table/floors'
 import { MAX_FOG_CELLS, setFogArea } from '../../table/fog'
 import { useCellRect } from '../tools/useCellRect'
@@ -40,5 +40,9 @@ export function useFogTool({ tool, fog, dispatch, pick, say }: Opts) {
   }
   const view = useMemo((): FloorGhost | null => (tool === 'fog' && rect
     ? { rect: rect.r, h: 0, color: mode === 'open' ? '#f2c14e' : '#5b6b9a', label: rect.drag ? rectText(rect.r) : '' } : null), [tool, rect, mode])
-  return { mode, setMode, down, move: cells.move, up, cancel, hoverAt, busy: cells.busy, view }
+  // props do painel FogOptions
+  const setOn = useCallback((on: boolean) => dispatch({ type: 'fogOn', on }), [dispatch])
+  const onReset = useCallback(() => dispatch({ type: 'fogReset' }), [dispatch])
+  const options = { on: fog.on, setOn, mode, setMode, canReset: fog.open.length > 0, onReset }
+  return { mode, setMode, down, move: cells.move, up, cancel, hoverAt, busy: cells.busy, view, options }
 }

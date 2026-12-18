@@ -4,10 +4,11 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Html, Line } from '@react-three/drei'
 import { cellDistance, METERS_PER_CELL } from '../table/grid'
-import { PING_MS } from '../net/fx'
 import { areaLabel, areaPolygon } from '../table/draw'
 import type { AreaDraft } from '../net/types'
 import type { Pos } from '../table/types'
+
+export const PING_MS = 3000 // quanto tempo o sinal fica pulsando
 
 export interface RulerView { key: string; a: Pos; b: Pos; color: string; nick?: string }
 export interface PingView { id: string; pos: Pos; color: string; t0: number }

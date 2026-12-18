@@ -3,7 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from 'react'
 import { store } from '../storage'
 
-export const RECT_KEY = 'mesa-sheet-rect'
+const RECT_KEY = 'mesa-sheet-rect'
 const MIN_W = 380, MIN_H = 300, GAP = 16, TOP = 60
 
 interface Rect { x: number; y: number; w: number; h: number }

@@ -10,14 +10,13 @@ import type { AreaDraft, Peer } from '../../net/types'
 import type { Action, Area, AreaShape, Pos, Stroke } from '../../table/types'
 import type { Tool } from '../tools/tools'
 import type { AreaView, StrokeView } from '../../scene/Fx'
+import { store } from '../../ui/storage'
 
 
 const STEP = 0.12 // distância mínima entre dois pontos do traço enquanto desenha
 const ERASE_DIST = 0.35 // a borracha pega o traço a menos disso (em quadrados)
 
 // preferências de quem usa (não vão pela rede): último formato e ângulo do cone
-const load = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
-const save = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* sem armazenamento */ } }
 const clampAngle = (n: number) => Math.max(15, Math.min(180, Math.round(n)))
 
 interface Opts {
@@ -32,10 +31,10 @@ interface Opts {
 }
 
 export function useDrawTools({ tool, snap, strokes, areas, peers, dispatch, setSketch, myColor }: Opts) {
-  const [shape, setShapeState] = useState<AreaShape>(() => { const v = load('mesa-area-shape'); return v === 'cone' || v === 'line' ? v : 'circle' })
-  const [angle, setAngleState] = useState(() => { const v = Number(load('mesa-cone-angle')); return Number.isFinite(v) && v >= 15 ? clampAngle(v) : 53 })
-  const setShape = useCallback((s: AreaShape) => { setShapeState(s); save('mesa-area-shape', s) }, [])
-  const setAngle = useCallback((n: number) => { const a = clampAngle(n); setAngleState(a); save('mesa-cone-angle', String(a)) }, [])
+  const [shape, setShapeState] = useState<AreaShape>(() => { const v = store.get('mesa-area-shape'); return v === 'cone' || v === 'line' ? v : 'circle' })
+  const [angle, setAngleState] = useState(() => { const v = Number(store.get('mesa-cone-angle')); return Number.isFinite(v) && v >= 15 ? clampAngle(v) : 53 })
+  const setShape = useCallback((s: AreaShape) => { setShapeState(s); store.set('mesa-area-shape', s) }, [])
+  const setAngle = useCallback((n: number) => { const a = clampAngle(n); setAngleState(a); store.set('mesa-cone-angle', String(a)) }, [])
 
   // o que estou fazendo agora (ref muda na hora; o estado é pra redesenhar)
   const [myStroke, setMyStroke] = useState<number[] | null>(null)
@@ -161,8 +160,12 @@ export function useDrawTools({ tool, snap, strokes, areas, peers, dispatch, setS
   }, [areas, peers, myDraft, myColor, pickedArea])
   const liveCount = strokeViews.filter(s => s.live && s.key !== 'live:me').length + areaViews.filter(a => a.draft && a.key !== 'draft:me').length
 
+  // remover a área escolhida (Selecionar) e "Limpar tudo" da Borracha (só o mestre)
+  const removeArea = useCallback((id: string) => { dispatch({ type: 'removeArea', id }); setPickedArea(null) }, [dispatch])
+  const clearAll = useCallback(() => dispatch({ type: 'clearStrokes' }), [dispatch])
+
   return {
-    shape, setShape, angle, setAngle, nudgeAngle,
+    shape, setShape, angle, setAngle, nudgeAngle, removeArea, clearAll,
     down, move, up, cancel, busy,
     areaAt, pickedArea, setPickedArea, picked,
     strokeViews, areaViews, liveCount,

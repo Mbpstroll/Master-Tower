@@ -4,15 +4,15 @@
 // Volume e mudo são só daqui (lembrados no navegador), não vão pela rede.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BLOCKED, type MusicDevice } from './device'
-import { ytDevice } from './youtube'
+import { parseYouTube, ytDevice } from './youtube'
 import { fileDevice } from './file'
 import { musicTarget, srcKey, type MusicTarget } from './sync'
-import type { Music } from '../../table/types'
+import type { Action, Music, MusicOp } from '../../table/types'
+import { useStable } from '../../ui/useStable'
 import type { MusicStatus, MusicView } from './view'
+import { store } from '../../ui/storage'
 
 const DRIFT = 1 // segundos fora antes de pular pro ponto certo
-const read = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
-const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* sem armazenamento */ } }
 
 interface Opts {
   canYouTube: boolean // a página do Claude não deixa tocar YouTube
@@ -30,8 +30,8 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
   const [blocked, setBlocked] = useState(false)
   const blockedRef = useRef(false)
   const asking = useRef(false) // já pedi pra tocar e estou esperando a resposta
-  const [vol, setVolState] = useState(() => Math.max(0, Math.min(100, Number(read('mesa-music-vol', '70')) || 0)))
-  const [muted, setMutedState] = useState(() => read('mesa-music-mute', '0') === '1')
+  const [vol, setVolState] = useState(() => Math.max(0, Math.min(100, Number(store.get('mesa-music-vol') ?? '70') || 0)))
+  const [muted, setMutedState] = useState(() => store.get('mesa-music-mute') === '1')
   const level = useRef(0)
 
   const setBlock = useCallback((b: boolean) => { blockedRef.current = b; setBlocked(b) }, [])
@@ -105,8 +105,8 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
     return () => window.removeEventListener('pointerdown', go, true)
   }, [blocked, tryPlay, setBlock])
 
-  const setVol = useCallback((v: number) => { setVolState(v); write('mesa-music-vol', String(v)) }, [])
-  const setMuted = useCallback((v: boolean) => { setMutedState(v); write('mesa-music-mute', v ? '1' : '0') }, [])
+  const setVol = useCallback((v: number) => { setVolState(v); store.set('mesa-music-vol', String(v)) }, [])
+  const setMuted = useCallback((v: boolean) => { setMutedState(v); store.set('mesa-music-mute', v ? '1' : '0') }, [])
   const unlock = useCallback(() => { const d = dev.current?.d; if (d) { setBlock(false); tryPlay(d) } }, [tryPlay, setBlock])
 
   // o que a tela mostra (só do retrato: o player em si fica fora do desenho da tela).
@@ -128,3 +128,23 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
   }, [music, hostNow, s, kind, canYouTube, fileReachable, blocked, unlock, vol, setVol, muted, setMuted])
 }
 
+
+// Botões da música: cada um vira um pedido 'music' que leva o ponto atual da faixa.
+// Funções estáveis (useStable), pra o painel com memo não redesenhar a cada movimento de token
+export function useMusicControls(music: Music | null, mv: MusicView, dispatch: (a: Action) => void) {
+  const at = () => mv.target?.pos ?? 0
+  const send = useStable((m: MusicOp) => dispatch({ type: 'music', m }))
+  const handlers = {
+    onLink: useStable((text: string) => { const id = parseYouTube(text); if (id) send({ op: 'set', src: { kind: 'yt', id }, name: 'youtu.be/' + id }); return !!id }),
+    onPlay: useStable(() => send({ op: 'play', pos: mv.status === 'ended' ? 0 : at() })),
+    onPause: useStable(() => send({ op: 'pause', pos: at() })),
+    onSeek: useStable((s: number) => send({ op: 'seek', pos: s })),
+    onLoop: useStable((on: boolean) => send({ op: 'loop', on, pos: at() })),
+    onStop: useStable(() => send({ op: 'stop' })),
+  }
+  // o que aparece no topo da mesa (só muda quando o que se vê muda)
+  const show = !!music && mv.status !== 'ended' && mv.status !== 'none'
+  const title = mv.title || music?.name || '', by = music?.by ?? ''
+  const top = useMemo(() => (show ? { title, by, blocked: mv.blocked, unlock: mv.unlock } : null), [show, title, by, mv.blocked, mv.unlock])
+  return { send, handlers, top }
+}
