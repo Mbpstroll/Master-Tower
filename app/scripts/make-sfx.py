@@ -82,10 +82,10 @@ save('ui-open', mix(0.18, (0, tone(520, 0.1, 0.04)), (0.06, tone(780, 0.12, 0.05
 save('ui-close', mix(0.18, (0, tone(780, 0.1, 0.04)), (0.06, tone(520, 0.12, 0.05)), (0, noise(0.15, 0.05, 0.08) * 0.4)), 0.6)
 save('ui-error', mix(0.25, (0, tone(180, 0.09, 0.05, kind='square')), (0.12, tone(150, 0.12, 0.06, kind='square'))), 0.55)
 
-# Dados
-save('dice-roll', clatter(0.7, 11))
-save('dice-land', mix(0.3, (0, knock([2100, 3500], 0.12, 0.02)), (0.09, knock([1900, 3300], 0.12, 0.025)), (0.16, knock([600, 2000, 3200], 0.14, 0.04) * 1.3)))
-save('dice-result', clatter(0.35, 5, 1.4))
+# Dados: uma batida por impacto (3 versões sorteadas; o tom de cada tipo de dado vem do DICE_PITCH no catálogo)
+for k, (f, d) in enumerate([(2300, 0.022), (2700, 0.018), (2000, 0.026)], 1):
+    save(f'dice-hit-{k}', mix(0.14, (0, knock([f, f * 1.63, f * 2.41], 0.13, d, 0.5)), (0, tone(f * 0.28, 0.06, 0.012) * 0.6)), 0.8)
+save('dice-result', knock([2600, 4200], 0.06, 0.012, 0.4), 0.6)
 
 # Mesa
 save('token-pick', mix(0.1, (0, tone(np.linspace(300, 520, int(SR * 0.08)), 0.08, 0.04)), (0, noise(0.06, 0.02, 0.1) * 0.5)), 0.5)

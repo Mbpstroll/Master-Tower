@@ -7,6 +7,8 @@ import type * as THREE from 'three'
 import { dieGeometry, dieMaterials } from './faces'
 import { readTop, STEP, type DieTrack } from './simulate'
 import { CAM, FOV, HOLD_MS, type DiceBatch } from './tray'
+import { sfx } from '../sfx/player'
+import { DICE_PITCH } from '../sfx/catalog'
 
 interface Props {
   batches: DiceBatch[]
@@ -22,7 +24,7 @@ function Die({ d, color, mref }: { d: DieTrack; color: string; mref: (m: THREE.M
 
 function Batch({ b, onSettled, onDone }: { b: DiceBatch; onSettled: Props['onSettled']; onDone: Props['onDone'] }) {
   const meshes = useRef<(THREE.Mesh | null)[]>([])
-  const t = useRef<{ start: number | null; settledAt: number | null; done: boolean }>({ start: null, settledAt: null, done: false })
+  const t = useRef<{ start: number | null; settledAt: number | null; done: boolean; hit: number }>({ start: null, settledAt: null, done: false, hit: 0 })
   const last = b.sim.steps - 1
   useFrame(() => {
     const now = performance.now(), st = t.current
@@ -31,6 +33,11 @@ function Batch({ b, onSettled, onDone }: { b: DiceBatch; onSettled: Props['onSet
     if ((globalThis as { __mesaDiceFreeze?: boolean }).__mesaDiceFreeze) return
     if (st.start === null) st.start = now // conta do primeiro quadro desenhado, não de quando chegou
     const step = Math.min(last, Math.floor((now - st.start) / 1000 / STEP))
+    // som de cada batida no passo em que ela acontece na animação
+    for (const h = b.sim.hits; st.hit < h.length && h[st.hit].step <= step; st.hit++) {
+      const { die, v } = h[st.hit]
+      sfx('dice.hit', { vol: Math.min(1, Math.max(0.15, v / 8)), rate: DICE_PITCH[b.sim.dice[die].spec.shape] ?? 1 })
+    }
     b.sim.dice.forEach((d, i) => {
       const m = meshes.current[i]
       if (!m) return

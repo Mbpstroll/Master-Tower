@@ -38,7 +38,11 @@ export function soundsFor(prev: TableState, next: TableState, ctx: ChangeCtx): S
     const seen = new Set(prev.log.map(e => e.id))
     const fresh = next.log.filter(e => !seen.has(e.id))
     if (fresh.some(e => e.kind === 'msg' && !ctx.mine(e.id))) out.push('chat.msg')
-    if (!ctx.dice3d && fresh.some(e => e.kind === 'roll')) out.push('dice.result')
+    // um clique por dado (até 8 por mudança); quem toca espaça os repetidos (useSfx)
+    if (!ctx.dice3d) {
+      const n = fresh.reduce((k, e) => k + (e.kind === 'roll' ? e.results.length : 0), 0)
+      for (let k = 0; k < Math.min(8, n); k++) out.push('dice.result')
+    }
   }
   return out
 }

@@ -12,7 +12,15 @@ export function useSfx(state: TableState | null, dice3d: boolean) {
   const prev = useRef<TableState | null>(null)
   useEffect(() => {
     // a primeira mesa que chega (ao entrar ou recarregar) não toca nada
-    if (prev.current && state && prev.current !== state) for (const s of soundsFor(prev.current, state, { mine, dice3d })) sfx(s)
+    if (prev.current && state && prev.current !== state) {
+      const seen = new Map<string, number>()
+      for (const s of soundsFor(prev.current, state, { mine, dice3d })) {
+        const k = seen.get(s) ?? 0 // som repetido (um por dado) sai em sequência, 60 ms um do outro
+        seen.set(s, k + 1)
+        if (k) window.setTimeout(() => sfx(s), k * 60)
+        else sfx(s)
+      }
+    }
     prev.current = state
   }, [state, dice3d])
 

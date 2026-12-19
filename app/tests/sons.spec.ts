@@ -7,6 +7,7 @@ import { defaultState } from '../src/table/state'
 import { applyAction } from '../src/table/actions'
 import { soundsFor } from '../src/features/sfx/fromChange'
 import { SFX } from '../src/features/sfx/catalog'
+import { MAX_HITS, simulate, specsFor } from '../src/features/dice/simulate'
 import type { Opening, TableState } from '../src/table/types'
 
 test.afterAll(() => {
@@ -42,6 +43,19 @@ test('sons: o que a mesa pede (sem navegador)', () => {
   const rolled = applyAction(s0, { type: 'roll', rid: 'r1', nick: 'Ana', dice: [20], bonus: 0, results: [{ s: 20, v: 7 }], total: 7, at: 1 })
   check('rolagem com dados 3D: o som vem da animação, não daqui', soundsFor(s0, rolled, none).length === 0)
   check('rolagem com dados 3D desligados: som curto do resultado', soundsFor(s0, rolled, { ...none, dice3d: false }).join() === 'dice.result')
+  const three = applyAction(s0, { type: 'roll', rid: 'r3', nick: 'Ana', dice: [4, 6, 20], bonus: 0, results: [{ s: 4, v: 2 }, { s: 6, v: 5 }, { s: 20, v: 11 }], total: 18, at: 1 })
+  check('dados 3D desligados: um clique por dado', soundsFor(s0, three, { ...none, dice3d: false }).join() === 'dice.result,dice.result,dice.result')
+
+  // batidas da física: cada dado tem as suas, no passo em que bate
+  const sim = simulate(specsFor([{ s: 4, v: 2 }, { s: 6, v: 5 }, { s: 20, v: 11 }]), 'seed-sons', 5, 3)
+  const dice = new Set(sim.hits.map(h => h.die))
+  check('cada um dos 3 dados tem batida própria', dice.size === 3, JSON.stringify(sim.hits.map(h => [h.die, h.step, +h.v.toFixed(1)])))
+  check('batidas em ordem de tempo e dentro da animação', sim.hits.every((h, i) => h.step < sim.steps && (i === 0 || sim.hits[i - 1].step <= h.step)))
+  const many = simulate(specsFor(Array.from({ length: 20 }, () => ({ s: 6, v: 3 }))), 'seed-muitos', 5, 3)
+  check(`20 dados: no máximo ${MAX_HITS} batidas com som`, many.hits.length <= MAX_HITS && many.hits.length > 10, String(many.hits.length))
+  const again = simulate(specsFor([{ s: 4, v: 2 }, { s: 6, v: 5 }, { s: 20, v: 11 }]), 'seed-sons', 5, 3)
+  check('mesma rolagem, mesmas batidas em todas as telas', JSON.stringify(again.hits) === JSON.stringify(sim.hits))
+
   const both = applyAction(moved, { type: 'combat', c: { op: 'start', ids: ['t1'] } })
   check('duas mudanças juntas (mesa inteira chegando): os dois sons', soundsFor(s0, both, none).join() === 'token.drop,combat.start', soundsFor(s0, both, none).join())
 })
@@ -62,7 +76,7 @@ test('sons: mestre e jogador', async ({ browser }) => {
       try { await c.decodeAudioData(await (await fetch('./sfx/' + f)).arrayBuffer()) } catch { out.push(f) }
     }
     return out
-  }, [...new Set(Object.values(SFX).map(d => d.file))])
+  }, [...new Set(Object.values(SFX).flatMap((d: { file: string; variants?: string[] }) => [d.file, ...(d.variants ?? [])]))])
   check('todos os arquivos do catálogo existem e abrem como áudio', bad.length === 0, bad.join())
 
   // token: quem arrasta ouve pegar e soltar; o outro ouve soltar
@@ -103,6 +117,18 @@ test('sons: mestre e jogador', async ({ browser }) => {
   await dragToken(host, 'Thalos', { dx: -15, dy: 12 })
   check('com Mesa no zero, o mestre não ouve o token', await heard(player, 'token.drop') && !(await played(host)).some(n => n.startsWith('token.')), (await played(host)).join())
 
+  check('sem erro na página', errors.length === 0, errors.join(' | '))
+  await ctx.close()
+})
+
+test('sons: cada dado 3D bate com som próprio', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser, { dice3d: true })
+  await clear(player)
+  await rollDice(player.locator('.panel.chat'), 4, 6, 20)
+  await until(async () => (await player.locator('.dice3d').getAttribute('data-rolling')) === '0' && (await played(player)).includes('dice.hit'), 20000)
+  const hits = (await played(player)).filter(n => n === 'dice.hit').length
+  check('3 dados: várias batidas, não um som só', hits >= 3, String(hits))
+  check('o outro lado também ouve as batidas', (await played(host)).includes('dice.hit'))
   check('sem erro na página', errors.length === 0, errors.join(' | '))
   await ctx.close()
 })

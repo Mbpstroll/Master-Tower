@@ -21,7 +21,11 @@ export interface DieTrack {
   frames: Float32Array // x, y, z, qx, qy, qz, qw por passo
 }
 
-export interface Simulation { dice: DieTrack[]; steps: number; settled: boolean }
+export interface DieHit { step: number; die: number; v: number } // batida: passo, qual dado e força (velocidade do impacto)
+export interface Simulation { dice: DieTrack[]; steps: number; settled: boolean; hits: DieHit[] }
+
+export const MAX_HITS = 24 // batidas com som por rolagem: com muitos dados, as mais fracas saem
+const MIN_HIT = 0.8 // impacto mais fraco que isso não faz som (dado só encostando)
 
 const range = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i))
 
@@ -93,6 +97,9 @@ export function simulate(specs: readonly DieSpec[], seed: string, halfW: number,
   wall([0, 0, -halfD], [0, 1, 0], 0)
   wall([0, 0, halfD], [0, 1, 0], Math.PI)
 
+  const hits: DieHit[] = [], lastHit: (DieHit | undefined)[] = []
+  let steps = 0, settled = false
+
   // os dados entram por um dos lados, em fila, e são jogados pro meio girando
   const fromLeft = rnd() < 0.5
   const bodies = specs.map((spec, i) => {
@@ -105,11 +112,19 @@ export function simulate(specs: readonly DieSpec[], seed: string, halfW: number,
     b.velocity.set(-side * (5 + rnd() * 4), 1 + rnd() * 2, (rnd() - 0.5) * 4)
     b.angularVelocity.set((rnd() - 0.5) * 30, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30)
     world.addBody(b)
+    // só dispara no primeiro contato de cada par (dado parado encostado não repete)
+    b.addEventListener('collide', (e: { contact: CANNON.ContactEquation }) => {
+      const v = Math.abs(e.contact.getImpactVelocityAlongNormal())
+      const prev = lastHit[i]
+      if (v < MIN_HIT || (prev && steps - prev.step < 3 && prev.v >= v)) return // mesma batida tocando dois lugares de uma vez
+      if (prev && steps - prev.step < 3) { prev.v = v; return }
+      lastHit[i] = { step: steps, die: i, v }
+      hits.push(lastHit[i])
+    })
     return b
   })
 
   const frames = specs.map(() => new Float32Array(MAX_STEPS * 7))
-  let steps = 0, settled = false
   while (steps < MAX_STEPS) {
     world.step(STEP)
     bodies.forEach((b, i) => {
@@ -128,7 +143,8 @@ export function simulate(specs: readonly DieSpec[], seed: string, halfW: number,
     const top = topIndex(solid(spec.shape), [f[o + 3], f[o + 4], f[o + 5], f[o + 6]])
     return { spec, labels: relabel(spec.labels, top, spec.target), frames: f.slice(0, steps * 7) }
   })
-  return { dice, steps, settled }
+  const loud = hits.toSorted((a, b) => b.v - a.v).slice(0, MAX_HITS).toSorted((a, b) => a.step - b.step)
+  return { dice, steps, settled, hits: loud }
 }
 
 // quanto um dado andou e girou entre o passo "back" passos atrás e o passo "step"

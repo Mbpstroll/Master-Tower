@@ -61,9 +61,10 @@ function load(c: AudioContext, file: string): Promise<AudioBuffer | null> {
   return p
 }
 
-export function sfx(name: SfxName): void {
+// opts: volume e tom a mais pra essa vez (a batida do dado usa a força e o tipo do dado)
+export function sfx(name: SfxName, opts: { vol?: number; rate?: number } = {}): void {
   const def: SfxDef = SFX[name]
-  const vol = volumes[def.group] * (def.vol ?? 1)
+  const vol = volumes[def.group] * (def.vol ?? 1) * (opts.vol ?? 1)
   if (vol <= 0) return
   const now = performance.now()
   if (now - (lastAt.get(name) ?? -1e9) < (def.gap ?? 80)) return
@@ -77,11 +78,12 @@ export function sfx(name: SfxName): void {
   if (!c) return
   // antes do primeiro clique na página o navegador barra: o som é perdido em vez de tocar atrasado depois
   if (c.state !== 'running' && navigator.userActivation?.hasBeenActive === false) return
-  void Promise.all([load(c, def.file), c.state === 'running' ? null : c.resume()]).then(([buf]) => {
+  const files = [def.file, ...(def.variants ?? [])]
+  void Promise.all([load(c, files[Math.floor(Math.random() * files.length)]), c.state === 'running' ? null : c.resume()]).then(([buf]) => {
     if (!buf) return
     const src = c.createBufferSource(), gain = c.createGain()
     src.buffer = buf
-    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * (def.pitch ?? 0)
+    src.playbackRate.value = (opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * (def.pitch ?? 0))
     gain.gain.value = vol
     src.connect(gain).connect(c.destination)
     src.start()

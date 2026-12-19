@@ -16,6 +16,7 @@ export const GROUPS: { id: SfxGroup; label: string; def: number }[] = [
 export interface SfxDef {
   group: SfxGroup
   file: string // arquivo em public/sfx/
+  variants?: string[] // outros arquivos sorteados junto com o `file` a cada vez
   vol?: number // volume do próprio som, 0 a 1 (padrão 1), multiplicado pelo do grupo
   pitch?: number // variação de tom sorteada a cada vez (0.05 = até 5% mais grave ou agudo), pra não soar repetido
   gap?: number // ms mínimos entre duas vezes do mesmo som (padrão 80): 20 tokens soltos juntos viram 1 som
@@ -29,9 +30,10 @@ export const SFX = {
   'ui.close': { group: 'ui', file: 'ui-close.wav', vol: 0.7 },
   'ui.error': { group: 'ui', file: 'ui-error.wav', vol: 0.6, gap: 400 },
 
-  'dice.roll': { group: 'dice', file: 'dice-roll.wav', pitch: 0.08, gap: 150 },
-  'dice.land': { group: 'dice', file: 'dice-land.wav', pitch: 0.06, gap: 150 },
-  'dice.result': { group: 'dice', file: 'dice-result.wav', pitch: 0.05, gap: 150 }, // dados 3D desligados
+  // cada batida de cada dado na animação 3D (volume pela força da batida, tom pelo tipo: DICE_PITCH)
+  'dice.hit': { group: 'dice', file: 'dice-hit-1.wav', variants: ['dice-hit-2.wav', 'dice-hit-3.wav'], pitch: 0.06, gap: 0 },
+  // dados 3D desligados: um clique por dado, em sequência rápida
+  'dice.result': { group: 'dice', file: 'dice-result.wav', pitch: 0.08, gap: 0 },
 
   'token.pick': { group: 'table', file: 'token-pick.wav', vol: 0.6, pitch: 0.06 },
   'token.drop': { group: 'table', file: 'token-drop.wav', pitch: 0.08, gap: 120 },
@@ -47,3 +49,6 @@ export const SFX = {
 } satisfies Record<string, SfxDef>
 
 export type SfxName = keyof typeof SFX
+
+// tom da batida de cada tipo de dado (1 = como o arquivo; maior = mais agudo). O d100 usa o do d10
+export const DICE_PITCH: Record<number, number> = { 4: 1.4, 6: 1.2, 8: 1.1, 10: 1, 12: 0.9, 20: 0.8 }
