@@ -1,5 +1,6 @@
 // Porta no Selecionar (B-55): o mestre abre e fecha com um clique; a trancada treme pra todos
 // (mensagem passageira 'knock') e só o mestre vê o "Destrancar".
+import { sfx } from '../sfx/player'
 import { useEffect, useRef, useState } from 'react'
 import { KNOCK_GAP } from '../../net/fx'
 import { openingAt } from '../../table/openings'
@@ -17,7 +18,7 @@ interface Opts {
 export function useDoors({ session, openings, selecting, toggleDoor }: Opts) {
   const { knock, onKnock, isHost, code, dispatch } = session
   const shakeRef: ShakeRef = useRef(null)
-  useEffect(() => onKnock(e => shakeRef.current?.(e)), [onKnock, code])
+  useEffect(() => onKnock(e => { shakeRef.current?.(e); sfx('door.locked') }), [onKnock, code])
   const lastKnock = useRef(0)
   const [tipAt, setTipAt] = useState<WallEdge | null>(null)
   const tipDoor = tipAt && selecting ? openingAt(openings, tipAt) : undefined
@@ -28,7 +29,7 @@ export function useDoors({ session, openings, selecting, toggleDoor }: Opts) {
     if (!o.locked) { toggleDoor(o); return }
     if (Date.now() - lastKnock.current < KNOCK_GAP) return
     lastKnock.current = Date.now()
-    shakeRef.current?.(o); knock(o)
+    shakeRef.current?.(o); knock(o); sfx('door.locked')
   }
   const onUnlock = () => {
     if (tipAt) dispatch({ type: 'unlockDoor', at: tipAt } satisfies Action)

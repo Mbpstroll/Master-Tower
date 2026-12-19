@@ -1,0 +1,108 @@
+// Testes dos efeitos sonoros: o que cada mudança da mesa pede e quem ouve o quê.
+// O som de verdade não dá pra ouvir aqui: confere pelo contador __mesaSfx.played (o que tocaria)
+// e que os arquivos do catálogo abrem como áudio no navegador.
+import { test, type Page } from '@playwright/test'
+import { check, dragToken, openPair, results, rollDice, savedTokens, until } from './helpers'
+import { defaultState } from '../src/table/state'
+import { applyAction } from '../src/table/actions'
+import { soundsFor } from '../src/features/sfx/fromChange'
+import { SFX } from '../src/features/sfx/catalog'
+import type { Opening, TableState } from '../src/table/types'
+
+test.afterAll(() => {
+  const failed = results.filter(r => !r.ok).length
+  console.log(`\n${results.length - failed}/${results.length} verificações passaram`)
+})
+
+const none = { mine: () => false, dice3d: true }
+
+test('sons: o que a mesa pede (sem navegador)', () => {
+  const s0 = defaultState('free')
+  const moved = applyAction(s0, { type: 'moveToken', id: 't1', pos: { x: 0.5, y: 0, z: 0.5 } })
+  check('token que troca de quadrado: som de soltar', soundsFor(s0, moved, none).join() === 'token.drop', soundsFor(s0, moved, none).join())
+  const settled = applyAction(s0, { type: 'settle', heights: { t1: 1 } })
+  check('só a altura mudando (settle): sem som', soundsFor(s0, settled, none).length === 0, soundsFor(s0, settled, none).join())
+  check('mesma mesa: sem som', soundsFor(s0, s0, none).length === 0)
+
+  const door = (open: boolean): Opening => ({ d: 'x', x: 0, z: 0, kind: 'door', open, wide: false, metal: false, color: '#7a5230', locked: false })
+  const closed: TableState = { ...s0, openings: [door(false)] }, opened: TableState = { ...s0, openings: [door(true)] }
+  check('porta abre e fecha', soundsFor(closed, opened, none).join() === 'door.open' && soundsFor(opened, closed, none).join() === 'door.close')
+  check('porta nova já aberta: sem som', soundsFor(s0, opened, none).length === 0)
+
+  const c1 = applyAction(s0, { type: 'combat', c: { op: 'start', ids: ['t1', 't2'] } })
+  check('combate começa', soundsFor(s0, c1, none).join() === 'combat.start')
+  const c2 = applyAction(c1, { type: 'combat', c: { op: 'next', cur: '' } })
+  check('vez muda', soundsFor(c1, c2, none).join() === 'combat.turn', soundsFor(c1, c2, none).join())
+  const c3 = applyAction(c2, { type: 'combat', c: { op: 'end' } })
+  check('combate acaba', soundsFor(c2, c3, none).join() === 'combat.end')
+
+  const said = applyAction(s0, { type: 'say', id: 'm1', text: 'oi', nick: 'Ana', at: 1 })
+  check('mensagem de outra pessoa: aviso', soundsFor(s0, said, none).join() === 'chat.msg')
+  check('mensagem minha: sem aviso', soundsFor(s0, said, { ...none, mine: id => id === 'm1' }).length === 0)
+  const rolled = applyAction(s0, { type: 'roll', rid: 'r1', nick: 'Ana', dice: [20], bonus: 0, results: [{ s: 20, v: 7 }], total: 7, at: 1 })
+  check('rolagem com dados 3D: o som vem da animação, não daqui', soundsFor(s0, rolled, none).length === 0)
+  check('rolagem com dados 3D desligados: som curto do resultado', soundsFor(s0, rolled, { ...none, dice3d: false }).join() === 'dice.result')
+  const both = applyAction(moved, { type: 'combat', c: { op: 'start', ids: ['t1'] } })
+  check('duas mudanças juntas (mesa inteira chegando): os dois sons', soundsFor(s0, both, none).join() === 'token.drop,combat.start', soundsFor(s0, both, none).join())
+})
+
+const played = (p: Page) => p.evaluate(() => [...((globalThis as unknown as { __mesaSfx?: { played: string[] } }).__mesaSfx?.played ?? [])])
+const clear = (p: Page) => p.evaluate(() => { const d = (globalThis as unknown as { __mesaSfx?: { played: string[] } }).__mesaSfx; if (d) d.played.length = 0 })
+const heard = async (p: Page, name: string) => until(async () => (await played(p)).includes(name))
+
+test('sons: mestre e jogador', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const p0 = await played(player)
+  check('quem entra não ouve a mesa que já estava lá', !p0.some(n => /^(token|door|combat|chat|dice)\./.test(n)), p0.join())
+
+  // arquivos do catálogo abrem como áudio
+  const bad = await host.evaluate(async files => {
+    const c = new AudioContext(), out: string[] = []
+    for (const f of files) {
+      try { await c.decodeAudioData(await (await fetch('./sfx/' + f)).arrayBuffer()) } catch { out.push(f) }
+    }
+    return out
+  }, [...new Set(Object.values(SFX).map(d => d.file))])
+  check('todos os arquivos do catálogo existem e abrem como áudio', bad.length === 0, bad.join())
+
+  // token: quem arrasta ouve pegar e soltar; o outro ouve soltar
+  await clear(host); await clear(player)
+  const before = (await savedTokens(host)).find(t => t.id === 't1')!
+  await dragToken(host, 'Aria')
+  await until(async () => { const t = (await savedTokens(host)).find(t => t.id === 't1')!; return t.x !== before.x || t.z !== before.z })
+  check('mestre arrasta: ouve pegar e soltar', await heard(host, 'token.drop') && (await played(host)).includes('token.pick'), (await played(host)).join())
+  check('jogador ouve o token cair', await heard(player, 'token.drop'), (await played(player)).join())
+  check('jogador não ouve pegar (só quem arrasta)', !(await played(player)).includes('token.pick'))
+
+  // dados com 3D desligado: todo mundo ouve o resultado
+  await clear(host); await clear(player)
+  await rollDice(player.locator('.panel.chat'), 20)
+  check('rolagem: os dois ouvem o resultado', await heard(host, 'dice.result') && await heard(player, 'dice.result'))
+
+  // mensagem: quem recebe ouve, quem mandou não
+  await clear(host); await clear(player)
+  const chat = player.locator('.panel.chat')
+  await chat.locator('.chat-tab', { hasText: 'Chat' }).click()
+  await chat.locator('.msg-input').fill('Olá, mestre!')
+  await chat.locator('.msg-input').press('Enter')
+  check('mensagem: o mestre ouve o aviso', await heard(host, 'chat.msg'))
+  await until(async () => (await host.locator('.panel.chat').innerText()).includes('Olá'), 3000)
+  check('mensagem: quem mandou não ouve o aviso', !(await played(player)).includes('chat.msg'), (await played(player)).join())
+  check('clique em botão ou aba: som de interface', (await played(player)).includes('ui.click'))
+
+  // combate
+  await clear(host); await clear(player)
+  await host.locator('.combat-start').click()
+  check('combate começa: os dois ouvem', await heard(host, 'combat.start') && await heard(player, 'combat.start'))
+
+  // volume por grupo: Mesa no zero, só neste navegador
+  await host.locator('.sfx-row[data-group="table"] input').fill('0')
+  check('volume no zero mostra "mudo" e fica lembrado', (await host.locator('.sfx-row[data-group="table"] .sfx-val').innerText()) === 'mudo'
+    && (await host.evaluate(() => localStorage.getItem('mesa-sfx-vol') ?? '')).includes('"table":0'))
+  await clear(host); await clear(player)
+  await dragToken(host, 'Thalos', { dx: -15, dy: 12 })
+  check('com Mesa no zero, o mestre não ouve o token', await heard(player, 'token.drop') && !(await played(host)).some(n => n.startsWith('token.')), (await played(host)).join())
+
+  check('sem erro na página', errors.length === 0, errors.join(' | '))
+  await ctx.close()
+})

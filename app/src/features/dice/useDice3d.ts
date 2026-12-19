@@ -8,6 +8,7 @@ import { trayFor, HOLD_MS, type DiceBatch } from './tray'
 import { personColor } from '../../net/fx'
 import type { LogEntry, RollLogEntry } from '../../table/types'
 import { store } from '../../ui/storage'
+import { sfx } from '../sfx/player'
 
 export const REVEAL_MS = 6000 // tempo limite da animação: passou disso, o resultado sai no chat mesmo assim
 const FRESH_MS = 5000 // rolagem feita antes de abrir a mesa (ao entrar ou recarregar) não rola; 5 s de folga pro relógio de cada computador
@@ -62,6 +63,7 @@ export function useDice3d(log: readonly LogEntry[]) {
     for (const b of batches) {
       if (timed.current.has(b.id)) continue
       timed.current.add(b.id)
+      sfx('dice.roll')
       arrived.current.set(b.id, performance.now())
       timers.current.push(window.setTimeout(() => reveal(b.id, 'tempo'), REVEAL_MS))
       // segurança: aba escondida não desenha, então o dado sai daqui de qualquer jeito
@@ -73,6 +75,7 @@ export function useDice3d(log: readonly LogEntry[]) {
 
   const onSettled = useCallback((id: string, faces: string[]) => {
     reveal(id, 'parou')
+    sfx('dice.land')
     setShown(s => [...s, `${id}=${faces.join(',')}`].slice(-5))
   }, [reveal])
 

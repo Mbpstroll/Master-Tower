@@ -2,6 +2,7 @@
 // das paredes pra apagar; clica numa parede pra pôr porta ou janela, e arrasta a peça pra mudar de lugar.
 // Chão (B-54): arrasta um retângulo de quadrados, pra pôr ou pra apagar.
 // Enquanto arrasta é tudo daqui; pra mesa vai uma ação só, ao soltar.
+import { sfx } from '../sfx/player'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { addWalls, clampWallH, dragToSpan, joinWalls, MAX_WALL_CELLS, MAX_WALL_COORD, raiseWalls, spanCells, WALL_COLORS, WALL_MAX_H, wallKey } from '../../table/walls'
 import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, MIN_OPENING_H, openingAt, PLAIN, spotFor, wallAt, WOOD_COLOR, type NoFit } from '../../table/openings'
@@ -153,7 +154,7 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
     if (mode === 'erase') { erasing.current = { cells: new Map(), pieces: new Map(), last: s }; eraseAt(s); return true }
     if (mode !== 'wall') {
       const under = wallPick.current?.(s.x, s.y) ?? null, from = (under && openingAt(openings, under)) ?? null
-      if (!under) { say(NO_FIT.nowall); return false }
+      if (!under) { say(NO_FIT.nowall); sfx('ui.error'); return false }
       placing.current = { kind: mode, from, under, grab: from && !sameEdge(from, under) ? 1 : 0, moved: false }
       showPiece(plan(under, mode))
       return true
@@ -202,7 +203,7 @@ export function useBuildTool({ tool, base, walls, openings, floors, dispatch, wa
       openings: [...e.pieces.values()].map(({ d, x, z }) => ({ d, x, z })) })
     if (pl?.under) {
       const move = pl.from && pl.moved ? { from: pl.from, grab: pl.grab } : undefined, p = plan(pl.under, pl.kind, move)
-      if (p.no) say(NO_FIT[p.no])
+      if (p.no) { say(NO_FIT[p.no]); sfx('ui.error') }
       else if (move) { if (!sameEdge(move.from, p.at)) dispatch({ type: 'moveOpening', from: { d: move.from.d, x: move.from.x, z: move.from.z }, to: p.at }) }
       else dispatch({ type: 'putOpening', at: p.at, kind: pl.kind, look: pl.kind === 'door' ? look : PLAIN, over: p.skip && { d: p.skip.d, x: p.skip.x, z: p.skip.z } })
     }

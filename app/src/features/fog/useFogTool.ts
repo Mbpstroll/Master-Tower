@@ -1,4 +1,5 @@
 // Ferramenta Névoa (B-30), só do mestre: arrasta um retângulo na grade pra revelar ou cobrir.
+import { sfx } from '../sfx/player'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { rectText } from '../../table/floors'
 import { MAX_FOG_CELLS, setFogArea } from '../../table/fog'
@@ -21,7 +22,7 @@ export function useFogTool({ tool, fog, dispatch, pick, say }: Opts) {
   const lastHover = useRef(0)
 
   const down = (s: Pt) => {
-    if (!fog.on) { say('A névoa está desligada. Ligue no painel da ferramenta pra revelar ou cobrir.'); return false }
+    if (!fog.on) { say('A névoa está desligada. Ligue no painel da ferramenta pra revelar ou cobrir.'); sfx('ui.error'); return false }
     return cells.down(s)
   }
   const up = () => {

@@ -35,6 +35,9 @@ import MapPanel from '../../ui/MapPanel'
 import WallViewButton from '../../features/build/WallViewButton'
 import { store } from '../../ui/storage'
 import ViewPanel from '../../ui/ViewPanel'
+import SfxPanel from '../../features/sfx/SfxPanel'
+import { useSfx } from '../../features/sfx/useSfx'
+import { sfx } from '../../features/sfx/player'
 import AddPanel from '../../ui/AddPanel'
 import NewTokenForm from '../../ui/NewTokenForm'
 import TokenInspector from '../../ui/TokenInspector'
@@ -68,7 +71,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const [newTok, setNewTok] = useState(false) // formulário de "+ Token" aberto
   const [sheetFor, setSheetFor] = useState<string | null>(null) // id do token com a ficha aberta
   const [sheetHover, setSheetHover] = useState(false) // mouse em cima da ficha
-  const closeSheet = useCallback(() => setSheetFor(null), [])
+  const closeSheet = useCallback(() => { setSheetFor(null); sfx('ui.close') }, [])
   const clearSel = useCallback(() => setPicked([]), [])
   // clique num item: seleciona só ele; com Shift, soma ou tira da seleção. Fecha o formulário de "+ Token"
   const pick = useCallback((s: Picked, shift: boolean) => {
@@ -90,6 +93,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const tool: Tool = narrow ? 'select' : toolPick
   const selecting = tool === 'select' // só Selecionar muda coisas na mesa (B-24)
   const setTool = useStable((t: Tool) => {
+    if (t !== toolPick) sfx('ui.tool')
     setToolPick(t)
     clearRuler()
     // Mover não mexe em nada: fecha o painel aberto e tira o cursor de "agarrar" que ficou do token
@@ -123,11 +127,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   useEffect(() => { if (code) history.replaceState(null, '', '#' + code) }, [code])
 
-  const onError = useCallback(() => say('Não consegui abrir esse arquivo 3D. Use um .glb sem compressão Draco.'), [say])
+  const onError = useCallback(() => { sfx('ui.error'); say('Não consegui abrir esse arquivo 3D. Use um .glb sem compressão Draco.') }, [say])
 
   // ---- arrastar e soltar (um item ou o grupo selecionado) ----
   const previewKeys = useRef<string[]>([])
   const onPreview = useCallback((items: Moving[]) => {
+    if (items.length && !previewKeys.current.length) sfx('token.pick')
     const keys = items.map(m => `${m.k}:${m.id}`)
     for (const k of previewKeys.current) if (!keys.includes(k)) live.setLocal(k, null)
     for (const m of items) live.setLocal(`${m.k}:${m.id}`, m.pos)
@@ -153,6 +158,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   // dados 3D (B-17): a rolagem só aparece no chat e na ficha quando os dados param
   const dice = useDice3d(state?.log ?? NONE_L)
   const visibleLog = dice.visibleLog
+  useSfx(state, dice.on) // efeitos sonoros (cada um toca na própria máquina)
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
   // paredes (B-35) e chão (B-54), só o mestre. A parede aparece em cima do chão: shownWalls
   const base = state?.walls ?? NONE_W, floors = state?.floors ?? NONE_F
@@ -232,10 +238,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     if (!rt.assets) { say('Seu acesso a esta página não permite enviar arquivos.'); return null }
     setBusy(label)
     try { return await fn() }
-    catch (e) { say(e instanceof Error && e.message && !errCode(e) ? e.message : errCode(e) === 'too_large' ? 'Arquivo grande demais (máximo 20 MB).' : 'Não consegui enviar o arquivo. Tente de novo.'); return null }
+    catch (e) { sfx('ui.error'); say(e instanceof Error && e.message && !errCode(e) ? e.message : errCode(e) === 'too_large' ? 'Arquivo grande demais (máximo 20 MB).' : 'Não consegui enviar o arquivo. Tente de novo.'); return null }
     finally { setBusy(null) }
   }
-  const glbOk = (f: File) => /\.glb$/i.test(f.name) || (say('Use um arquivo .glb (arquivo único).'), false)
+  const glbOk = (f: File) => /\.glb$/i.test(f.name) || (sfx('ui.error'), say('Use um arquivo .glb (arquivo único).'), false)
 
   const onMapGlb = useStable(async (f: File) => {
     if (!glbOk(f)) return
@@ -247,7 +253,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     if (src) dispatch({ type: 'setMap', map: { kind: 'image', src, name: f.name.slice(0, 60), scale: 1 } })
   })
   const onMusicFile = useStable(async (f: File) => {
-    if (!/^audio\//.test(f.type) && !/\.(mp3|ogg|oga|wav|m4a|aac|flac|webm|opus)$/i.test(f.name)) { say('Use um arquivo de áudio (.mp3, .ogg, .wav…).'); return }
+    if (!/^audio\//.test(f.type) && !/\.(mp3|ogg|oga|wav|m4a|aac|flac|webm|opus)$/i.test(f.name)) { sfx('ui.error'); say('Use um arquivo de áudio (.mp3, .ogg, .wav…).'); return }
     const src = await upload('Enviando música…', () => uploadAudio(rt, f))
     if (src) musicCtl.send({ op: 'set', src: { kind: 'file', src }, name: f.name.replace(/\.\w+$/, '').slice(0, 80) })
   })
@@ -283,7 +289,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   const patchTok = useStable((p: TokenPatch) => { if (token) dispatch({ type: 'patchToken', id: token.id, patch: p }) })
   const patchBar = useStable((id: string, p: Partial<SheetBar>) => { if (token) dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'patch', list: 'bars', id, patch: p } }) })
-  const openSheet = useStable(() => { if (token) setSheetFor(token.id) })
+  const openSheet = useStable(() => { if (token) { setSheetFor(token.id); sfx('ui.open') } })
   const removeSelS = useStable(removeSel)
   const blankSheet = useMemo(() => newSheet(getSystem(state?.system ?? DEFAULT_SYSTEM)), [state?.system])
 
@@ -336,6 +342,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
         <CombatPanel state={state} isHost={isHost} selectedTokens={selectedTokens} dispatch={dispatch} />
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
+        <SfxPanel />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>

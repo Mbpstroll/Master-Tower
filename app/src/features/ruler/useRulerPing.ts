@@ -1,6 +1,7 @@
 // Régua (B-26), ping (B-27) e "Olhem pra cá" (B-31): só visual, nada disso fica na mesa.
 // A régua vai na presença (o freio do envio fica na sessão); o ping e a câmera
 // do mestre são mensagens da sala.
+import { sfx } from '../sfx/player'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cleanRuler, colorOf, MAX_PINGS } from '../../net/fx'
 import { PING_MS } from '../../scene/Fx'
@@ -24,6 +25,7 @@ export function useRulerPing(session: Session, peers: Peer[], controlsRef: Contr
   const [pings, setPings] = useState<PingView[]>([])
   const addPing = useCallback((pos: Pos, color: string) => {
     const id = Math.random().toString(36).slice(2)
+    sfx('ping')
     setPings(list => [...list, { id, pos, color, t0: Date.now() }].slice(-MAX_PINGS))
     setTimeout(() => setPings(list => list.filter(p => p.id !== id)), PING_MS)
   }, [])

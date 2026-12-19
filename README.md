@@ -61,6 +61,12 @@ app/
                          de arquivo (youtube.ts, file.ts) com a mesma forma (device.ts), o que a tela sabe da música
                          (view.ts) e o player falso dos testes (fake.ts)
       combat/            turnos e iniciativa (B-16): CombatPanel e TurnBanner
+      sfx/               efeitos sonoros (B-61): catalog.ts (o ÚNICO lugar que liga evento a arquivo, volume e grupo),
+                         player.ts (Web Audio, volume por grupo em 'mesa-sfx-vol'), fromChange.ts (sons que a mesa pede
+                         ao mudar, puro), useSfx (liga isso e o clique dos botões) e SfxPanel (seção "Efeitos").
+                         Arquivos em app/public/sfx/ (provisórios, gerados por app/scripts/make-sfx.py): trocar um som =
+                         pôr outro arquivo com o mesmo nome. Som novo = linha no catálogo + sfx('nome') onde acontece.
+                         Nada de som vai pela rede: cada pessoa toca na própria máquina
     table/               regras da mesa, sem 3D e sem rede
       types.ts           tipos centrais: estado, token, objeto, mapa, chat e ações
       state.ts           mesa inicial e criação de token/objeto

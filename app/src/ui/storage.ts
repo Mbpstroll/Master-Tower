@@ -6,6 +6,7 @@ export const PREFS = [
   'mesa-wall-view', 'mesa-wall-color', 'mesa-wall-h', 'mesa-floor-color', 'mesa-floor-h', // construir
   'mesa-area-shape', 'mesa-cone-angle', // área de efeito
   'mesa-music-vol', 'mesa-music-mute', // música
+  'mesa-sfx-vol', // efeitos sonoros: volume de cada grupo, em JSON
   'mesa-sheet-rect', 'mesa-inv-view', // ficha
 ] as const
 export type PrefKey = (typeof PREFS)[number]

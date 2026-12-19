@@ -1,0 +1,44 @@
+// Sons que a mesa pede quando muda: compara a mesa de antes com a de depois.
+// Funciona igual no mestre e no jogador, com ação, com a visão da névoa ou com a mesa inteira,
+// porque só olha o resultado. Puro, testado sem navegador (tests/sons.spec.ts).
+import type { TableState } from '../../table/types'
+import type { SfxName } from './catalog'
+
+export interface ChangeCtx {
+  mine: (id: string) => boolean // mensagem mandada desta aba (não toca pra quem mandou)
+  dice3d: boolean // com os dados 3D ligados, o som dos dados vem da animação (useDice3d)
+}
+
+export function soundsFor(prev: TableState, next: TableState, ctx: ChangeCtx): SfxName[] {
+  const out: SfxName[] = []
+
+  // token ou objeto que trocou de lugar (só a altura mudando é o 'settle', sem som)
+  const moved = (a: { id: string; x: number; z: number }[], b: { id: string; x: number; z: number }[]) => {
+    if (a === b) return false
+    const at = new Map(a.map(i => [i.id, i]))
+    return b.some(i => { const o = at.get(i.id); return !!o && (o.x !== i.x || o.z !== i.z) })
+  }
+  if (moved(prev.tokens, next.tokens) || moved(prev.assets, next.assets)) out.push('token.drop')
+
+  if (prev.openings !== next.openings) {
+    const key = (o: { d: string; x: number; z: number }) => `${o.d}:${o.x}:${o.z}`
+    const was = new Map(prev.openings.map(o => [key(o), o.open]))
+    for (const o of next.openings) {
+      const w = was.get(key(o))
+      if (o.kind === 'door' && w !== undefined && w !== o.open) { out.push(o.open ? 'door.open' : 'door.close'); break }
+    }
+  }
+
+  const a = prev.combat, b = next.combat
+  if (!a && b) out.push('combat.start')
+  else if (a && !b) out.push('combat.end')
+  else if (a && b && b.turn && a.turn !== b.turn) out.push('combat.turn')
+
+  if (prev.log !== next.log) {
+    const seen = new Set(prev.log.map(e => e.id))
+    const fresh = next.log.filter(e => !seen.has(e.id))
+    if (fresh.some(e => e.kind === 'msg' && !ctx.mine(e.id))) out.push('chat.msg')
+    if (!ctx.dice3d && fresh.some(e => e.kind === 'roll')) out.push('dice.result')
+  }
+  return out
+}

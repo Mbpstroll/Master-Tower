@@ -1,0 +1,5 @@
+/* Efeitos sonoros: um volume por grupo no painel da esquerda */
+.sfx-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+.sfx-row > span:first-child { flex: 0 0 70px; }
+.sfx-row input { flex: 1; min-width: 0; accent-color: var(--gold); }
+.sfx-val { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
