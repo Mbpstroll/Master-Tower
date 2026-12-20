@@ -330,9 +330,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         music={musicCtl.top}
         say={say} />
 
-      {/* shortcut: só o mestre vê as abas por enquanto; o jogador entra na entrega 3 do B-36 */}
-      {isHost && <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} onPick={boards.pick}
-        onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove} />}
+      <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} onPick={boards.pick}
+        onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove} />
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
@@ -345,7 +344,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       )}
       <aside className="panel left" hidden={!leftOpen}>
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
-        <PeopleList peers={peers} isHost={isHost} />
+        <PeopleList peers={peers} isHost={isHost} boards={boards.tabs} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
         <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
         <CombatPanel state={state} isHost={isHost} selectedTokens={selectedTokens} dispatch={dispatch} />

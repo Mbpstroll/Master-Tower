@@ -113,6 +113,7 @@ export interface WireMessages {
   draw: DrawAction // jogador -> mestre: desenho e área (B-28, B-29): addStroke, eraseStroke, addArea, removeArea
   music: { m: MusicOp } // jogador -> mestre: música (B-04); o mestre carimba hora e nome
   turn: { c: CombatOp } // jogador -> mestre: combate (B-16): DES da ficha e passar a vez
+  board: { b: string; id: string; to: string } // jogador -> mestre: levar o personagem da mesa b pra mesa to (B-36)
   // acerto de relógio (B-04): o jogador pergunta a hora (q = id da pergunta, t = relógio dele), o mestre responde com h = relógio dele
   time: { q: string; t: number } // jogador -> mestre
   clock: { q: string; t: number; h: number } // mestre -> todos (só quem fez a pergunta usa)
@@ -126,7 +127,8 @@ export interface WireMessages {
   knock: WallEdge & { b?: string } // qualquer um -> todos: tentou abrir a porta trancada que está ali (B-55); ela treme
 }
 export type FxTopic = 'ping' | 'look' | 'knock'
-export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music' | 'turn'
+// todo pedido de jogador leva a mesa onde ele está (b, B-36; sem b = a primeira)
+export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music' | 'turn' | 'board'
 
 // o que fica salvo no banco em 'mesas/<código>'
 export type SavedTable = SessionState

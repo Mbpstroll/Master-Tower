@@ -483,6 +483,40 @@ test('combate na conexão direta (B-16)', async ({ browser }) => {
   for (const c of [H.ctx, P.ctx]) await c.close()
 })
 
+test('várias mesas na conexão direta (B-36)', async ({ browser }) => {
+  const H = await openDirect(browser)
+  const host = H.page
+  await host.fill('.field input', 'Mestre')
+  await host.click('text=Criar mesa nova')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  const P = await openDirect(browser, '#' + code)
+  const player = P.page
+  await joinAs(player, 'Ana')
+  await player.waitForSelector('.tag', { timeout: 20000 })
+  const cur = (p: Page) => p.locator('.board-tabs').getAttribute('data-current')
+  const names = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { tokens: { name: string }[] } } }).__mesaNet.state.tokens.map(t => t.name))
+  await host.locator('.board-add').click()
+  check('direta: mesa escondida não chega no jogador', await until(async () => (await cur(host)) !== 'm1') && (await player.locator('.board-tabs').count()) === 0)
+  const m2 = (await cur(host))!
+  await host.locator('.board-open').click()
+  check('direta: liberar mostra as abas pro jogador', await until(async () => (await player.locator('.board-tab[role=tab]').count()) === 2))
+  const [x, y] = await tagPos(player, 'Kira')
+  await player.mouse.click(x + 52, y + 100)
+  await player.locator(`.to-board button[data-board=${m2}]`).click()
+  check('direta: o jogador leva a Kira e vai junto', await until(async () => (await cur(player)) === m2 && (await names(player)).includes('Kira')))
+  check('direta: a Kira chega na mesa do mestre', await until(async () => (await names(host)).includes('Kira')))
+  await host.locator('.board-tab[data-board=m1]').click()
+  check('direta: mestre na Mesa 1 não vê mais a Kira', await until(async () => !(await names(host)).includes('Kira')))
+  await host.locator(`.board-tab[data-board=${m2}]`).click()
+  await until(async () => (await cur(host)) === m2)
+  await host.locator('.board-open').click()
+  check('direta: esconder manda o jogador pra Mesa 1', await until(async () => (await player.locator('.board-tabs').count()) === 0 && (await names(player)).includes('Thalos')))
+  const errors = [...H.errors, ...P.errors]
+  check('direta: sem erros de JavaScript (mesas)', !errors.length, errors.join('; '))
+  for (const c of [H.ctx, P.ctx]) await c.close()
+})
+
 test('névoa na conexão direta: nada coberto sai do computador do mestre (B-30)', async ({ browser }) => {
   // guarda o texto de cada mensagem que o mestre põe no canal, antes de qualquer tratamento do jogador
   const H = await openDirect(browser), host = H.page

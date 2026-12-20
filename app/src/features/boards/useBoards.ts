@@ -27,11 +27,16 @@ export function useBoards(session: Session, clearSel: () => void) {
   const open = useStable((b: string, o: boolean) => dispatch({ type: 'openBoard', b, open: o }))
   const remove = useStable((b: string) => dispatch({ type: 'removeBoard', b }))
 
-  // pra onde este token pode ir: o mestre leva qualquer token pra qualquer outra mesa
-  // shortcut: jogador ainda não troca de mesa (entrega 3 do B-36: só token de jogador, entre liberadas)
-  const others = useMemo(() => (isHost ? tabs.filter(b => b.id !== board) : []), [isHost, tabs, board])
-  const targetsFor = (t: Token | undefined): BoardTab[] => (t ? others : NONE)
-  const toBoard = useStable((id: string, to: string) => { if (board) { dispatch({ type: 'tokenToBoard', b: board, id, to }); clearSel() } })
+  // pra onde este token pode ir: o mestre leva qualquer token pra qualquer outra mesa; o jogador leva só
+  // personagem (token de jogador) e só entre liberadas (ele nem recebe as escondidas)
+  const others = useMemo(() => tabs.filter(b => b.id !== board && (isHost || b.open)), [isHost, tabs, board])
+  const targetsFor = (t: Token | undefined): BoardTab[] => (t && (isHost || t.kind === 'player') ? others : NONE)
+  // o jogador vai junto com o personagem; o mestre fica onde está (ele monta as mesas)
+  const toBoard = useStable((id: string, to: string) => {
+    if (!board) return
+    dispatch({ type: 'tokenToBoard', b: board, id, to })
+    if (isHost) clearSel(); else pick(to)
+  })
 
   return { tabs, current: board, pick, add, rename, open, remove, targetsFor, toBoard }
 }

@@ -7,7 +7,7 @@ import { applySession, boardView, defaultSession, MAX_BOARDS, normalizeSession, 
 import { defaultState } from '../src/table/state'
 import { parseSession } from '../src/table/validate'
 import type { Action, SessionState } from '../src/table/types'
-import { check, openPair, OUT, results, savedState, synced, tagPos, until } from './helpers'
+import { check, dragToken, openPair, OUT, results, savedState, synced, tagPos, until } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -183,5 +183,62 @@ test('mesas: abas do mestre (B-36)', async ({ browser }) => {
   check('o personagem volta pra Mesa 1', await until(async () => (await here(host)).includes('Aria') && (await here(player)).includes('Aria')))
   check('a primeira mesa não tem Esconder nem Apagar', (await host.locator('.board-open, .board-remove').count()) === 0)
   check('gravado no banco', await until(async () => { const s = await savedState(host); return (s.boards as unknown[]).length === 1 && JSON.stringify(s.tokens).includes('Aria') }))
+  await ctx.close()
+})
+
+test('mesas: jogador entre as mesas liberadas (B-36)', async ({ browser }) => {
+  test.setTimeout(180_000)
+  const { ctx, host, player } = await openPair(browser)
+  const emit = (p: Page, topic: string, data: object) => p.evaluate(([t, d]) => (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet.emit(t, d), [topic, data] as const)
+  const board = async (p: Page, id: string) => (await sess(p)).boards.find(b => b.id === id)
+  // mestre cria e libera a Mesa 2 e prepara a Mesa 3 escondida; volta pra Mesa 1
+  await host.locator('.board-add').click()
+  await until(async () => (await current(host)) !== 'm1')
+  const m2 = await current(host)
+  await host.locator('.board-open').click()
+  await host.locator('.board-add').click()
+  await until(async () => ![m2, 'm1'].includes(await current(host)))
+  const m3 = await current(host)
+  await host.locator('.board-tab[data-board=m1]').click()
+  await until(async () => (await current(host)) === 'm1')
+  await synced(host, player)
+  const ptabs = player.locator('.board-tab[role=tab]')
+  check('o jogador vê só as abas liberadas, sem os botões do mestre', await until(async () => (await ptabs.count()) === 2) && (await player.locator('.board-actions, .board-add').count()) === 0)
+
+  // Trocar de mesa pelo painel do personagem: o jogador vai junto
+  const [x, y] = await tagPos(player, 'Aria')
+  await player.mouse.click(x + 52, y + 100)
+  check('o painel do personagem mostra só a mesa liberada', (await player.locator('.to-board button').count()) === 1)
+  await player.locator(`.to-board button[data-board=${m2}]`).click()
+  check('o jogador vai pra Mesa 2 junto com a Aria', await until(async () => (await current(player)) === m2 && (await here(player)).includes('Aria')))
+  check('...e a Aria sai da Mesa 1 do mestre', await until(async () => !(await here(host)).includes('Aria')))
+  check('a lista de pessoas mostra em que mesa cada um está', await until(async () => (await host.locator('.people .where').allInnerTexts()).includes('Mesa 2')))
+  await player.screenshot({ path: path.join(OUT, 'mesas_jogador.png') })
+
+  // o que o jogador faz na Mesa 2 cai na Mesa 2
+  const before = (await board(host, m2))!.tokens.find(t => t.name === 'Aria')!
+  const m1Before = JSON.stringify((await board(host, 'm1'))!.tokens)
+  await dragToken(player, 'Aria', { dx: 0, dy: -4 })
+  check('mover na Mesa 2 vale na Mesa 2', await until(async () => { const t = (await board(host, m2))!.tokens.find(it => it.name === 'Aria')!; return t.x !== before.x || t.z !== before.z }))
+  check('...e não mexe na Mesa 1', JSON.stringify((await board(host, 'm1'))!.tokens) === m1Before)
+
+  // pedidos forjados: inimigo de mesa, mesa escondida
+  const goblin = (await board(host, 'm1'))!.tokens.find(t => t.kind === 'enemy')!
+  await emit(player, 'board', { b: 'm1', id: goblin.id, to: m2 })
+  await emit(player, 'board', { b: m2, id: before.id, to: m3 })
+  await emit(player, 'move', { id: before.id, x: 3.5, y: 0, z: 3.5, b: m3 })
+  await player.waitForTimeout(1200) // fixa de propósito: prova que os pedidos NÃO foram aceitos
+  check('jogador não leva inimigo nem vai pra mesa escondida', !(await board(host, m2))!.tokens.some(t => t.id === goblin.id) && (await board(host, m3))!.tokens.length === 0)
+
+  // o jogador troca de aba sozinho e volta pra Mesa 1 quando o mestre esconde a mesa dele
+  await player.locator('.board-tab[data-board=m1]').click()
+  check('clicar na aba leva o jogador pra Mesa 1', await until(async () => (await current(player)) === 'm1' && (await here(player)).includes('Thalos')))
+  await player.locator(`.board-tab[data-board=${m2}]`).click()
+  await until(async () => (await current(player)) === m2)
+  await host.locator(`.board-tab[data-board=${m2}]`).click()
+  await until(async () => (await current(host)) === m2)
+  await host.locator('.board-open').click()
+  check('mestre esconde: o jogador volta pra Mesa 1 e as abas somem', await until(async () => (await player.locator('.board-tabs').count()) === 0 && (await here(player)).includes('Thalos')))
+  check('a ficha e o token continuam na mesa escondida, longe do jogador', (await board(host, m2))!.tokens.some(t => t.name === 'Aria') && !JSON.stringify((await sess(player)).boards).includes('Aria'))
   await ctx.close()
 })
