@@ -21,6 +21,7 @@ export interface Presence {
   ruler?: RulerPresence | null // régua sendo puxada agora (some ao soltar)
   stroke?: number[] | null // traço sendo desenhado agora (vira ação ao soltar)
   areaDraft?: AreaDraft | null // área sendo puxada agora (vira ação ao soltar)
+  board?: string // mesa onde a pessoa está (B-36); sem = a primeira
 }
 
 export interface Peer {
@@ -119,9 +120,10 @@ export interface WireMessages {
   act: { rev: number; a: Action } // mestre -> todos: a ação que ele aplicou e que gerou a versão rev (B-44)
   sync: { rev: number } // jogador -> mestre: "perdi alguma coisa, me manda a mesa inteira" (rev = a última que tenho)
   // passageiras (B-27, B-31): não mudam a mesa e não ficam salvas
-  ping: Pos // qualquer um -> todos: sinal pulsando num ponto
-  look: { p: [number, number, number]; t: [number, number, number] } // mestre -> todos: câmera (posição e alvo)
-  knock: WallEdge // qualquer um -> todos: tentou abrir a porta trancada que está ali (B-55); ela treme
+  // ping, look e knock levam a mesa (b, B-36): quem está em outra mesa ignora
+  ping: Pos & { b?: string } // qualquer um -> todos: sinal pulsando num ponto
+  look: { p: [number, number, number]; t: [number, number, number]; b?: string } // mestre -> todos: câmera (posição e alvo)
+  knock: WallEdge & { b?: string } // qualquer um -> todos: tentou abrir a porta trancada que está ali (B-55); ela treme
 }
 export type FxTopic = 'ping' | 'look' | 'knock'
 export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music' | 'turn'

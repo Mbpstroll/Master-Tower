@@ -47,6 +47,8 @@ app/
                          de cada uma fica na pasta dela em features/) e useLivePositions (posições ao vivo e espera do movimento)
     features/            uma pasta por funcionalidade, com o hook, o painel e o CSS dela juntos. Funcionalidade nova
                          ganha pasta própria aqui; as regras puras dela continuam em table/ (o applyAction precisa de todas)
+      boards/            várias mesas (B-36): abas no alto à direita (BoardTabs) e useBoards (vira ação e troca a mesa onde
+                         estou; "Trocar de mesa" do painel do token). As regras ficam em table/session.ts
       tools/             barra de ferramentas (Toolbar, tools.tsx: ferramenta nova entra aqui), ToolDock (a barra e o
                          painel de opções da ferramenta ativa), opções do desenho e da área (ToolOptions), dica do rodapé (ToolHint), useStageInput (mouse na mesa, repassa o clique pra ferramenta ativa) e useCellRect
                          (arrasto de retângulo na grade, usado pelo chão e pela névoa)

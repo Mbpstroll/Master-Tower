@@ -5,6 +5,7 @@ import FileButton from './FileButton'
 import { COLORS } from '../table/state'
 import { isEnemy } from '../table/permissions'
 import type { Token, TokenPatch } from '../table/types'
+import type { BoardTab } from '../features/boards/BoardTabs'
 
 interface Props {
   token: Token
@@ -18,11 +19,13 @@ interface Props {
   onOpenSheet: () => void
   onRemove: () => void
   onClose: () => void
+  boards: BoardTab[] // outras mesas pra onde o token pode ir (B-36); vazia = sem o botão
+  onToBoard: (to: string) => void
 }
 
 // Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
 // Inimigo aberto por um jogador: tudo só pra leitura. Token de jogador tem o botão da ficha (B-02).
-function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose }: Props) {
+function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose, boards, onToBoard }: Props) {
   const enemy = isEnemy(token)
   const locked = enemy && !isHost
   return (
@@ -57,6 +60,14 @@ function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patc
               <button key={c} className={`sw ${token.color === c ? 'on' : ''}`} style={{ background: c }}
                 onClick={() => patch({ color: c })} aria-label={`Cor ${c}`} />
             ))}
+          </div>
+        </>
+      )}
+      {boards.length > 0 && (
+        <>
+          <h3>Trocar de mesa</h3>
+          <div className="row to-board">
+            {boards.map(b => <button key={b.id} className="btn" data-board={b.id} onClick={() => onToBoard(b.id)}>{b.name}</button>)}
           </div>
         </>
       )}

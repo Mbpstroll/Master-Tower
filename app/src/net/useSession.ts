@@ -94,6 +94,18 @@ export function useSession(baseRt: Runtime) {
     const ns = netStats(); ns.session = s; ns.state = viewOf(s) // testes
   }, [])
   const state = useMemo(() => (session ? boardView(session, board) ?? boardView(session)! : null), [session, board])
+  // ---- mesa onde estou (B-36) ----
+  const firstId = session?.boards[0]?.id
+  const myBoard = board ?? firstId // id da mesa onde estou
+  const boardRefId = () => boardRef.current ?? stateRef.current?.boards[0]?.id
+  // é da mesa onde estou? (mensagem ou presença sem mesa = a primeira)
+  const isHere = useCallback((b: unknown) => (typeof b === 'string' ? b : stateRef.current?.boards[0]?.id) === boardRefId(), [])
+  // quem está em outra mesa continua na lista de pessoas, mas o que ele faz ao vivo (arrasto, régua, desenho, área) não aparece aqui
+  const shownPeers = useMemo(() => peers.map(p => {
+    const pr = p.presence
+    if (!pr || (pr.board ?? firstId) === myBoard) return p
+    return { ...p, presence: { ...pr, drag: null, ruler: null, stroke: null, areaDraft: null } }
+  }), [peers, firstId, myBoard])
 
   // a mensagem veio do mestre? (conexão direta: a própria conexão dele; página do Claude e abas: quem está na sala como mestre)
   const fromHost = useCallback((room: Room, peer: string) => (directRef.current ? peer === ID_PREFIX + codeRef.current
@@ -367,7 +379,9 @@ export function useSession(baseRt: Runtime) {
   // arrasto ao vivo (só visual, vai na presença)
   // com a névoa, o mestre não mostra o que faz na parte coberta (o ping mostra: é de propósito)
   const here = useCallback(() => (stateRef.current ? viewOf(stateRef.current) : null), [])
-  const hides = useCallback((p: { x: number; z: number } | undefined) => { const v = here(); return roleRef.current === 'mestre' && !!p && !!v && !isOpen(v.fog, p) }, [here])
+  // mestre numa mesa escondida (B-36): nada do que ele faz ao vivo sai pros jogadores
+  const inHidden = useCallback(() => roleRef.current === 'mestre' && !!stateRef.current && !boardOf(stateRef.current, boardRefId())?.open, [])
+  const hides = useCallback((p: { x: number; z: number } | undefined) => { const v = here(); return inHidden() || (roleRef.current === 'mestre' && !!p && !!v && !isOpen(v.fog, p)) }, [here, inHidden])
   // presença ao vivo (arrasto, régua, desenho): no máximo uma a cada PRESENCE_MS, sempre com o último valor.
   // Fim (null) vai na hora, pra chegar antes de qualquer coisa que venha depois
   const pres = useRef<{ patch: Partial<Presence> | null; last: number; timer: ReturnType<typeof setTimeout> | null }>({ patch: null, last: 0, timer: null })
@@ -386,9 +400,17 @@ export function useSession(baseRt: Runtime) {
   }, [])
   const setDrag = useCallback((d: DragPresence[] | null) => {
     const v = here()
-    if (d && roleRef.current === 'mestre' && v) d = shownDrag(v, d)
+    if (d && roleRef.current === 'mestre' && v) d = inHidden() ? null : shownDrag(v, d)
     sendPresence({ drag: d?.length ? d : null })
-  }, [sendPresence, here])
+  }, [sendPresence, here, inHidden])
+
+  // trocar de mesa: some o que eu fazia ao vivo na mesa de antes
+  const setBoard = useCallback((b: string) => {
+    if (!stateRef.current || !boardOf(stateRef.current, b) || b === boardRefId()) return
+    boardRef.current = b; setBoardId(b)
+    netStats().state = viewOf(stateRef.current)
+    sendPresence({ board: b, drag: null, ruler: null, stroke: null, areaDraft: null })
+  }, [sendPresence])
 
   // ---- passageiros: régua (presença), ping e câmera do mestre (mensagens) ----
   const setRuler = useCallback((r: RulerPresence | null) => { sendPresence({ ruler: hides(r?.a) ? null : r }) }, [hides, sendPresence])
@@ -400,12 +422,13 @@ export function useSession(baseRt: Runtime) {
   }, [hides, sendPresence])
   const myColor = useCallback(() => personColor(nickRef.current), [])
   const ping = useCallback((p: Pos) => {
-    const msg: WireMessages['ping'] = { x: p.x, y: p.y, z: p.z }
+    if (inHidden()) return // mesa escondida: o ping fica só na tela do mestre
+    const msg: WireMessages['ping'] = { x: p.x, y: p.y, z: p.z, b: boardRefId() }
     roomRef.current?.emit('ping', msg).catch(() => {})
-  }, [])
+  }, [inHidden])
   const look = useCallback((msg: WireMessages['look']) => {
     if (roleRef.current !== 'mestre') return
-    roomRef.current?.emit('look', msg).catch(() => {})
+    roomRef.current?.emit('look', { ...msg, b: boardRefId() }).catch(() => {})
   }, [])
   // ping dos outros (o meu a tela já mostra na hora): posição conferida e cor de quem mandou
   const onPing = useCallback((fn: (p: Pos, color: string) => void) => {
@@ -417,16 +440,16 @@ export function useSession(baseRt: Runtime) {
       const now = Date.now()
       if (now - (last[msg.peer] || 0) < PING_GAP) return
       const p = PingSchema.safeParse(msg.data)
-      if (!p.success) return
+      if (!p.success || !isHere((msg.data as { b?: unknown }).b)) return
       last[msg.peer] = now
       fn(p.data, colorOf(room.peers().find(x => x.peer === msg.peer)?.presence))
     })
-  }, [])
+  }, [isHere])
   // tentou abrir uma porta trancada (B-55): mesma ideia do ping. Quem recebe confere se tem porta trancada ali
   const knock = useCallback((e: WallEdge) => {
     const v = here()
     if (v && !openingAt(playerView(v).openings, e)) return // porta coberta
-    const msg: WireMessages['knock'] = { d: e.d, x: e.x, z: e.z }
+    const msg: WireMessages['knock'] = { d: e.d, x: e.x, z: e.z, b: boardRefId() }
     roomRef.current?.emit('knock', msg).catch(() => {})
   }, [here])
   const onKnock = useCallback((fn: (e: WallEdge) => void) => {
@@ -436,11 +459,11 @@ export function useSession(baseRt: Runtime) {
     return room.on('knock', msg => {
       if (msg.isMe && msg.sameTab) return
       const now = Date.now(), e = KnockSchema.safeParse(msg.data)
-      if (!e.success || now - (last[msg.peer] || 0) < KNOCK_GAP) return
+      if (!e.success || !isHere((msg.data as { b?: unknown }).b) || now - (last[msg.peer] || 0) < KNOCK_GAP) return
       last[msg.peer] = now
       fn(e.data)
     })
-  }, [])
+  }, [isHere])
   // câmera do mestre: o jogador só aceita se vier do mestre
   // (conexão direta: a própria conexão do mestre; página do Claude: quem está na sala como mestre)
   const onLook = useCallback((fn: (l: WireMessages['look']) => void) => {
@@ -448,19 +471,20 @@ export function useSession(baseRt: Runtime) {
     if (!room) return () => {}
     return room.on('look', msg => {
       if ((msg.isMe && msg.sameTab) || roleRef.current === 'mestre') return
-      if (!fromHost(room, msg.peer)) return
+      if (!fromHost(room, msg.peer) || !isHere((msg.data as { b?: unknown }).b)) return
       const l = LookSchema.safeParse(msg.data)
       if (l.success) fn(l.data)
     })
-  }, [fromHost])
+  }, [fromHost, isHere])
   // hora do mestre agora (B-04): a música de todo mundo é calculada por ela
   const hostNow = useCallback(() => Date.now() + (roleRef.current === 'mestre' ? 0 : clockOffset.current), [])
 
   return {
-    phase, error, role, code, state, peers, connected, saveErr, rev, direct, gaveUp,
+    phase, error, role, code, state, peers: shownPeers, connected, saveErr, rev, direct, gaveUp,
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
+    session, board: myBoard, setBoard, // várias mesas (B-36)
     setRuler, setSketch, ping, look, knock, onPing, onLook, onKnock, myColor, hostNow,
   }
 }

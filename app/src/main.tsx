@@ -9,6 +9,7 @@ import './features/dice/dice.css'
 import './features/music/music.css'
 import './features/combat/combat.css'
 import './features/sfx/sfx.css'
+import './features/boards/boards.css'
 import './styles/responsive.css'
 import App from './App'
 

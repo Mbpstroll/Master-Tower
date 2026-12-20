@@ -1,0 +1,12 @@
+/* abas das mesas (B-36): no alto, à direita (o topo da esquerda é do código e das pílulas) */
+.board-tabs { position: absolute; top: 12px; right: 16px; z-index: 2; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.board-row, .board-actions { display: flex; gap: 4px; align-items: center; pointer-events: auto; }
+.board-tab { font: inherit; font-size: 13px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; cursor: pointer; }
+.board-tab.on { color: var(--gold); border-color: var(--gold); }
+.board-tab.hidden-board { border-style: dashed; }
+.board-flag { font-size: 11px; opacity: 0.8; }
+.board-add { padding: 4px 10px; font-weight: 700; }
+.board-name { font: inherit; font-size: 13px; width: 150px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--gold); background: var(--panel); color: inherit; }
+.board-actions { font-size: 12px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 2px 6px; }
+.board-tab:focus-visible, .board-actions button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 760px) { .board-tabs { top: 48px; } .board-actions { display: none; } }

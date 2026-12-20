@@ -63,6 +63,7 @@ function cleanPresence(p: unknown): Presence {
   if (o.role === 'mestre' || o.role === 'jogador') out.role = o.role
   if (typeof o.joinedAt === 'number') out.joinedAt = o.joinedAt
   if (typeof o.color === 'string' && HEX.test(o.color)) out.color = o.color
+  if (typeof o.board === 'string' && /^[\w-]{1,40}$/.test(o.board)) out.board = o.board
   const ruler = cleanRuler(o.ruler)
   if (ruler) out.ruler = ruler
   const stroke = cleanLiveStroke(o.stroke)

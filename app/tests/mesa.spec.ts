@@ -284,9 +284,10 @@ test('token ajustado pelo mestre aparece no lugar certo na hora (B-43)', async (
   const kiIdx = seen.findIndex(s => !same(s.ki, seen[0].ki)), thIdx = seen.findIndex(s => !same(s.th, seen[0].th))
   const kiAt = kiIdx >= 0 ? seen[kiIdx].t : -1, thAt = thIdx >= 0 ? seen[thIdx].t : -1
   check('a mesa nova chegou no jogador (Kira andou)', kiAt >= 0, `em ${kiAt} ms`)
-  // Os 3 s só servem de régua se a mesa nova chegou antes de 2,5 s: com a máquina carregada ela chega mais tarde (B-52)
-  // e a espera ia acabar junto de qualquer jeito. Aí vale só a leitura (Thalos sai junto da Kira)
-  check('Thalos sai de W junto com a mesa nova (não espera os 3 s)', thIdx >= 0 && thIdx - kiIdx <= 1 && (thAt < 3000 || kiAt >= 2500), `Kira andou aos ${kiAt} ms (leitura ${kiIdx}), Thalos saiu de W aos ${thAt} ms (leitura ${thIdx})`)
+  // Os 3 s só servem de régua se a leitura seguinte à da Kira veio antes deles: com a máquina carregada (B-52)
+  // cada leitura leva quase 1 s, e aí "saiu junto" e "esperou os 3 s" caem na mesma leitura. Nesse caso vale só a leitura
+  const nextAt = seen[kiIdx + 1]?.t ?? Infinity
+  check('Thalos sai de W junto com a mesa nova (não espera os 3 s)', thIdx >= 0 && thIdx - kiIdx <= 1 && (thAt < 3000 || nextAt >= 3000), `Kira andou aos ${kiAt} ms (leitura ${kiIdx}), Thalos saiu de W aos ${thAt} ms (leitura ${thIdx})`)
   await player.screenshot({ path: path.join(OUT, 'b43_ajustado.png') })
 
   check('sem erros de JavaScript', !errors.length, errors.join('; '))

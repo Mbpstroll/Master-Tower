@@ -37,6 +37,8 @@ import { store } from '../../ui/storage'
 import ViewPanel from '../../ui/ViewPanel'
 import SfxPanel from '../../features/sfx/SfxPanel'
 import { useSfx } from '../../features/sfx/useSfx'
+import BoardTabs from '../../features/boards/BoardTabs'
+import { useBoards } from '../../features/boards/useBoards'
 import { sfx } from '../../features/sfx/player'
 import AddPanel from '../../ui/AddPanel'
 import NewTokenForm from '../../ui/NewTokenForm'
@@ -158,7 +160,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   // dados 3D (B-17): a rolagem só aparece no chat e na ficha quando os dados param
   const dice = useDice3d(state?.log ?? NONE_L)
   const visibleLog = dice.visibleLog
-  useSfx(state, dice.on) // efeitos sonoros (cada um toca na própria máquina)
+  useSfx(state, dice.on, session.board) // efeitos sonoros (cada um toca na própria máquina)
+  const boards = useBoards(session, clearSel) // várias mesas (B-36)
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
   // paredes (B-35) e chão (B-54), só o mestre. A parede aparece em cima do chão: shownWalls
   const base = state?.walls ?? NONE_W, floors = state?.floors ?? NONE_F
@@ -291,6 +294,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const patchBar = useStable((id: string, p: Partial<SheetBar>) => { if (token) dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'patch', list: 'bars', id, patch: p } }) })
   const openSheet = useStable(() => { if (token) { setSheetFor(token.id); sfx('ui.open') } })
   const removeSelS = useStable(removeSel)
+  const toBoard = useStable((to: string) => { if (token) boards.toBoard(token.id, to) })
   const blankSheet = useMemo(() => newSheet(getSystem(state?.system ?? DEFAULT_SYSTEM)), [state?.system])
 
   if (!state) {
@@ -326,6 +330,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         music={musicCtl.top}
         say={say} />
 
+      {/* shortcut: só o mestre vê as abas por enquanto; o jogador entra na entrega 3 do B-36 */}
+      {isHost && <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} onPick={boards.pick}
+        onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove} />}
+
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
       {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} />}
@@ -354,7 +362,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {token && !newTok && (
         <TokenInspector token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
           patch={patchTok} extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : NO_BARS}
-          patchBar={patchBar} onPortrait={onPortrait} onOpenSheet={openSheet} onRemove={removeSelS} onClose={clearSel} />
+          patchBar={patchBar} onPortrait={onPortrait} onOpenSheet={openSheet} onRemove={removeSelS} onClose={clearSel}
+          boards={boards.targetsFor(token)} onToBoard={toBoard} />
       )}
       {asset && isHost && (
         <AssetInspector asset={asset} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}

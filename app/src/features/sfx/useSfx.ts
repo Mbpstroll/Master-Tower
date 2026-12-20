@@ -8,11 +8,13 @@ import { sfx } from './player'
 
 const mine = (id: string) => myRolls.has(id)
 
-export function useSfx(state: TableState | null, dice3d: boolean) {
+export function useSfx(state: TableState | null, dice3d: boolean, board?: string) {
   const prev = useRef<TableState | null>(null)
+  const prevBoard = useRef(board)
   useEffect(() => {
     // a primeira mesa que chega (ao entrar ou recarregar) não toca nada
-    if (prev.current && state && prev.current !== state) {
+    // trocou de mesa (B-36): a mesa nova não é "mudança", não toca nada
+    if (prev.current && state && prev.current !== state && prevBoard.current === board) {
       const seen = new Map<string, number>()
       for (const s of soundsFor(prev.current, state, { mine, dice3d })) {
         const k = seen.get(s) ?? 0 // som repetido (um por dado) sai em sequência, 60 ms um do outro
@@ -22,7 +24,8 @@ export function useSfx(state: TableState | null, dice3d: boolean) {
       }
     }
     prev.current = state
-  }, [state, dice3d])
+    prevBoard.current = board
+  }, [state, dice3d, board])
 
   useEffect(() => {
     // depois do onClick do React (que pode ter tocado um som próprio: aí o clique genérico fica quieto)

@@ -1,12 +1,13 @@
 // Testes das várias mesas na sessão (B-36): regras sem navegador e o que vai pros jogadores.
-import { test } from '@playwright/test'
+import path from 'node:path'
+import { test, type Page } from '@playwright/test'
 import { PLAIN } from '../src/table/openings'
 import { canDoSession } from '../src/table/permissions'
 import { applySession, boardView, defaultSession, MAX_BOARDS, normalizeSession, playerSession, sessionForPlayers } from '../src/table/session'
 import { defaultState } from '../src/table/state'
 import { parseSession } from '../src/table/validate'
 import type { Action, SessionState } from '../src/table/types'
-import { check, results } from './helpers'
+import { check, openPair, OUT, results, savedState, synced, tagPos, until } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -120,4 +121,67 @@ test('mesas: o jogador acompanha sem receber mesa escondida (sem navegador)', ()
   check('a cópia do jogador fica igual a cada mudança', steps > 1500 && wrong === 0, `${steps} mudanças, ${wrong} diferentes ${first}`)
   check('nenhuma mensagem de mesa escondida cita o que está nela', leaks === 0, `${leaks}`)
   check('mexer nas mesas manda a sessão inteira, o resto vai leve', full > 50 && full < steps / 3, `${full} de ${steps}`)
+})
+
+// o que cada aba tem agora (pelo contador de testes da sessão)
+const sess = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { session: SessionState } }).__mesaNet.session)
+const here = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { tokens: { name: string }[] } } }).__mesaNet.state.tokens.map(t => t.name))
+const pings = async (p: Page) => (await p.locator('.stage').getAttribute('data-pings')) ?? ''
+const current = async (p: Page) => (await p.locator('.board-tabs').getAttribute('data-current')) ?? ''
+
+test('mesas: abas do mestre (B-36)', async ({ browser }) => {
+  test.setTimeout(180_000)
+  const { ctx, host, player } = await openPair(browser)
+  const tabs = host.locator('.board-tab[role=tab]')
+  check('o mestre vê a aba da Mesa 1; o jogador não vê abas', (await tabs.count()) === 1 && (await player.locator('.board-tabs').count()) === 0)
+
+  // nova mesa: nasce escondida e vazia, e o mestre já vai pra ela
+  await host.locator('.board-add').click()
+  check('"+" cria a mesa e leva o mestre pra ela', await until(async () => (await tabs.count()) === 2 && (await current(host)) !== 'm1'))
+  const m2 = await current(host)
+  check('a mesa nova está vazia e marcada como escondida', (await here(host)).length === 0 && (await host.locator('.board-tab.on.hidden-board').count()) === 1)
+  await host.locator('.board-rename').click()
+  await host.locator('.board-name').fill('Caverna')
+  await host.keyboard.press('Enter')
+  check('renomear pela aba', await until(async () => (await host.locator('.board-tab.on').innerText()).startsWith('Caverna')))
+  await synced(host, player)
+  check('o jogador não recebe a mesa escondida', (await sess(player)).boards.length === 1 && !JSON.stringify(await sess(player)).includes('Caverna'))
+
+  // levar um token pela mesa de origem
+  await host.locator('.board-tab[data-board=m1]').click()
+  check('clicar na aba volta pra Mesa 1', await until(async () => (await current(host)) === 'm1' && (await here(host)).includes('Aria')))
+  const [x, y] = await tagPos(host, 'Aria')
+  await host.mouse.click(x + 52, y + 100)
+  await host.locator(`.to-board button[data-board=${m2}]`).click()
+  check('Trocar de mesa: o token sai da Mesa 1', await until(async () => !(await here(host)).includes('Aria')))
+  check('...e chega na Caverna', (await sess(host)).boards[1].tokens.some(t => t.name === 'Aria'))
+  await synced(host, player)
+  check('o jogador não vê mais o token, nem recebe onde ele foi', !(await here(player)).includes('Aria') && !JSON.stringify((await sess(player)).boards).includes('Aria'))
+
+  // liberar: o jogador recebe a mesa, mas continua onde estava
+  await host.locator(`.board-tab[data-board=${m2}]`).click()
+  await until(async () => (await current(host)) === m2)
+  await host.locator('.board-open').click()
+  check('liberar: o jogador recebe a Caverna com o token', await until(async () => (await sess(player)).boards.some(b => b.name === 'Caverna' && b.tokens.some(t => t.name === 'Aria'))))
+  check('...e continua vendo a Mesa 1', !(await here(player)).includes('Aria') && (await here(player)).includes('Thalos'))
+  await host.screenshot({ path: path.join(OUT, 'mesas_abas_mestre.png') })
+
+  // o que o mestre faz ao vivo noutra mesa não aparece pra quem está na Mesa 1
+  await host.keyboard.press('p')
+  await host.mouse.click(640, 640)
+  check('o mestre vê o próprio ping na Caverna', await until(async () => (await pings(host)) === '1'))
+  await player.waitForTimeout(1200) // fixa de propósito: prova que o ping NÃO chega
+  check('ping de outra mesa não aparece pro jogador', (await pings(player)) === '0')
+  await host.keyboard.press('v')
+
+  // esconder e apagar
+  await host.locator('.board-open').click()
+  check('esconder: a mesa sai do jogador', await until(async () => (await sess(player)).boards.length === 1))
+  await host.locator('.board-remove').click()
+  await host.locator('.board-remove-yes').click()
+  check('apagar: o mestre volta pra Mesa 1 e só ela fica', await until(async () => (await tabs.count()) === 1 && (await current(host)) === 'm1'))
+  check('o personagem volta pra Mesa 1', await until(async () => (await here(host)).includes('Aria') && (await here(player)).includes('Aria')))
+  check('a primeira mesa não tem Esconder nem Apagar', (await host.locator('.board-open, .board-remove').count()) === 0)
+  check('gravado no banco', await until(async () => { const s = await savedState(host); return (s.boards as unknown[]).length === 1 && JSON.stringify(s.tokens).includes('Aria') }))
+  await ctx.close()
 })
