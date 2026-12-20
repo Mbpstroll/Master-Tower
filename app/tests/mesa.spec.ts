@@ -154,7 +154,7 @@ test('novo token pelo formulário', async ({ browser }) => {
   const orc = await tagText(player, 'Orc')
   check('token entra com o tipo, a vida e a mana escolhidos',
     (await player.locator('.tag.enemy', { hasText: 'Orc' }).count()) === 1 && orc[1] === '45/45' && orc[2] === '3/3' && (await form.count()) === 0, orc.join(' | '))
-  const img = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.tokens?.find((t: { name: string }) => t.name === 'Orc')?.img)
+  const img = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.tokens?.find((t: { name: string }) => t.name === 'Orc')?.img)
   check('imagem enviada só no Adicionar e ligada ao token', typeof img === 'string' && img.startsWith('blob:'))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
@@ -306,10 +306,10 @@ test('banco sem aviso em tempo real (como pode acontecer no Claude)', async ({ b
 test('mapa .glb enviado pelo mestre', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   await host.locator('input[type=file]').nth(0).setInputFiles(path.join(FIXTURES, 'teste_mapa.glb'))
-  await until(() => host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.map?.kind === 'glb'), 15000)
+  await until(() => host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.map?.kind === 'glb'), 15000)
   await synced(host, player)
   await player.screenshot({ path: path.join(OUT, 'glb_jogador.png') })
-  const kind = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.map?.kind)
+  const kind = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.map?.kind)
   check('mapa .glb salvo na mesa', kind === 'glb', String(kind))
   // parede (B-35) em cima do mapa .glb: nasce no chão do mapa e chega no jogador
   const b = (await host.locator('.stage').boundingBox())!

@@ -1,0 +1,123 @@
+// Testes das várias mesas na sessão (B-36): regras sem navegador e o que vai pros jogadores.
+import { test } from '@playwright/test'
+import { PLAIN } from '../src/table/openings'
+import { canDoSession } from '../src/table/permissions'
+import { applySession, boardView, defaultSession, MAX_BOARDS, normalizeSession, playerSession, sessionForPlayers } from '../src/table/session'
+import { defaultState } from '../src/table/state'
+import { parseSession } from '../src/table/validate'
+import type { Action, SessionState } from '../src/table/types'
+import { check, results } from './helpers'
+
+test.afterAll(() => {
+  const failed = results.filter(r => !r.ok).length
+  console.log(`\n${results.length - failed}/${results.length} verificações passaram`)
+})
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const run = (s: SessionState, ...as: Action[]) => as.reduce(applySession, s)
+const ids = (s: SessionState, b: string) => s.boards.find(it => it.id === b)!.tokens.map(t => t.id)
+
+test('mesas: regras (sem navegador)', () => {
+  const s0 = defaultSession()
+  check('sessão nova tem só a Mesa 1, liberada, com a mesa de exemplo', s0.boards.length === 1 && s0.boards[0].name === 'Mesa 1' && s0.boards[0].open && ids(s0, 'm1').length === 6)
+  const v0 = boardView(s0)!
+  check('a mesa vista por dentro é igual à mesa de antes do B-36', same(Object.keys(v0).sort(), Object.keys(defaultState()).sort()) && boardView(s0) === v0)
+
+  const old = { ...defaultState(), tokens: defaultState().tokens.slice(0, 2), walls: [{ d: 'x', x: 0, z: 0, len: 2, y: 0, h: 1.6, color: '#8c8276' }] }
+  const n = normalizeSession(JSON.parse(JSON.stringify(old)))
+  check('mesa salva antes do B-36 abre como Mesa 1, com tudo', n.boards.length === 1 && n.boards[0].name === 'Mesa 1' && ids(n, 'm1').length === 2 && n.boards[0].walls.length === 1)
+
+  // criar mesas
+  let s = run(s0, { type: 'addBoard', id: 'm2', name: '  Caverna  ' }, { type: 'addBoard', id: 'm3', name: '' }, { type: 'addBoard', id: 'm4', name: 'Demais' })
+  check(`no máximo ${MAX_BOARDS} mesas; nome limpo, vazio vira "Mesa N"`, s.boards.length === 3 && s.boards[1].name === 'Caverna' && s.boards[2].name === 'Mesa 3')
+  check('mesa nova nasce escondida e vazia', !s.boards[1].open && s.boards[1].tokens.length === 0 && s.boards[1].map.kind === 'placeholder')
+  check('a primeira mesa não pode ser escondida', run(s, { type: 'openBoard', b: 'm1', open: false }) === s)
+  check('renomear com nome vazio não muda nada', run(s, { type: 'renameBoard', b: 'm2', name: '   ' }) === s)
+
+  // ação vai pra mesa dela; o que é da sessão vai pra sessão
+  s = run(s, { type: 'addToken', id: 'x1', init: { kind: 'enemy', name: 'Morcego', color: '#222222', hpMax: 3, mpMax: 1, img: null }, b: 'm2' })
+  check('ação com b cai na mesa b', same(ids(s, 'm2'), ['x1']) && ids(s, 'm1').length === 6)
+  check('ação sem b cai na primeira mesa', ids(run(s, { type: 'remove', kind: 'token', id: 't6' }), 'm1').length === 5)
+  check('ação numa mesa que não existe não muda nada', run(s, { type: 'remove', kind: 'token', id: 'x1', b: 'mX' }) === s)
+  s = run(s, { type: 'say', id: 'oi', text: 'oi da caverna', nick: 'Ana', at: 1, b: 'm2' })
+  check('o chat é um só: mensagem dita na Mesa 2 aparece na Mesa 1', boardView(s, 'm1')!.log.some(e => e.id === 'oi'))
+  s = run(s, { type: 'sheet', tokenId: 't1', op: { op: 'text', field: 'alignment', value: 'Leal' } } as unknown as Action)
+  const sheet = s.sheets.t1
+
+  // levar token de uma mesa pra outra
+  s = run(s, { type: 'combat', c: { op: 'start', ids: ['t1', 't2', 't5'] } })
+  const moved = run(s, { type: 'tokenToBoard', b: 'm1', id: 't1', to: 'm2' })
+  const t1 = moved.boards[1].tokens.find(t => t.id === 't1')!
+  check('token troca de mesa e sai da lista de combate da mesa de origem', !ids(moved, 'm1').includes('t1') && !!t1 && !moved.boards[0].combat!.list.some(e => e.id === 't1'))
+  check('a ficha vai junto (fica na sessão)', same(moved.sheets.t1, sheet) && sheet !== undefined)
+  check('chega num quadrado livre perto do centro, sem cair em cima de outro', !(t1.x === 0.5 && t1.z === 0.5) || !moved.boards[1].tokens.some(t => t.id !== 't1' && t.x === t1.x && t.z === t1.z))
+  check('levar pra mesma mesa ou mesa que não existe não muda nada', run(s, { type: 'tokenToBoard', b: 'm1', id: 't1', to: 'm1' }) === s && run(s, { type: 'tokenToBoard', b: 'm1', id: 't1', to: 'mX' }) === s)
+
+  // apagar mesa
+  const gone = run(moved, { type: 'removeBoard', b: 'm2' })
+  check('apagar mesa: personagens voltam pra primeira com a ficha, o resto sai', gone.boards.length === 2 && ids(gone, 'm1').includes('t1') && !ids(gone, 'm1').includes('x1') && same(gone.sheets.t1, sheet))
+  const spots = gone.boards[0].tokens.map(t => `${t.x},${t.z}`)
+  check('ninguém volta em cima de outro token', new Set(spots).size === spots.length)
+  check('a primeira mesa não pode ser apagada', run(s, { type: 'removeBoard', b: 'm1' }) === s)
+})
+
+test('mesas: permissões do jogador (sem navegador)', () => {
+  const s = run(defaultSession(), { type: 'addBoard', id: 'm2', name: 'Caverna' }, { type: 'addBoard', id: 'm3', name: 'Torre' }, { type: 'openBoard', b: 'm3', open: true })
+  const mv = (b?: string): Action => ({ type: 'moveToken', id: 't1', pos: { x: 1.5, y: 0, z: 1.5 }, b })
+  check('jogador age na mesa liberada', canDoSession('jogador', mv('m1'), s) && canDoSession('jogador', mv(), s))
+  check('jogador não age em mesa escondida', !canDoSession('jogador', { type: 'say', id: 'a', text: 'oi', b: 'm2' }, s))
+  check('criar, renomear, liberar e apagar mesa é só do mestre',
+    ([{ type: 'addBoard', id: 'm9', name: 'x' }, { type: 'renameBoard', b: 'm3', name: 'x' }, { type: 'openBoard', b: 'm2', open: true }, { type: 'removeBoard', b: 'm3' }] as Action[])
+      .every(a => !canDoSession('jogador', a, s) && canDoSession('mestre', a, s)))
+  check('jogador leva personagem pra mesa liberada', canDoSession('jogador', { type: 'tokenToBoard', b: 'm1', id: 't1', to: 'm3' }, s))
+  check('...mas não pra mesa escondida, nem leva inimigo', !canDoSession('jogador', { type: 'tokenToBoard', b: 'm1', id: 't1', to: 'm2' }, s) && !canDoSession('jogador', { type: 'tokenToBoard', b: 'm1', id: 't5', to: 'm3' }, s))
+})
+
+test('mesas: o jogador acompanha sem receber mesa escondida (sem navegador)', () => {
+  const view = playerSession(run(defaultSession(), { type: 'addBoard', id: 'm2', name: 'Segredo' }))
+  check('o jogador não recebe a mesa escondida', view.boards.length === 1 && !JSON.stringify(view).includes('Segredo'))
+  check('o jogador aceita o que recebe', parseSession(JSON.parse(JSON.stringify(view))) !== null)
+  const base = JSON.parse(JSON.stringify(defaultSession())) as SessionState
+  check('sessão com 4 mesas ou mesa repetida é recusada', parseSession({ ...base, boards: [0, 1, 2, 3].map(i => ({ ...base.boards[0], id: `m${i}` })) }) === null
+    && parseSession({ ...base, boards: [base.boards[0], base.boards[0]] }) === null)
+
+  // 5000 tentativas sorteadas (sempre as mesmas), em mesas liberadas e escondidas, com e sem névoa:
+  // a cópia do jogador tem que ficar igual ao que ele pode ver, e nada da mesa escondida sai
+  let seed = 11
+  const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n) }
+  const at = () => rnd(24) - 12, pos = () => ({ x: at() + 0.5, y: 0, z: at() + 0.5 })
+  const board = () => ['m1', 'm2', 'm3'][rnd(3)]
+  const tok = () => `t${rnd(6) + 1}`
+  const make: (() => Action)[] = [
+    () => ({ type: 'moveToken', id: tok(), pos: pos(), b: board() }), () => ({ type: 'patchToken', id: tok(), patch: { hp: rnd(30) }, b: board() }),
+    () => ({ type: 'addToken', id: `s${rnd(1e6)}`, init: { kind: rnd(2) ? 'enemy' : 'player', name: `Segredo${rnd(100)}`, color: '#222222', hpMax: 5, mpMax: 1, img: null }, b: board() }),
+    () => ({ type: 'fogOn', on: rnd(3) > 0, b: board() }), () => ({ type: 'fogArea', rect: { x: at(), z: at(), w: 4, l: 4 }, open: !!rnd(2), b: board() }),
+    () => ({ type: 'addWalls', walls: [{ d: 'x', x: at(), z: at(), len: 2, y: 0, h: 1.6, color: '#8c8276' }], b: board() }),
+    () => ({ type: 'putOpening', at: { d: 'x', x: at(), z: at() }, kind: 'door', look: PLAIN, over: null, b: board() }),
+    () => ({ type: 'combat', c: { op: 'start', ids: ['t1', 't5'] }, b: board() }),
+    () => ({ type: 'say', id: `m${rnd(1e6)}`, text: 'oi', nick: 'Ana', at: 1, b: board() }),
+    () => ({ type: 'sheet', tokenId: tok(), op: { op: 'text', field: 'alignment', value: `v${rnd(9)}` }, b: board() }) as unknown as Action,
+    () => ({ type: 'addBoard', id: ['m2', 'm3'][rnd(2)], name: 'Segredo' }), () => ({ type: 'removeBoard', b: board() }),
+    () => ({ type: 'openBoard', b: board(), open: rnd(2) > 0 }), () => ({ type: 'tokenToBoard', b: board(), id: tok(), to: board() }),
+  ]
+  const fresh = (s: SessionState) => parseSession(JSON.parse(JSON.stringify(playerSession(s))))!
+  let host = defaultSession(), player = fresh(host)
+  let steps = 0, wrong = 0, leaks = 0, full = 0, first = ''
+  for (let i = 0; i < 5000; i++) {
+    const a = make[rnd(make.length)](), next = applySession(host, a)
+    if (next === host) continue
+    steps++
+    const out = sessionForPlayers(host, next, a)
+    if (out === null) { full++; player = fresh(next) }
+    else {
+      const wire = JSON.stringify(out), hidden = next.boards.find(b => b.id === a.b && !b.open)
+      if (hidden && wire.includes('Segredo')) leaks++
+      player = parseSession(applySession(player, JSON.parse(wire) as Action))!
+    }
+    host = next
+    if (!same(player, fresh(host))) { wrong++; first ||= `${i} ${a.type}` }
+  }
+  check('a cópia do jogador fica igual a cada mudança', steps > 1500 && wrong === 0, `${steps} mudanças, ${wrong} diferentes ${first}`)
+  check('nenhuma mensagem de mesa escondida cita o que está nela', leaks === 0, `${leaks}`)
+  check('mexer nas mesas manda a sessão inteira, o resto vai leve', full > 50 && full < steps / 3, `${full} de ${steps}`)
+})

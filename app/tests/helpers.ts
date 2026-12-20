@@ -97,9 +97,9 @@ export async function dragOnto(page: Page, name: string, target: string, steps =
   await page.mouse.up()
 }
 
-// estado salvo da mesa (modo local), lido do localStorage da aba
+// tokens salvos da primeira mesa (modo local), lidos do localStorage da aba
 export async function savedTokens(page: Page): Promise<{ id: string; name: string; x: number; z: number }[]> {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.tokens ?? [])
+  return page.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.tokens ?? [])
 }
 
 export interface Pair {
@@ -174,9 +174,10 @@ export async function rollDice(chat: Locator, ...sides: number[]) {
   await chat.locator("button:has-text('Rolar')").click()
 }
 
-// estado inteiro salvo da mesa (modo local)
+// estado salvo (modo local), como a primeira mesa vista por dentro: o que é da sessão + o que é dessa mesa (B-36).
+// boards continua junto, pra quem quiser olhar as outras mesas
 export async function savedState(page: Page): Promise<Record<string, unknown> & { rev: number; sheets: Record<string, Record<string, unknown>> }> {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null'))
+  return page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null'); return s && { ...s, ...s.boards?.[0] } })
 }
 
 // ficha de um token na mesa salva (modo local), só com os campos que os testes leem

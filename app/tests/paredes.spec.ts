@@ -474,7 +474,7 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   const load = async (list: Wall[], openings: Opening[] = []) => {
     await host.locator('button', { hasText: 'Sair da mesa' }).click()
     await host.waitForSelector('text=Retomar mesa')
-    await host.evaluate(([c, l, o]) => { const k = 'mesa-db:mesas/' + c, s = JSON.parse(localStorage.getItem(k)!); s.walls = l; s.openings = o; s.rev++; localStorage.setItem(k, JSON.stringify(s)) }, [code, list, openings] as const)
+    await host.evaluate(([c, l, o]) => { const k = 'mesa-db:mesas/' + c, s = JSON.parse(localStorage.getItem(k)!); s.boards[0].walls = l; s.boards[0].openings = o; s.rev++; localStorage.setItem(k, JSON.stringify(s)) }, [code, list, openings] as const)
     await host.locator('button', { hasText: 'Retomar mesa' }).click()
     await host.waitForSelector('.tag')
     await until(async () => (await stats(host)).runs === list.length && (await cells(player)) === wallCells(list))

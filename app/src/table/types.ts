@@ -153,26 +153,38 @@ export type CombatOp =
   | { op: 'goto'; id: string } // só mestre
 export interface CombatAction { type: 'combat'; c: CombatOp }
 
-export interface TableState {
+// ---- sessão e mesas (B-36) ----
+// A sessão tem até 3 mesas abertas ao mesmo tempo, como páginas. O que é de todos fica na sessão
+// (chat, fichas, música, sistema); o que está "em cima" de cada mesa fica na mesa. Regras em table/session.ts.
+export interface SessionPart {
   v: number // versão do formato (STATE_VERSION)
   rev: number // número da mudança, sobe a cada ação aplicada pelo mestre
-  map: MapState
   system: SystemId // escolhido pelo mestre ao criar a mesa; define o modelo de ficha (src/system)
-  log: LogEntry[]
-  tokens: Token[]
-  assets: TableAsset[]
+  log: LogEntry[] // chat e rolagens: um só pra sessão inteira
   // ficha de cada token de jogador, pelo id do token. Só existe depois da primeira mudança
   // (antes disso a tela mostra a ficha em branco do sistema). Inimigo não tem ficha.
+  // Fica na sessão: o token leva a ficha junto quando troca de mesa
   sheets: Record<string, Sheet>
+  music: Music | null // música tocando (B-04): uma só pra sessão
+}
+export interface BoardPart {
+  map: MapState
+  tokens: Token[]
+  assets: TableAsset[]
   strokes: Stroke[] // desenhos (B-28): até MAX_STROKES_EACH por pessoa (o mais antigo dela sai) e MAX_STROKES na mesa
   areas: Area[] // áreas de efeito (B-29), no máximo MAX_AREAS: a mais antiga sai
   walls: Wall[] // paredes (B-35), já juntadas em trechos: só mudam por table/walls.ts
   openings: Opening[] // portas e janelas dessas paredes
   floors: Floor[] // chão em blocos (B-54), já juntado em retângulos: só muda por table/floors.ts
   fog: Fog // névoa de guerra (B-30), igual pra todos os jogadores: ver table/fog.ts
-  music: Music | null // música tocando (B-04)
   combat: Combat | null // combate com ordem de iniciativa (B-16)
 }
+// uma mesa da sessão. open = liberada pros jogadores (a primeira está sempre liberada)
+export interface Board extends BoardPart { id: string; name: string; open: boolean }
+// o que o mestre guarda no banco e manda pros jogadores (o jogador recebe só as mesas liberadas)
+export interface SessionState extends SessionPart { boards: Board[] }
+// uma mesa vista por dentro: a sessão + uma mesa. É com ela que as regras de cada funcionalidade e a tela trabalham
+export interface TableState extends SessionPart, BoardPart {}
 
 // ---- ações (toda mudança na mesa) ----
 export type TokenPatch = Partial<Pick<Token, 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
@@ -198,7 +210,8 @@ export interface ResolvedRoll extends RollRequest {
   at: number
 }
 
-export type Action =
+// b = id da mesa onde a ação acontece (sem b: a primeira mesa). Ver table/session.ts
+export type Action = (
   | { type: 'moveToken'; id: string; pos: Pos }
   | { type: 'patchToken'; id: string; patch: TokenPatch }
   | { type: 'addToken'; id: string; init: TokenInit }
@@ -233,6 +246,16 @@ export type Action =
   | SayAction
   | MusicAction
   | CombatAction
+  | BoardAction
+) & { b?: string }
+
+// mexem nas mesas da sessão (B-36): só o mestre, menos tokenToBoard (jogador leva token de jogador entre mesas liberadas)
+export type BoardAction =
+  | { type: 'addBoard'; id: string; name: string } // nasce escondida
+  | { type: 'renameBoard'; b: string; name: string }
+  | { type: 'openBoard'; b: string; open: boolean } // liberar ou esconder
+  | { type: 'removeBoard'; b: string } // tokens de jogador vão pra primeira mesa; o resto sai junto
+  | { type: 'tokenToBoard'; b: string; id: string; to: string } // leva o token da mesa b pra mesa to
 
 // mensagem de texto (B-22): o jogador manda id e texto; nick e at são do mestre
 export interface SayAction { type: 'say'; id: string; text: string; nick?: string; at?: number }

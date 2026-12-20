@@ -13,7 +13,8 @@ import { FLOOR_MAX_H, floorCells, MAX_FLOOR_CELLS, MAX_FLOOR_COORD } from './flo
 import { fogCells, MAX_FOG_CELLS } from './fog'
 import { MAX_OPENINGS, PLAIN } from './openings'
 import { MAX_WALL_CELLS, MAX_WALL_COORD, WALL_MAX_H } from './walls'
-import type { DieSides, PlayerAction, TableState, TokenPatch } from './types'
+import { MAX_BOARD_NAME, MAX_BOARDS, SESSION_KEYS } from './session'
+import type { Action, DieSides, PlayerAction, SessionState, TableState, TokenPatch } from './types'
 
 // id de arquivo no estado: asset da página do Claude ou blob: URL no modo local
 export const isAssetId = (s: unknown): s is string => typeof s === 'string' && (/^[A-Za-z0-9]{16,64}$/.test(s) || s.startsWith('blob:'))
@@ -118,10 +119,18 @@ const CombatPlayerSchema = z.object({ type: z.literal('combat'), c: z.discrimina
 export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema,
   AddStrokeSchema, EraseStrokeSchema, AddAreaSchema, RemoveAreaSchema, SaySchema, MusicActionSchema, CombatPlayerSchema])
 
-// Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida)
-export function cleanAction(a: unknown): PlayerAction | null {
+// levar token de jogador pra outra mesa liberada (B-36)
+const TokenToBoardSchema = z.object({ type: z.literal('tokenToBoard'), b: Id, id: Id, to: Id })
+
+// Transforma uma ação vinda de um jogador numa ação segura (ou null se for inválida).
+// b = mesa onde a ação acontece (B-36): se vier inválida, a ação toda é recusada (cair na mesa errada é pior)
+export function cleanAction(a: unknown): (PlayerAction | Extract<Action, { type: 'tokenToBoard' }>) & { b?: string } | null {
+  const b = a && typeof a === 'object' && 'b' in a ? a.b : undefined
+  if (b !== undefined && !Id.safeParse(b).success) return null
+  const t = TokenToBoardSchema.safeParse(a)
+  if (t.success) return t.data
   const r = PlayerActionSchema.safeParse(a)
-  return r.success ? r.data : null
+  return !r.success ? null : b === undefined ? r.data : { ...r.data, b: b as string }
 }
 
 // ---- estado completo que o jogador recebe do mestre (B-40) ----
@@ -179,6 +188,19 @@ export const TableStateSchema = z.object({
   // mestre de antes do B-16 não manda: sem combate
   combat: z.object({ round: Num, turn: Id.nullable(), list: z.array(z.object({ id: Id, init: Num.nullable() })).max(MAX_COMBAT) }).nullable().default(null),
 })
+
+// sessão com várias mesas (B-36): o que é da sessão + até 3 mesas, cada uma com o formato de mesa acima
+const sessionMask = Object.fromEntries(SESSION_KEYS.map(k => [k, true])) as { [K in (typeof SESSION_KEYS)[number]]: true }
+const BoardSchema = TableStateSchema.omit(sessionMask).extend({ id: Id, name: Str(MAX_BOARD_NAME), open: z.boolean() })
+export const SessionStateSchema = TableStateSchema.pick(sessionMask).extend({
+  boards: z.array(BoardSchema).min(1).max(MAX_BOARDS).refine(l => new Set(l.map(b => b.id)).size === l.length),
+})
+export function parseSession(s: unknown): SessionState | null {
+  const r = SessionStateSchema.safeParse(s)
+  if (r.success) return r.data as SessionState
+  console.warn('[mesa] sessão do mestre ignorada: formato inválido', r.error.issues.slice(0, 3))
+  return null
+}
 
 // Estado vindo do mestre: devolve o estado conferido ou null (e avisa no console por quê)
 export function parseState(s: unknown): TableState | null {

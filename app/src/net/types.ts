@@ -1,6 +1,6 @@
 // Formato comum dos transportes (página do Claude, modo local e, no futuro, WebRTC)
 // e das mensagens que passam pela sala entre mestre e jogadores.
-import type { Action, AreaShape, CombatOp, DrawAction, MusicOp, Pos, Role, TableState, TokenPatch, DieSides, WallEdge } from '../table/types'
+import type { Action, AreaShape, CombatOp, DrawAction, MusicOp, Pos, Role, SessionState, TokenPatch, DieSides, WallEdge } from '../table/types'
 import type { SheetOp } from '../sheet/types'
 
 // ---- presença (o que cada pessoa anuncia sobre si) ----
@@ -127,4 +127,4 @@ export type FxTopic = 'ping' | 'look' | 'knock'
 export type PlayerTopic = 'move' | 'patch' | 'roll' | 'sheet' | 'draw' | 'say' | 'music' | 'turn'
 
 // o que fica salvo no banco em 'mesas/<código>'
-export type SavedTable = TableState
+export type SavedTable = SessionState

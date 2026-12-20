@@ -11,8 +11,11 @@
 // arquivo de áudio só o mestre coloca (o jogador só por link do YouTube).
 // Combate (B-16): o mestre monta, ordena e encerra; o jogador rola a iniciativa de token de jogador e passa a vez
 // quando ela é de um token de jogador.
+// Mesas (B-36): o jogador só age em mesa liberada; criar, renomear, liberar, esconder e apagar mesa é do mestre;
+// o jogador leva token de jogador de uma mesa liberada pra outra.
 import { tokenShown } from './fog'
-import type { Action, ActionType, PlayerAction, Role, TableState, Token } from './types'
+import { boardOf, boardView, isBoardAction } from './session'
+import type { Action, ActionType, PlayerAction, Role, SessionState, TableState, Token } from './types'
 
 const PLAYER_ACTIONS: ReadonlySet<ActionType> = new Set<PlayerAction['type']>(['moveToken', 'patchToken', 'roll', 'sheet', 'addStroke', 'eraseStroke', 'addArea', 'removeArea', 'say', 'music', 'combat'])
 
@@ -58,4 +61,17 @@ export function canDo(role: Role, action: Action, state: TableState | null): boo
     return false
   }
   return true
+}
+
+// a mesma regra numa sessão com várias mesas: confere a mesa da ação e depois a regra de dentro dela
+export function canDoSession(role: Role, action: Action, s: SessionState | null): boolean {
+  if (role === 'mestre') return true
+  if (!s) return false
+  if (isBoardAction(action)) {
+    if (action.type !== 'tokenToBoard') return false
+    const from = boardOf(s, action.b), to = boardOf(s, action.to), t = from?.tokens.find(it => it.id === action.id)
+    return !!from?.open && !!to?.open && !!t && !isEnemy(t)
+  }
+  const board = boardOf(s, action.b)
+  return !!board?.open && canDo(role, action, boardView(s, board.id)!)
 }

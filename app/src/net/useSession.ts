@@ -23,15 +23,19 @@
 //   'knock' qualquer um -> todos { d, x, z }        tentou abrir porta trancada (B-55): ela treme, passageiro
 //   'look'  mestre -> todos    { p, t }             "olhem pra cá": câmera do mestre (B-31), passageiro
 // Presença: { nick, role, joinedAt, color, drag, ruler } (drag e ruler = ao vivo, só visual)
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { defaultState, MAX_PEOPLE, normalizeState, STATE_VERSION } from '../table/state'
-import { applyAction } from '../table/actions'
-import { cleanAction, parseState } from '../table/validate'
-import { actForPlayers, isOpen, playerView, shownDrag, tokenShown } from '../table/fog'
+//
+// Várias mesas (B-36): o estado guardado e mandado é a sessão inteira (table/session.ts); o jogador recebe só as
+// mesas liberadas. A tela recebe `state` = a mesa onde a pessoa está, vista por dentro (sessão + essa mesa).
+// Toda ação sai daqui com a mesa dela (b).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MAX_PEOPLE, STATE_VERSION } from '../table/state'
+import { cleanAction, parseSession } from '../table/validate'
+import { isOpen, playerView, shownDrag, tokenShown } from '../table/fog'
+import { applySession, boardOf, boardView, defaultSession, normalizeSession, playerSession, sessionForPlayers } from '../table/session'
 import { openingAt } from '../table/openings'
-import { canDo } from '../table/permissions'
+import { canDoSession } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
-import type { Action, Pos, Role, TableState, WallEdge } from '../table/types'
+import type { Action, Pos, Role, SessionState, WallEdge } from '../table/types'
 import type { SystemId } from '../system'
 import type { AreaDraft, DocRef, DragPresence, Peer, Presence, Room, RulerPresence, Runtime, WireMessages } from './types'
 import { ID_PREFIX, webrtcRuntime } from './webrtc'
@@ -60,7 +64,8 @@ export function useSession(baseRt: Runtime) {
   const [error, setError] = useState<string | null>(null)
   const [role, setRole] = useState<Role | null>(null)
   const [code, setCode] = useState<string | null>(null)
-  const [state, setState] = useState<TableState | null>(null)
+  const [session, setSession] = useState<SessionState | null>(null)
+  const [board, setBoardId] = useState<string | undefined>(undefined) // mesa onde estou (undefined = a primeira)
   const [peers, setPeers] = useState<Peer[]>([])
   const [connected, setConnected] = useState(true)
   const [gaveUp, setGaveUp] = useState(false) // jogador na conexão direta desistiu de voltar sozinho (mostra "Reconectar")
@@ -69,8 +74,9 @@ export function useSession(baseRt: Runtime) {
   const [direct, setDirect] = useState(false) // conexão direta (WebRTC) ou o transporte padrão
 
   const roomRef = useRef<Room | null>(null)
-  const docRef = useRef<DocRef<TableState> | null>(null)
-  const stateRef = useRef<TableState | null>(null)
+  const docRef = useRef<DocRef<SessionState> | null>(null)
+  const stateRef = useRef<SessionState | null>(null)
+  const boardRef = useRef<string | undefined>(undefined)
   const roleRef = useRef<Role | null>(null)
   const nickRef = useRef('')
   const codeRef = useRef('')
@@ -79,6 +85,15 @@ export function useSession(baseRt: Runtime) {
   const saver = useRef<{ busy: boolean; dirty: boolean; timer: ReturnType<typeof setTimeout> | null }>({ busy: false, dirty: false, timer: null })
   const caster = useRef<{ timer: ReturnType<typeof setTimeout> | null; last: number }>({ timer: null, last: 0 })
   const clockOffset = useRef(0) // hora do mestre - hora daqui, em ms (B-04); no mestre é sempre 0
+
+  // a mesa onde estou, vista por dentro. Se ela sumiu (o mestre escondeu ou apagou), volto pra primeira
+  const viewOf = (s: SessionState) => boardView(s, boardRef.current) ?? boardView(s)!
+  const store = useCallback((s: SessionState) => {
+    if (!boardOf(s, boardRef.current)) { boardRef.current = undefined; setBoardId(undefined) }
+    stateRef.current = s; setSession(s)
+    const ns = netStats(); ns.session = s; ns.state = viewOf(s) // testes
+  }, [])
+  const state = useMemo(() => (session ? boardView(session, board) ?? boardView(session)! : null), [session, board])
 
   // a mensagem veio do mestre? (conexão direta: a própria conexão dele; página do Claude e abas: quem está na sala como mestre)
   const fromHost = useCallback((room: Room, peer: string) => (directRef.current ? peer === ID_PREFIX + codeRef.current
@@ -105,7 +120,7 @@ export function useSession(baseRt: Runtime) {
   const broadcast = useCallback(() => {
     const room = roomRef.current, st = stateRef.current
     if (!room || !st) return
-    const json = JSON.stringify(playerView(st)) // com a névoa, só o que está revelado (B-30)
+    const json = JSON.stringify(playerSession(st)) // só as mesas liberadas e, com a névoa, só o que está revelado (B-30)
     const parts: string[] = []
     for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK))
     parts.forEach((part, i) => {
@@ -130,25 +145,25 @@ export function useSession(baseRt: Runtime) {
     const cur = stateRef.current
     if (!cur) return
     // iniciativa de inimigo coberto: o chat é de todos, então vai sem o nome dele
-    const init = action.type === 'roll' && action.init ? cur.tokens.find(t => t.id === (action as { init?: string }).init) : undefined
-    if (action.type === 'roll' && init && !tokenShown(cur.fog, init)) action = { ...action, label: 'Iniciativa' }
-    const next = applyAction(cur, action)
+    const where = boardView(cur, action.b)
+    const init = action.type === 'roll' && action.init ? where?.tokens.find(t => t.id === (action as { init?: string }).init) : undefined
+    if (action.type === 'roll' && init && where && !tokenShown(where.fog, init)) action = { ...action, label: 'Iniciativa' }
+    const next = applySession(cur, action)
     if (next === cur) return
     const withRev = { ...next, rev: (cur.rev || 0) + 1 }
-    stateRef.current = withRev
-    setState(withRev)
+    store(withRev)
     setRev(withRev.rev)
-    netStats().state = withRev
-    // manda só a ação (já sorteada e com o nome certo); se for grande demais, a mesa inteira
+    // manda só a ação (já sorteada e com o nome certo); se for grande demais (ou mexeu nas mesas), a sessão inteira
     const room = roomRef.current
-    const msg: WireMessages['act'] = { rev: withRev.rev, a: actForPlayers(cur, withRev, action) }
-    const json = JSON.stringify(msg)
-    if (room && json.length <= ACT_MAX) {
+    const out = sessionForPlayers(cur, withRev, action)
+    const msg: WireMessages['act'] | null = out && { rev: withRev.rev, a: out }
+    const json = msg ? JSON.stringify(msg) : ''
+    if (room && msg && json.length <= ACT_MAX) {
       room.emit('act', msg).catch(() => {})
       const ns = netStats(); ns.actBytes += json.length; ns.actCount++
     } else scheduleCast()
     scheduleSave()
-  }, [scheduleSave, scheduleCast])
+  }, [scheduleSave, scheduleCast, store])
 
   const leave = useCallback(async () => {
     cleanup.current.forEach(f => { try { f() } catch { /* ok */ } })
@@ -156,20 +171,18 @@ export function useSession(baseRt: Runtime) {
     if (saver.current.timer) { clearTimeout(saver.current.timer); await flush() }
     await roomRef.current?.leave().catch(() => {})
     roomRef.current = null
-    setState(null); stateRef.current = null
+    setSession(null); stateRef.current = null; boardRef.current = undefined; setBoardId(undefined)
     setPeers([]); setRole(null); roleRef.current = null; setCode(null); setPhase('lobby')
   }, [flush])
 
   // ---- entrar como mestre: carrega a mesa salva (ou cria), escuta pedidos dos jogadores ----
   // system: sistema escolhido na tela de entrada (só vale pra mesa nova; mesa retomada mantém o dela)
-  const startHost = useCallback(async (room: Room, doc: DocRef<TableState>, system?: SystemId) => {
+  const startHost = useCallback(async (room: Room, doc: DocRef<SessionState>, system?: SystemId) => {
     const snap = await doc.get()
     const loaded = snap.exists ? snap.data() : undefined
-    const s: TableState = loaded && loaded.v === STATE_VERSION ? normalizeState(JSON.parse(JSON.stringify(loaded))) : defaultState(system)
+    const s: SessionState = loaded && loaded.v === STATE_VERSION ? normalizeSession(JSON.parse(JSON.stringify(loaded))) : defaultSession(system)
     s.rev = s.rev || 0
-    stateRef.current = s
-    setState(s); setRev(s.rev)
-    netStats().state = s
+    store(s); setRev(s.rev)
     if (!loaded) scheduleSave()
     cleanup.current.push(room.onPeers(ch => { if (ch.joined.some(p => !(p.isMe && p.sameTab))) scheduleCast() }))
     // reenvio lento de segurança, caso alguma mensagem se perca sem o jogador perceber
@@ -208,13 +221,13 @@ export function useSession(baseRt: Runtime) {
           const who = room.peers().find(p => p.peer === msg.peer)?.presence?.nick
           action.nick = typeof who === 'string' && who.trim() ? who.trim().slice(0, 30) : 'Sem nome'
         }
-        if (canDo('jogador', action, stateRef.current)) hostApply(action)
+        if (canDoSession('jogador', action, stateRef.current)) hostApply(action)
       }))
     }
-  }, [scheduleSave, scheduleCast, broadcast, hostApply])
+  }, [scheduleSave, scheduleCast, broadcast, hostApply, store])
 
   // ---- entrar como jogador: recebe o estado do mestre (sala) e do banco (reserva) ----
-  const startPlayer = useCallback((room: Room, doc: DocRef<TableState>) => {
+  const startPlayer = useCallback((room: Room, doc: DocRef<SessionState>) => {
     let gotFirst = false
     const timer = setTimeout(() => { if (!gotFirst) setError('A mesa está demorando pra carregar. Confira o código ou se o mestre já abriu a mesa.') }, 10000)
     cleanup.current.push(() => clearTimeout(timer))
@@ -227,14 +240,13 @@ export function useSession(baseRt: Runtime) {
       const msg: WireMessages['sync'] = { rev: lastRev.v }
       room.emit('sync', msg).catch(() => {})
     }
-    const apply = (full: TableState) => {
-      // o mestre já manda só o que está revelado; o banco (página do Claude e abas) guarda a mesa inteira
-      const d = playerView(full), r = typeof d?.rev === 'number' ? d.rev : 0
+    const apply = (full: SessionState) => {
+      // o mestre já manda só o que o jogador pode ver; o banco (página do Claude e abas) guarda a sessão inteira
+      const d = playerSession(full), r = typeof d?.rev === 'number' ? d.rev : 0
       if (r < lastRev.v) return
       lastRev.v = r
       gotFirst = true; clearTimeout(timer)
-      stateRef.current = d; setState(d); setRev(r); setError(null)
-      netStats().state = d
+      store(d); setRev(r); setError(null)
     }
     // acerto de relógio (B-04): pergunta a hora pro mestre (net/clock.ts)
     const clock = askClock(room, peer => fromHost(room, peer), off => {
@@ -264,8 +276,8 @@ export function useSession(baseRt: Runtime) {
       const cur = stateRef.current
       if (!cur || r <= lastRev.v) return // ainda sem mesa (vem inteira) ou já tenho essa versão
       if (r !== lastRev.v + 1) { askSync(); return } // pulei alguma: peço a mesa inteira
-      let next: TableState | null = null
-      try { next = parseState({ ...applyAction(cur, a as unknown as Action), rev: r }) } catch { next = null }
+      let next: SessionState | null = null
+      try { next = parseSession({ ...applySession(cur, a as unknown as Action), rev: r }) } catch { next = null }
       if (next) apply(next)
       else askSync() // ação estranha ou que não deu pra aplicar: confia na mesa inteira
     }))
@@ -281,14 +293,14 @@ export function useSession(baseRt: Runtime) {
         delete bufs[d.rev]
         for (const k of Object.keys(bufs)) if (+k < d.rev) delete bufs[+k]
         try {
-          const st = parseState(JSON.parse(b.parts.join('')))
+          const st = parseSession(JSON.parse(b.parts.join('')))
           if (st) apply(st)
         } catch { /* pedaço corrompido, espera o próximo */ }
       }
     }))
     cleanup.current.push(doc.onSnapshot(snap => {
       const raw = snap.exists ? snap.data() : undefined
-      const data = raw === undefined ? null : parseState(raw)
+      const data = raw === undefined ? null : parseSession(raw)
       if (data) apply(data)
       else if (raw !== undefined) return // existe, mas veio mal formado: espera a próxima
       else { gotFirst = true; clearTimeout(timer); setError('Ainda não existe mesa com esse código. Confira com o mestre.') }
@@ -300,7 +312,7 @@ export function useSession(baseRt: Runtime) {
       if (idx >= MAX_PEOPLE) leave().then(() => setPhase('full'))
     }, 2500)
     cleanup.current.push(() => clearTimeout(t2))
-  }, [leave, fromHost])
+  }, [leave, fromHost, store])
 
   // direct: conexão direta (WebRTC) em vez do transporte padrão (página do Claude ou abas)
   const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId, useDirect = false) => {
@@ -321,7 +333,7 @@ export function useSession(baseRt: Runtime) {
       cleanup.current.push(() => { if (peersT) clearTimeout(peersT) })
       cleanup.current.push(room.onConnection(c => setConnected(c)))
       if (room.onGaveUp) cleanup.current.push(room.onGaveUp(g => setGaveUp(g)))
-      const doc = rt.db.doc<TableState>('mesas/' + theCode)
+      const doc = rt.db.doc<SessionState>('mesas/' + theCode)
       docRef.current = doc
       if (asRole === 'mestre') await startHost(room, doc, system)
       else startPlayer(room, doc)
@@ -344,8 +356,9 @@ export function useSession(baseRt: Runtime) {
     if (action.type === 'roll' || action.type === 'say') action = { ...action, nick: nickRef.current }
     if (action.type === 'music') action = { ...action, by: nickRef.current.trim().slice(0, 30) || 'Sem nome' }
     if (action.type === 'addStroke') action = { ...action, stroke: { ...action.stroke, by: nickRef.current.trim().slice(0, 30) } }
+    if (action.b === undefined && boardRef.current !== undefined) action = { ...action, b: boardRef.current } // a mesa onde estou
     const r = roleRef.current
-    if (!r || !canDo(r, action, stateRef.current)) return
+    if (!r || !canDoSession(r, action, stateRef.current)) return
     if (r === 'mestre') { hostApply(action); return }
     const wire = toWire(action)
     if (wire) roomRef.current?.emit(wire[0], wire[1]).catch(() => {})
@@ -353,7 +366,8 @@ export function useSession(baseRt: Runtime) {
 
   // arrasto ao vivo (só visual, vai na presença)
   // com a névoa, o mestre não mostra o que faz na parte coberta (o ping mostra: é de propósito)
-  const hides = useCallback((p: { x: number; z: number } | undefined) => roleRef.current === 'mestre' && !!p && !!stateRef.current && !isOpen(stateRef.current.fog, p), [])
+  const here = useCallback(() => (stateRef.current ? viewOf(stateRef.current) : null), [])
+  const hides = useCallback((p: { x: number; z: number } | undefined) => { const v = here(); return roleRef.current === 'mestre' && !!p && !!v && !isOpen(v.fog, p) }, [here])
   // presença ao vivo (arrasto, régua, desenho): no máximo uma a cada PRESENCE_MS, sempre com o último valor.
   // Fim (null) vai na hora, pra chegar antes de qualquer coisa que venha depois
   const pres = useRef<{ patch: Partial<Presence> | null; last: number; timer: ReturnType<typeof setTimeout> | null }>({ patch: null, last: 0, timer: null })
@@ -371,9 +385,10 @@ export function useSession(baseRt: Runtime) {
     else p.timer ??= setTimeout(send, wait)
   }, [])
   const setDrag = useCallback((d: DragPresence[] | null) => {
-    if (d && roleRef.current === 'mestre' && stateRef.current) d = shownDrag(stateRef.current, d)
+    const v = here()
+    if (d && roleRef.current === 'mestre' && v) d = shownDrag(v, d)
     sendPresence({ drag: d?.length ? d : null })
-  }, [sendPresence])
+  }, [sendPresence, here])
 
   // ---- passageiros: régua (presença), ping e câmera do mestre (mensagens) ----
   const setRuler = useCallback((r: RulerPresence | null) => { sendPresence({ ruler: hides(r?.a) ? null : r }) }, [hides, sendPresence])
@@ -409,10 +424,11 @@ export function useSession(baseRt: Runtime) {
   }, [])
   // tentou abrir uma porta trancada (B-55): mesma ideia do ping. Quem recebe confere se tem porta trancada ali
   const knock = useCallback((e: WallEdge) => {
-    if (stateRef.current && !openingAt(playerView(stateRef.current).openings, e)) return // porta coberta
+    const v = here()
+    if (v && !openingAt(playerView(v).openings, e)) return // porta coberta
     const msg: WireMessages['knock'] = { d: e.d, x: e.x, z: e.z }
     roomRef.current?.emit('knock', msg).catch(() => {})
-  }, [])
+  }, [here])
   const onKnock = useCallback((fn: (e: WallEdge) => void) => {
     const room = roomRef.current
     if (!room) return () => {}
