@@ -28,7 +28,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens e mapa), `tests/ferramentas.spec.ts` (barra, régua, ping, câmera, desenho, área, painel e caixa de seleção), `tests/chat.spec.ts` (dados 3D, mensagens e rolagens), `tests/paredes.spec.ts` (paredes, portas e janelas: regras, construir, rebaixar e peso da mesa cheia), `tests/chao.spec.ts` (chão em blocos), `tests/nevoa.spec.ts` (névoa de guerra), `tests/musica.spec.ts` (música), `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador) `tests/desempenho.spec.ts` (quanto a tela se redesenha num arrasto e o freio da presença), `tests/mesas.spec.ts` (várias mesas: regras e o que o jogador recebe) e `tests/rede.spec.ts` (conexão direta por WebRTC com um servidor de sinalização local, em contextos separados como computadores diferentes, a conferência do estado completo e a rede mandando só a mudança, inclusive recuperação de mensagem perdida). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 30 minutos: roda 2 arquivos ao mesmo tempo (cada arquivo num trabalhador, por isso eles são divididos por assunto). Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
+`npm test` confere os tipos (TypeScript), gera o build e roda os testes em Playwright: `tests/mesa.spec.ts` (mesa, tokens e mapa), `tests/ferramentas.spec.ts` (barra, régua, ping, câmera, desenho, área, painel e caixa de seleção), `tests/chat.spec.ts` (dados 3D, mensagens e rolagens), `tests/paredes.spec.ts` (paredes, portas e janelas: regras, construir, rebaixar e peso da mesa cheia), `tests/chao.spec.ts` (chão em blocos), `tests/nevoa.spec.ts` (névoa de guerra), `tests/musica.spec.ts` (música), `tests/ficha.spec.ts` (regras da ficha sem navegador e a ficha entre mestre e jogador) `tests/desempenho.spec.ts` (quanto a tela se redesenha num arrasto e o freio da presença), `tests/mesas.spec.ts` (várias mesas: regras e o que o jogador recebe), `tests/biblioteca.spec.ts` (biblioteca do mestre) e `tests/rede.spec.ts` (conexão direta por WebRTC com um servidor de sinalização local, em contextos separados como computadores diferentes, a conferência do estado completo e a rede mandando só a mudança, inclusive recuperação de mensagem perdida). Eles simulam mestre e jogador em duas abas. Os prints ficam em `tests/output/`. Leva uns 30 minutos: roda 2 arquivos ao mesmo tempo (cada arquivo num trabalhador, por isso eles são divididos por assunto). Durante o trabalho, rode só o arquivo ou o cenário que mexeu (`npx playwright test tests/ficha.spec.ts -g "nome"`, depois de `npm run build`) e a bateria completa uma vez no fim. Cada cenário mostra o próprio resumo de verificações; o que vale é a última linha do Playwright (`N passed`).
 
 Só os tipos: `npm run typecheck`. Etapa não fecha com erro de tipo.
 
@@ -47,6 +47,8 @@ app/
                          de cada uma fica na pasta dela em features/) e useLivePositions (posições ao vivo e espera do movimento)
     features/            uma pasta por funcionalidade, com o hook, o painel e o CSS dela juntos. Funcionalidade nova
                          ganha pasta própria aqui; as regras puras dela continuam em table/ (o applyAction precisa de todas)
+      library/           biblioteca do mestre (B-62/B-33): seção "Biblioteca" (LibraryPanel) e useLibrary (salvar pelo
+                         painel do token, colocar na mesa). Regras em src/library/
       boards/            várias mesas (B-36): abas no alto à direita (BoardTabs) e useBoards (vira ação e troca a mesa onde
                          estou; "Trocar de mesa" do painel do token). As regras ficam em table/session.ts
       tools/             barra de ferramentas (Toolbar, tools.tsx: ferramenta nova entra aqui), ToolDock (a barra e o
@@ -69,6 +71,9 @@ app/
                          Arquivos em app/public/sfx/ (provisórios, gerados por app/scripts/make-sfx.py): trocar um som =
                          pôr outro arquivo com o mesmo nome. Som novo = linha no catálogo + sfx('nome') onde acontece.
                          Nada de som vai pela rede: cada pessoa toca na própria máquina
+    library/             biblioteca do mestre (B-62/B-33), só do lado dele: library.ts (regras puras: salvar/atualizar,
+                         limite, numerar inimigo, ação de colocar) e store.ts (único lugar que guarda: hoje o navegador,
+                         no B-05 a pasta do mestre)
     table/               regras da mesa, sem 3D e sem rede
       session.ts         várias mesas na sessão (B-36): até 3 mesas; a ação cai na mesa dela (b) e as regras abaixo
                          trabalham com UMA mesa vista por dentro (sessão + mesa). Também o que os jogadores recebem

@@ -39,6 +39,8 @@ import SfxPanel from '../../features/sfx/SfxPanel'
 import { useSfx } from '../../features/sfx/useSfx'
 import BoardTabs from '../../features/boards/BoardTabs'
 import { useBoards } from '../../features/boards/useBoards'
+import LibraryPanel from '../../features/library/LibraryPanel'
+import { useLibrary } from '../../features/library/useLibrary'
 import { sfx } from '../../features/sfx/player'
 import AddPanel from '../../ui/AddPanel'
 import NewTokenForm from '../../ui/NewTokenForm'
@@ -162,6 +164,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const visibleLog = dice.visibleLog
   useSfx(state, dice.on, session.board) // efeitos sonoros (cada um toca na própria máquina)
   const boards = useBoards(session, clearSel) // várias mesas (B-36)
+  const library = useLibrary(session, useStable((id: string) => setPicked([{ type: 'token', id }]))) // biblioteca do mestre (B-62/B-33)
   const draw = useDrawTools({ tool, snap, strokes: state?.strokes ?? NONE_S, areas: state?.areas ?? NONE_A, peers, dispatch, setSketch: session.setSketch, myColor: session.myColor })
   // paredes (B-35) e chão (B-54), só o mestre. A parede aparece em cima do chão: shownWalls
   const base = state?.walls ?? NONE_W, floors = state?.floors ?? NONE_F
@@ -295,6 +298,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const openSheet = useStable(() => { if (token) { setSheetFor(token.id); sfx('ui.open') } })
   const removeSelS = useStable(removeSel)
   const toBoard = useStable((to: string) => { if (token) boards.toBoard(token.id, to) })
+  const saveLib = useStable(() => { if (token) library.save(token) })
   const blankSheet = useMemo(() => newSheet(getSystem(state?.system ?? DEFAULT_SYSTEM)), [state?.system])
 
   if (!state) {
@@ -351,6 +355,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
         <SfxPanel />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}
+        {isHost && <LibraryPanel characters={library.characters} enemies={library.enemies} onTable={library.onTable} error={library.error} onPlace={library.place} onRemove={library.remove} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>
 
@@ -362,7 +367,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <TokenInspector token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
           patch={patchTok} extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : NO_BARS}
           patchBar={patchBar} onPortrait={onPortrait} onOpenSheet={openSheet} onRemove={removeSelS} onClose={clearSel}
-          boards={boards.targetsFor(token)} onToBoard={toBoard} />
+          boards={boards.targetsFor(token)} onToBoard={toBoard} libLabel={library.saveLabel(token)} onSaveLib={saveLib} />
       )}
       {asset && isHost && (
         <AssetInspector asset={asset} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}

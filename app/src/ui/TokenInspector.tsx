@@ -21,11 +21,13 @@ interface Props {
   onClose: () => void
   boards: BoardTab[] // outras mesas pra onde o token pode ir (B-36); vazia = sem o botão
   onToBoard: (to: string) => void
+  libLabel: string | null // "Salvar/Atualizar na biblioteca" (B-62/B-33); null = sem botão (jogador)
+  onSaveLib: () => void
 }
 
 // Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
 // Inimigo aberto por um jogador: tudo só pra leitura. Token de jogador tem o botão da ficha (B-02).
-function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose, boards, onToBoard }: Props) {
+function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose, boards, onToBoard, libLabel, onSaveLib }: Props) {
   const enemy = isEnemy(token)
   const locked = enemy && !isHost
   return (
@@ -71,6 +73,7 @@ function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patc
           </div>
         </>
       )}
+      {libLabel && <button className="btn wide lib-save" onClick={onSaveLib}>{libLabel}</button>}
       {isHost && <button className="btn danger wide" onClick={onRemove}>Remover token</button>}
     </aside>
   )

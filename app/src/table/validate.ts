@@ -142,6 +142,7 @@ const Asset = z.object({ id: z.string().refine(isAssetId), enc: z.enum(['raw', '
 const TokenSchema = z.object({
   id: Id, kind: z.enum(['player', 'enemy']), name: Str(40), color: z.string().regex(/^#[0-9a-f]{6}$/i),
   hp: Num, hpMax: Num, mp: Num, mpMax: Num, img: z.string().refine(isAssetId).nullable(), x: Num, y: Num, z: Num,
+  lib: Id.optional(), // biblioteca do mestre (B-62/B-33)
 })
 const TableAssetSchema = z.object({
   id: Id, kind: z.enum(['barrel', 'crate', 'table', 'chest', 'glb']), name: Str(80), src: Asset.optional(),

@@ -54,7 +54,8 @@ export function tokenDefaults(index: number): TokenInit {
 
 export function newToken(id: string, init: TokenInit): Token {
   const hpMax = clampInt(init.hpMax, 1, 9999), mpMax = clampInt(init.mpMax, 1, 9999)
-  return { ...init, id, name: init.name.trim().slice(0, 40) || 'Sem nome', hpMax, mpMax, hp: hpMax, mp: mpMax, x: 0.5, y: 0, z: 0.5 }
+  const hp = clampInt(init.hp ?? hpMax, 0, hpMax), mp = clampInt(init.mp ?? mpMax, 0, mpMax)
+  return { ...init, id, name: init.name.trim().slice(0, 40) || 'Sem nome', hpMax, mpMax, hp, mp, x: 0.5, y: 0, z: 0.5 }
 }
 
 const clampInt = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo)))

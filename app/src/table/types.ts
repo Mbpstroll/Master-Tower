@@ -31,6 +31,7 @@ export interface Token extends Pos {
   mp: number
   mpMax: number
   img: string | null // id do retrato (ver assets/src.ts) ou null
+  lib?: string // item da biblioteca do mestre de onde veio (B-62/B-33): "Atualizar na biblioteca" mexe nele
 }
 
 export type PropKind = 'barrel' | 'crate' | 'table' | 'chest'
@@ -187,9 +188,10 @@ export interface SessionState extends SessionPart { boards: Board[] }
 export interface TableState extends SessionPart, BoardPart {}
 
 // ---- ações (toda mudança na mesa) ----
-export type TokenPatch = Partial<Pick<Token, 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img'>>
+export type TokenPatch = Partial<Pick<Token, 'name' | 'color' | 'hp' | 'hpMax' | 'mp' | 'mpMax' | 'img' | 'lib'>> // lib: só o mestre (o Zod do jogador tira)
 // configuração escolhida no formulário de "+ Token" (vida e mana começam cheias)
-export type TokenInit = Pick<Token, 'kind' | 'name' | 'color' | 'hpMax' | 'mpMax' | 'img'>
+// hp, mp e lib só vêm da biblioteca do mestre (personagem volta com a vida que tinha)
+export type TokenInit = Pick<Token, 'kind' | 'name' | 'color' | 'hpMax' | 'mpMax' | 'img'> & Partial<Pick<Token, 'hp' | 'mp' | 'lib'>>
 export type AssetPatch = Partial<Pick<TableAsset, 'name' | 'rot' | 'scale'>>
 
 // pedido de rolagem: o nick é preenchido pelo dispatch
@@ -214,7 +216,7 @@ export interface ResolvedRoll extends RollRequest {
 export type Action = (
   | { type: 'moveToken'; id: string; pos: Pos }
   | { type: 'patchToken'; id: string; patch: TokenPatch }
-  | { type: 'addToken'; id: string; init: TokenInit }
+  | { type: 'addToken'; id: string; init: TokenInit; sheet?: Sheet } // sheet: ficha inteira, vinda da biblioteca (só o mestre)
   | { type: 'moveAsset'; id: string; pos: Pos }
   | { type: 'patchAsset'; id: string; patch: AssetPatch }
   | { type: 'addAsset'; id: string; kind: TableAsset['kind']; name: string; src?: AssetRef }

@@ -43,7 +43,8 @@ export function applyAction(s: TableState, a: Action): TableState {
     case 'addToken': {
       // nasce no quadrado livre mais perto do centro
       const spot = nearestFree(s.tokens, 0.5, 0.5)
-      return { ...s, tokens: [...s.tokens, { ...newToken(a.id, a.init), ...spot }] }
+      const tokens = [...s.tokens, { ...newToken(a.id, a.init), ...spot }]
+      return a.sheet ? { ...s, tokens, sheets: { ...s.sheets, [a.id]: a.sheet } } : { ...s, tokens }
     }
     case 'moveAsset': {
       const assets = mapList(s.assets, a.id, it => ({ ...it, ...a.pos }))

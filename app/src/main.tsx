@@ -10,6 +10,7 @@ import './features/music/music.css'
 import './features/combat/combat.css'
 import './features/sfx/sfx.css'
 import './features/boards/boards.css'
+import './features/library/library.css'
 import './styles/responsive.css'
 import App from './App'
 

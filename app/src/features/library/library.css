@@ -1,0 +1,12 @@
+/* biblioteca do mestre (B-62/B-33), no painel da esquerda */
+.lib-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.lib-tabs button { flex: 1; font: inherit; font-size: 13px; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; cursor: pointer; }
+.lib-tabs button.on { color: var(--gold); border-color: var(--gold); }
+.lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.lib-list li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.lib-face { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); }
+.lib-name { flex: 1; display: flex; flex-direction: column; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lib-name small { font-size: 11px; color: var(--dim); }
+.lib-list button:disabled { opacity: 0.5; cursor: default; }
+.lib-empty { font-size: 13px; color: var(--dim); margin: 4px 0; }
+.lib-save { margin-top: 10px; } /* botão do painel do token */
