@@ -4,7 +4,7 @@ import type { SessionState, TableState } from '../table/types'
 
 export type NetStats = {
   stBytes: number; stCount: number; actBytes: number; actCount: number; syncs: number; presenceSent: number; dropNextAct: boolean
-  state?: TableState; session?: SessionState; emit?: (topic: string, data: unknown) => void; retryFor?: number; clock?: number
+  state?: TableState; session?: SessionState; emit?: (topic: string, data: unknown) => void; retryFor?: number; getFile?: (id: string) => Promise<number>; clock?: number
 }
 export const netStats = (): NetStats => {
   const w = globalThis as unknown as { __mesaNet?: NetStats }

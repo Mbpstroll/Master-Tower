@@ -11,6 +11,8 @@ import { check, dragToken, FIXTURES, hpText, openPair, openSheet, OUT, readResul
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
+import { fileHash } from '../src/assets/fileStore'
+import { fileLink, FileRefused, LinkClosed } from '../src/net/fileLink'
 
 const SIGNAL_PORT = 9000
 const URL_DIRECT = `./?signal=127.0.0.1:${SIGNAL_PORT}`
@@ -443,11 +445,12 @@ test('música na conexão direta (B-04)', async ({ browser }) => {
   await sec(host).locator('.music-pause').click()
   check('direta: pausa do mestre chega no jogador', await until(async () => (await st(player)) === 'paused', 10_000))
 
-  // arquivo do mestre: na conexão direta ainda não chega no jogador (B-47), e a tela avisa
+  // arquivo do mestre: chega no jogador pela conexão e toca nos dois no mesmo ponto (B-47)
   await sec(host).locator('input[type=file]').setInputFiles(path.join(FIXTURES, 'musica.wav'))
   check('direta: arquivo toca pro mestre', await until(async () => (await st(host)) === 'playing', 15_000), String(await st(host)))
-  check('direta: jogador vê o aviso do arquivo que não chega', await until(async () => (await st(player)) === 'error'
-    && (await sec(player).locator('.music-err').allInnerTexts()).join(' ').includes('conexão direta'), 10_000))
+  check('direta: arquivo do mestre toca no jogador', await until(async () => (await st(player)) === 'playing', 15_000), String(await st(player)))
+  const [fa, fb] = await Promise.all([tm(host), tm(player)])
+  check('direta: arquivo no mesmo ponto nos dois', Math.abs(fa - fb) < 1.5, `mestre ${fa} jogador ${fb}`)
   check('direta: sem erros de JavaScript', !H.errors.length && !P.errors.length, [...H.errors, ...P.errors].join('; '))
   await P.ctx.close(); await H.ctx.close()
 })
@@ -508,8 +511,13 @@ test('várias mesas na conexão direta (B-36)', async ({ browser }) => {
   check('direta: a Kira chega na mesa do mestre', await until(async () => (await names(host)).includes('Kira')))
   await host.locator('.board-tab[data-board=m1]').click()
   check('direta: mestre na Mesa 1 não vê mais a Kira', await until(async () => !(await names(host)).includes('Kira')))
+  // "Olhem pra cá" puxa quem está em outra mesa
+  await host.locator('.look-here').click()
+  check('direta: "Olhem pra cá" traz o jogador da Mesa 2 pra Mesa 1', await until(async () => (await cur(player)) === 'm1'))
   await host.locator(`.board-tab[data-board=${m2}]`).click()
   await until(async () => (await cur(host)) === m2)
+  await host.locator('.look-here').click()
+  check('direta: e leva ele de volta pra Mesa 2', await until(async () => (await cur(player)) === m2 && (await names(player)).includes('Kira')))
   await host.locator('.board-open').click()
   check('direta: esconder manda o jogador pra Mesa 1', await until(async () => (await player.locator('.board-tabs').count()) === 0 && (await names(player)).includes('Thalos')))
   const errors = [...H.errors, ...P.errors]
@@ -572,4 +580,171 @@ test('névoa na conexão direta: nada coberto sai do computador do mestre (B-30)
   check('a mesa reenviada também vai filtrada', !has(all, 't6') && !/chefe/i.test(all))
   check('sem erros de JavaScript', !H.errors.length && !P.errors.length, [...H.errors, ...P.errors].join('; '))
   await P.ctx.close(); await H.ctx.close()
+})
+
+// dois canais ligados um no outro, com a fila do WebRTC de mentira (sem navegador)
+function channels() {
+  class Fake extends EventTarget {
+    readyState = 'open'; binaryType = ''; bufferedAmount = 0; bufferedAmountLowThreshold = 0; peak = 0; sent = 0
+    other!: Fake
+    send(d: string | ArrayBuffer) {
+      if (this.readyState !== 'open') throw new Error('fechado')
+      const n = typeof d === 'string' ? d.length : d.byteLength
+      this.sent += n; this.bufferedAmount += n; this.peak = Math.max(this.peak, this.bufferedAmount)
+      setTimeout(() => {
+        this.bufferedAmount -= n
+        if (this.other.readyState === 'open') this.other.dispatchEvent(new MessageEvent('message', { data: d }))
+        if (this.bufferedAmount <= this.bufferedAmountLowThreshold) this.dispatchEvent(new Event('bufferedamountlow'))
+      }, 0)
+    }
+    close() { if (this.readyState === 'closed') return; this.readyState = 'closed'; this.dispatchEvent(new Event('close')); this.other.close() }
+  }
+  const a = new Fake(), b = new Fake()
+  a.other = b; b.other = a
+  return { a, b, dc: (f: Fake) => f as unknown as RTCDataChannel }
+}
+
+test('arquivos: canal de envio (B-47, sem navegador)', async () => {
+  const bytes = (n: number, seed: number) => { const u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = (i * 31 + seed + (i >> 8)) & 255; return u }
+  const file = async (n: number, seed: number, type = 'image/jpeg') => { const blob = new Blob([bytes(n, seed)], { type }); return { id: await fileHash(blob), blob } }
+  const big = await file(3_000_000, 1), small = await file(5000, 2), portrait = await file(30_000, 3)
+  const have = new Map([[big.id, big.blob], [small.id, small.blob]])
+  const kind = (e: unknown) => (e instanceof FileRefused ? 'recusado' : e instanceof LinkClosed ? 'fechou' : String(e))
+  const fail = (p: Promise<unknown>) => p.then(() => 'veio', kind)
+  const kept: string[] = []
+  const c = channels()
+  fileLink(c.dc(c.a), { maxIn: 100_000, read: async id => have.get(id) ?? null, accept: async b => { kept.push(await fileHash(b)); return true } })
+  const p = fileLink(c.dc(c.b), { maxIn: 4_000_000 })
+
+  const done: string[] = [], parts: number[] = []
+  const [g1, g2, no] = await Promise.all([
+    p.get(big.id, x => parts.push(x)).then(b => { done.push('big'); return b }),
+    p.get(small.id, () => {}).then(b => { done.push('small'); return b }),
+    fail(p.get('0'.repeat(64), () => {})),
+  ])
+  check('arquivo grande chega igual, com o tipo', await fileHash(g1) === big.id && g1.type === 'image/jpeg')
+  check('dois pedidos juntos não se misturam', await fileHash(g2) === small.id)
+  check('o andamento vai de 0 a 1', parts.length > 50 && parts[0] < 0.1 && parts[parts.length - 1] === 1 && parts.every((x, i) => !i || x >= parts[i - 1]))
+  check('pouca coisa na fila (não atrasa a mesa)', c.a.peak <= 160 * 1024, String(c.a.peak))
+  check('o que o mestre não entrega é recusado', no === 'recusado', no)
+
+  await p.put(portrait.id, portrait.blob)
+  check('jogador manda retrato pro mestre', kept.length === 1 && kept[0] === portrait.id)
+  check('envio grande demais é recusado', await fail(p.put(big.id, big.blob)) === 'recusado' && kept.length === 1)
+  check('envio com id trocado é recusado', await fail(p.put(small.id, portrait.blob)) === 'recusado' && kept.length === 1)
+  check('depois das recusas o canal segue funcionando', await fileHash(await p.get(small.id, () => {})) === small.id)
+
+  const half = fail(p.get(big.id, x => { if (x > 0.3) c.a.close() }))
+  check('conexão que cai no meio avisa pra tentar de novo', await half === 'fechou')
+  check('pedido em canal fechado também', await fail(p.get(small.id, () => {})) === 'fechou')
+})
+
+test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ browser }) => {
+  test.setTimeout(300_000)
+  type Net = { state: TableState; getFile: (id: string) => Promise<number> }
+  const net = <T,>(p: Page, f: (n: Net) => T) => p.evaluate(`(${f.toString()})(globalThis.__mesaNet)`) as Promise<T>
+  const mapId = (p: Page) => net(p, n => (n.state.map.kind === 'image' ? n.state.map.src.id : ''))
+  const has = (p: Page, id: string) => p.evaluate(id => new Promise<number>(res => {
+    const r = indexedDB.open('mesa-files', 1)
+    r.onsuccess = () => { const g = r.result.transaction('files').objectStore('files').get(id); g.onsuccess = () => { res((g.result as Blob | undefined)?.size ?? 0); r.result.close() } }
+    r.onerror = () => res(0)
+  }), id)
+  // quanto da cena está magenta (a cor das imagens de teste)
+  const pink = async (p: Page) => p.evaluate(async data => {
+    const i = new Image(); i.src = 'data:image/png;base64,' + data; await i.decode()
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height
+    const g = c.getContext('2d')!; g.drawImage(i, 0, 0)
+    const d = g.getImageData(0, 0, i.width, i.height).data
+    let n = 0
+    for (let k = 0; k < d.length; k += 4) if (d[k] > 70 && d[k + 2] > 70 && d[k + 1] < d[k] * 0.6) n++
+    return n / (d.length / 4)
+  }, (await p.screenshot()).toString('base64'))
+  const picture = async (p: Page, w: number, h: number, name: string) => {
+    const url = await p.evaluate(([w, h]) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h
+      const g = c.getContext('2d')!, d = g.createImageData(w, h)
+      for (let k = 0; k < d.data.length; k += 4) { d.data[k] = 200 + Math.random() * 55; d.data[k + 1] = Math.random() * 60; d.data[k + 2] = 200 + Math.random() * 55; d.data[k + 3] = 255 }
+      g.putImageData(d, 0, 0)
+      return c.toDataURL('image/jpeg', 0.95)
+    }, [w, h])
+    return { name, mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') }
+  }
+  // guarda tudo que o aviso "Recebendo mapa" mostrou
+  const spy = (c: { addInitScript: (f: () => void) => Promise<unknown> }) => c.addInitScript(() => {
+    const seen: string[] = (globalThis as unknown as { __prog: string[] }).__prog = []
+    new MutationObserver(() => { const t = document.querySelector('.map-progress')?.textContent; if (t && seen[seen.length - 1] !== t) seen.push(t) }).observe(document, { subtree: true, childList: true, characterData: true })
+  })
+  const seen = (p: Page) => p.evaluate(() => (globalThis as unknown as { __prog: string[] }).__prog)
+
+  const H = await openDirect(browser), host = H.page
+  await host.fill('.field input', 'Mestre')
+  await host.click('text=Criar mesa nova')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  const A = await openDirect(browser, '#' + code), ana = A.page
+  await spy(A.ctx); await ana.reload(); await ana.locator('.conn-opt', { hasText: 'Direta' }).click()
+  await joinAs(ana, 'Ana')
+  await ana.waitForSelector('.tag', { timeout: 20000 })
+
+  // o caso do Miguel: mesa 2 liberada, imagem colocada nela, jogador vai pra ela
+  await host.locator('.board-add').click()
+  await until(async () => (await host.locator('.board-tabs').getAttribute('data-current')) !== 'm1')
+  const file = host.locator('input[type=file][accept="image/*"]').first()
+  await file.setInputFiles(await picture(host, 2400, 1600, 'mapa.jpg'))
+  check('mapa: aparece pro mestre', await until(async () => (await pink(host)) > 0.05, 15_000))
+  const id = await mapId(host)
+  const size = await has(host, id)
+  check('mapa: guardado no navegador do mestre', size > 1_000_000, String(size))
+  check('mapa: jogador não consegue pedir arquivo de mesa escondida', await ana.evaluate(id => (globalThis as unknown as { __mesaNet: Net }).__mesaNet.getFile(id).then(() => 'veio', () => 'recusado'), id) === 'recusado')
+  await host.locator('.board-open').click()
+  await ana.locator('.board-tab[role=tab]').nth(1).click()
+  check('mapa: a imagem chega e aparece pro jogador', await until(async () => (await pink(ana)) > 0.05, 30_000), String(await pink(ana)))
+  check('mapa: chega inteira', (await has(ana, id)) === size, `${await has(ana, id)} de ${size}`)
+  const prog = await seen(ana)
+  check('mapa: mostra quanto já chegou e some no fim', prog.length > 1 && prog[0].startsWith('Recebendo mapa') && (await ana.locator('.map-progress').count()) === 0, prog.join(' | '))
+  await ana.screenshot({ path: path.join(OUT, 'direta_mapa_jogador.png') })
+
+  // jogador recarrega: usa a cópia dele, sem baixar de novo
+  await ana.reload(); await ana.locator('.conn-opt', { hasText: 'Direta' }).click()
+  await joinAs(ana, 'Ana')
+  await ana.waitForSelector('.board-tab', { timeout: 20000 })
+  await ana.locator('.board-tab[role=tab]').nth(1).click()
+  check('jogador recarrega e a imagem volta', await until(async () => (await pink(ana)) > 0.05, 20_000))
+  check('...sem baixar de novo', (await seen(ana)).length === 0, (await seen(ana)).join())
+
+  // retrato: o jogador envia, o mestre e um segundo jogador recebem
+  const B = await openDirect(browser, '#' + code), bia = B.page
+  await joinAs(bia, 'Bia')
+  await bia.waitForSelector('.tag', { timeout: 20000 })
+  await ana.locator('.board-tab[role=tab]').first().click()
+  await until(async () => (await ana.locator('.tag').count()) > 0)
+  const [x, y] = await tagPos(ana, 'Kira')
+  await ana.mouse.click(x + 52, y + 100)
+  await ana.locator('.panel.right input[type=file]').setInputFiles(await picture(ana, 400, 500, 'kira.jpg'))
+  const img = (p: Page) => net(p, n => n.state.tokens.find(t => t.name === 'Kira')?.img ?? '')
+  check('retrato do jogador entra na mesa', await until(async () => !!(await img(bia)), 15_000))
+  const pid = await img(bia)
+  check('retrato chega no mestre e no outro jogador', await until(async () => (await has(host, pid)) > 0 && (await has(bia, pid)) > 0, 15_000))
+  await bia.screenshot({ path: path.join(OUT, 'direta_retrato.png') })
+
+  // mestre recarrega e retoma: a imagem continua lá, e quem nunca baixou ainda consegue
+  await host.reload(); await host.locator('.conn-opt', { hasText: 'Direta' }).click()
+  await host.fill('.field input', 'Mestre')
+  await host.click("button:has-text('Retomar')")
+  await host.waitForSelector('.board-tab', { timeout: 20000 })
+  await host.locator('.board-tab[role=tab]').nth(1).click()
+  check('mestre recarrega e a imagem continua', await until(async () => (await pink(host)) > 0.05, 20_000))
+  await until(async () => (await bia.locator('.board-tab[role=tab]').count()) === 2 && (await bia.locator('.people li').count()) >= 2, 30_000)
+  // mapa grande visto de cima: a câmera do mestre está mais longe do que a mesa 1 (onde a Bia está) deixaria
+  await host.locator('.map-cols').fill('100'); await host.locator('.map-cols').press('Enter')
+  await host.locator('button', { hasText: 'De cima' }).click()
+  let hp = -1
+  await until(async () => { const v = await pink(host), same = Math.abs(v - hp) < 0.002; hp = v; return same && v > 0.05 }, 15_000)
+  await host.locator('.look-here').click()
+  check('"Olhem pra cá" leva a Bia pra mesa 2, e a imagem chega', await until(async () => (await mapId(bia)) === id && (await pink(bia)) > 0.05, 30_000))
+  check('...com a câmera na mesma distância do mestre', await until(async () => Math.abs((await pink(bia)) - (await pink(host))) < 0.04, 10_000), `${await pink(bia)} e ${await pink(host)}`)
+  await bia.screenshot({ path: path.join(OUT, 'direta_olhem_bia.png') })
+  const errors = [...H.errors, ...A.errors, ...B.errors]
+  check('arquivos: sem erros de JavaScript', !errors.length, errors.join('; '))
+  for (const c of [H.ctx, A.ctx, B.ctx]) await c.close()
 })

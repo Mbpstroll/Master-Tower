@@ -1,4 +1,5 @@
-// Fonte de arquivos da versão de teste: envia pro armazenamento da página no Claude.
+// Fonte de arquivos: prepara o que a pessoa escolheu (reduz imagem, confere tamanho) e guarda pelo transporte da sessão
+// (rt.assets): armazenamento da página no Claude, ou o próprio navegador na conexão direta (B-47).
 // Vai ser trocada pela pasta local do mestre no programa instalado (folderSource.ts).
 import type { ImagePx } from '../table/mapSize'
 import type { AssetRef } from '../table/types'
@@ -14,7 +15,7 @@ const uploads = (rt: Runtime) => {
 // GLB não é um tipo aceito pelos uploads da página, então vai como texto base64
 export async function uploadGlb(rt: Runtime, file: File): Promise<AssetRef> {
   if (file.size > MAX_GLB) throw new Error('O arquivo .glb passa de 14 MB. Reduza as texturas e tente de novo.')
-  if (rt.mode === 'local') { const r = await uploads(rt).upload(file); return { id: r.id, enc: 'raw' } }
+  if (rt.mode !== 'claude') { const r = await uploads(rt).upload(file); return { id: r.id, enc: 'raw' } }
   const b64 = bufToB64(await file.arrayBuffer())
   const r = await uploads(rt).upload(new Blob([b64], { type: 'text/plain' }), { type: 'text/plain' })
   return { id: r.id, enc: 'b64' }
@@ -24,7 +25,7 @@ export async function uploadGlb(rt: Runtime, file: File): Promise<AssetRef> {
 const MAX_AUDIO = 14 * 1024 * 1024
 export async function uploadAudio(rt: Runtime, file: File): Promise<AssetRef> {
   if (file.size > MAX_AUDIO) throw new Error('O arquivo de áudio passa de 14 MB. Use um .mp3 ou .ogg menor.')
-  if (rt.mode === 'local') { const r = await uploads(rt).upload(file); return { id: r.id, enc: 'raw' } }
+  if (rt.mode !== 'claude') { const r = await uploads(rt).upload(file); return { id: r.id, enc: 'raw' } }
   const b64 = bufToB64(await file.arrayBuffer())
   const r = await uploads(rt).upload(new Blob([b64], { type: 'text/plain' }), { type: 'text/plain' })
   return { id: r.id, enc: 'b64' }

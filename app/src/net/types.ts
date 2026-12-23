@@ -65,6 +65,10 @@ export interface Room {
   // e a tela mostra "Reconectar", que chama reconnect() e recomeça as tentativas
   onGaveUp?(fn: (gaveUp: boolean) => void): () => void
   reconnect?(): void
+  // arquivos na conexão direta (B-47). Jogador: files busca no mestre e manda pra ele (retrato).
+  // Mestre: shareFiles diz quais arquivos os jogadores podem pedir
+  files?: { get(id: string, onProgress: (part: number) => void): Promise<Blob>; send(id: string, blob: Blob): Promise<void> }
+  shareFiles?(can: (id: string) => boolean): void
   leave(): Promise<void>
 }
 
@@ -101,6 +105,7 @@ export interface Runtime {
   db: Db | null
   user: UserApi | null
   assets: AssetsApi | null
+  files?: { get(id: string, onProgress: (part: number) => void): Promise<Blob> } // só na conexão direta (B-47)
 }
 
 // ---- mensagens da sala (nomes fixos: a página publicada depende deles) ----
@@ -121,7 +126,7 @@ export interface WireMessages {
   act: { rev: number; a: Action } // mestre -> todos: a ação que ele aplicou e que gerou a versão rev (B-44)
   sync: { rev: number } // jogador -> mestre: "perdi alguma coisa, me manda a mesa inteira" (rev = a última que tenho)
   // passageiras (B-27, B-31): não mudam a mesa e não ficam salvas
-  // ping, look e knock levam a mesa (b, B-36): quem está em outra mesa ignora
+  // ping, look e knock levam a mesa (b, B-36): quem está em outra ignora, menos no look, que leva a pessoa pra ela
   ping: Pos & { b?: string } // qualquer um -> todos: sinal pulsando num ponto
   look: { p: [number, number, number]; t: [number, number, number]; b?: string } // mestre -> todos: câmera (posição e alvo)
   knock: WallEdge & { b?: string } // qualquer um -> todos: tentou abrir a porta trancada que está ali (B-55); ela treme

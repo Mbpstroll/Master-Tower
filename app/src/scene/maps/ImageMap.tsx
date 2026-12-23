@@ -1,21 +1,22 @@
 // Mapa a partir de uma imagem: vira o chão, do tamanho em quadrados que o mestre escolheu (table/mapSize.ts)
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
-import { srcUrl } from '../../assets/src'
+import { MissingFile, useFileUrl } from '../../assets/src'
 import { MAP_CELLS, mapCells, mapCenter } from '../../table/mapSize'
 import type { MapState } from '../../table/types'
 
-export default function ImageMap({ map, onReady }: { map: Extract<MapState, { kind: 'image' }>; onReady?: () => void }) {
-  const url = srcUrl(map.src?.id)
+export default function ImageMap({ map, onReady, onError }: { map: Extract<MapState, { kind: 'image' }>; onReady?: () => void; onError: (e: unknown) => void }) {
+  const { url, failed } = useFileUrl(map.src.id)
+  useEffect(() => { if (failed) onError(new MissingFile()) }, [failed, onError])
   const [tex, setTex] = useState<THREE.Texture | null>(null)
   useEffect(() => { if (tex) onReady?.() }, [tex, onReady])
   useEffect(() => {
     if (!url) return
-    const t = new THREE.TextureLoader().load(url, tt => setTex(tt))
+    const t = new THREE.TextureLoader().load(url, tt => setTex(tt), undefined, () => onError(new MissingFile()))
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     return () => t.dispose()
-  }, [url])
+  }, [url, onError])
   if (!tex) return null
   const cells = mapCells(map), c = mapCenter(cells)
   let size: [number, number] = [cells.cols, cells.rows]

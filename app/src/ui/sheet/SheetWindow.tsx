@@ -12,7 +12,7 @@ import { newSheet } from '../../sheet/create'
 import type { SystemId } from '../../system/types'
 import { MAX_ITEMS } from '../../sheet/limits'
 import { newId } from '../../table/state'
-import { srcUrl } from '../../assets/src'
+import { useFileUrl } from '../../assets/src'
 import CharacterPage from './pages/CharacterPage'
 import CombatPage from './pages/CombatPage'
 import InventoryPage from './pages/InventoryPage'
@@ -72,7 +72,7 @@ function SheetWindow({ token, system, saved, log, rolling, dispatch, hostHere, f
       dispatch({ type: 'roll', rid: id, dice: r.dice, bonus: r.bonus, label: `${token.name} · ${label}`, ...(r.target ? { target: r.target } : {}) })
     },
   }
-  const img = srcUrl(token.img)
+  const img = useFileUrl(token.img).url
   const { Page } = PAGES.find(p => p.id === page) ?? PAGES[0]
 
   return (

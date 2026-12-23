@@ -24,6 +24,6 @@ function Main({ rt }: { rt: Runtime }) {
   }, [rt])
   useEffect(() => { if (nick) store.set('mesa-nick', nick) }, [nick])
 
-  if (session.phase === 'table') return <Table rt={rt} session={session} />
+  if (session.phase === 'table') return <Table rt={session.rt} session={session} />
   return <Lobby rt={rt} session={session} canHost={canHost} nick={nick} setNick={setNick} />
 }

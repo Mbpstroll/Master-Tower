@@ -34,6 +34,8 @@ export function useRulerPing(session: Session, peers: Peer[], controlsRef: Contr
   useEffect(() => onLook(l => {
     const c = controlsRef.current
     if (!c) return
+    // indo pra uma mesa maior (B-63), o limite de distância novo só chega no próximo desenho: não corta a câmera antes
+    c.maxDistance = Math.max(c.maxDistance, Math.hypot(...l.p.map((v, i) => v - l.t[i])))
     c.object.position.set(...l.p); c.target.set(...l.t); c.update()
     say('O mestre mostrou onde olhar.')
   }), [onLook, code, say, controlsRef])
@@ -60,13 +62,13 @@ export function useRulerPing(session: Session, peers: Peer[], controlsRef: Contr
     clear: () => { setMyRuler(null); sendRuler(null) }, // trocou de ferramenta
   }
   const pingAt = (p: Pos) => { addPing(p, session.myColor()); session.ping(p) }
-  // mestre: "Olhem pra cá" leva a câmera de todos pra visão dele, uma vez
+  // mestre: "Olhem pra cá" leva todos pra mesa e pra câmera dele, uma vez
   const lookHere = () => {
     const c = controlsRef.current
     if (!c) return
     const p = c.object.position, t = c.target
-    session.look({ p: [p.x, p.y, p.z], t: [t.x, t.y, t.z] })
-    say('Câmera mandada pra todos.')
+    const sent = session.look({ p: [p.x, p.y, p.z], t: [t.x, t.y, t.z] })
+    say(sent ? 'Todos vieram pra cá.' : 'Esta mesa está escondida. Libere ela primeiro.')
   }
   return { pings, rulers, ruler, pingAt, lookHere }
 }

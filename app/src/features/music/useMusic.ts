@@ -14,15 +14,11 @@ import { store } from '../../ui/storage'
 
 const DRIFT = 1 // segundos fora antes de pular pro ponto certo
 
-interface Opts {
-  canYouTube: boolean // a página do Claude não deixa tocar YouTube
-  fileReachable: boolean // conexão direta: o arquivo do mestre só existe no computador dele (B-47)
-}
-
 interface Snap { key: string | null; ready: boolean; failed: string | null; playing: boolean; time: number; dur: number | null; title: string | null }
 const EMPTY: Snap = { key: null, ready: false, failed: null, playing: false, time: 0, dur: null, title: null }
 
-export function useMusic(music: Music | null, hostNow: () => number, { canYouTube, fileReachable }: Opts): MusicView {
+// canYouTube: a página do Claude não deixa tocar YouTube
+export function useMusic(music: Music | null, hostNow: () => number, canYouTube: boolean): MusicView {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null) // onde o vídeo pequeno do YouTube aparece
   const dev = useRef<{ key: string; d: MusicDevice } | null>(null)
   const musicRef = useRef(music)
@@ -79,7 +75,7 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
   // troca de faixa: desmonta o player antigo e monta o novo
   const key = music ? srcKey(music.src) : null
   const kind = music?.src.kind
-  const usable = !!music && (kind === 'yt' ? canYouTube && !!slot : fileReachable)
+  const usable = !!music && (kind !== 'yt' || (canYouTube && !!slot))
   useEffect(() => {
     const m = musicRef.current
     if (!key || !m || !usable) return
@@ -116,7 +112,6 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
     const target: MusicTarget | null = music ? musicTarget(music, hostNow(), s.dur) : null
     const failed = !music ? null
       : kind === 'yt' && !canYouTube ? 'O YouTube não toca na página do Claude. Use o link do Pages.'
-      : kind === 'file' && !fileReachable ? 'O arquivo do mestre ainda não chega na conexão direta: só ele ouve (B-47).'
       : s.failed
     const status: MusicStatus = !music ? 'none' : failed ? 'error' : !s.ready ? 'loading'
       : blocked ? 'blocked' : target?.ended ? 'ended' : s.playing ? 'playing' : music.playing ? 'loading' : 'paused'
@@ -125,7 +120,7 @@ export function useMusic(music: Music | null, hostNow: () => number, { canYouTub
       time: s.ready ? s.time : target?.pos ?? 0, dur: s.dur, target, title: s.title,
       vol, setVol, muted, setMuted,
     }
-  }, [music, hostNow, s, kind, canYouTube, fileReachable, blocked, unlock, vol, setVol, muted, setMuted])
+  }, [music, hostNow, s, kind, canYouTube, blocked, unlock, vol, setVol, muted, setMuted])
 }
 
 

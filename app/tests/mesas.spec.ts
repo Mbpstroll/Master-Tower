@@ -212,6 +212,19 @@ test('mesas: jogador entre as mesas liberadas (B-36)', async ({ browser }) => {
   await player.locator(`.to-board button[data-board=${m2}]`).click()
   check('o jogador vai pra Mesa 2 junto com a Aria', await until(async () => (await current(player)) === m2 && (await here(player)).includes('Aria')))
   check('...e a Aria sai da Mesa 1 do mestre', await until(async () => !(await here(host)).includes('Aria')))
+  // "Olhem pra cá": mesa escondida não leva ninguém; mesa liberada puxa quem está em outra
+  await host.locator(`.board-tab[data-board=${m3}]`).click()
+  await until(async () => (await current(host)) === m3)
+  await host.locator('.look-here').click()
+  check('"Olhem pra cá" numa mesa escondida avisa o mestre', await until(async () => (await host.locator('.toast').allInnerTexts()).join().includes('escondida')))
+  await player.waitForTimeout(1000) // fixa de propósito: prova que o jogador NÃO sai de onde está
+  check('...e não leva o jogador', (await current(player)) === m2)
+  await host.locator('.board-tab[data-board=m1]').click()
+  await until(async () => (await current(host)) === 'm1')
+  await host.locator('.look-here').click()
+  check('"Olhem pra cá" traz o jogador da Mesa 2', await until(async () => (await current(player)) === 'm1'))
+  await ptabs.nth(1).click()
+  await until(async () => (await current(player)) === m2)
   check('a lista de pessoas mostra em que mesa cada um está', await until(async () => (await host.locator('.people .where').allInnerTexts()).includes('Mesa 2')))
   await player.screenshot({ path: path.join(OUT, 'mesas_jogador.png') })
 

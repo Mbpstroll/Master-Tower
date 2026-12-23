@@ -4,7 +4,7 @@ import TextField from '../fields/TextField'
 import NumField from '../fields/NumField'
 import RemoveButton from '../fields/RemoveButton'
 import Section from '../fields/Section'
-import { srcUrl } from '../../../assets/src'
+import { useFileUrl } from '../../../assets/src'
 import { formatMod } from '../../../system'
 import { isLockedList } from '../../../sheet/ops'
 import { BAR_COLORS } from '../../../sheet/create'
@@ -13,7 +13,7 @@ import type { SheetAttr, SheetBar, SheetNum } from '../../../sheet/types'
 import type { PageProps } from '../types'
 
 export default function CharacterPage({ token, sheet, sys, op, add, patchToken, roll }: PageProps) {
-  const img = srcUrl(token.img)
+  const img = useFileUrl(token.img).url
   const locked = isLockedList(sys, 'attrs')
   return (
     <div className="sheet-page char">

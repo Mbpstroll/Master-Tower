@@ -7,10 +7,14 @@
 // a sinalização e o TURN passam a ser nossos; aqui só muda a config (signalConfig e iceServers).
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs'
 import { rid } from './ids'
+import { loadFile, saveFile } from '../assets/fileStore'
+import { fileLink, LinkClosed, MAX_FILE, type FileLink } from './fileLink'
 import { cleanAreaDraft, cleanLiveStroke, cleanRuler, HEX } from './fx'
 import type { Db, DocRef, DocSnapshot, DragPresence, Peer as RoomPeer, PeersChange, Presence, Room, RoomMessage, Runtime } from './types'
 import type { Role } from '../table/types'
 
+const FILES = 'files' // nome do canal dos arquivos
+const MAX_PORTRAIT = 512 * 1024 // o maior arquivo que um jogador manda pro mestre (o retrato tem uns 30 KB)
 const MAX_DRAG = 40 // no máximo tantos itens arrastados juntos na presença
 
 // ---- config ----
@@ -153,12 +157,23 @@ async function hostRoom(code: string): Promise<Room> {
   const me = peer.id
   const b = roomBase('mesa-' + code, me)
   const conns = new Map<string, DataConnection>()
+  // arquivos (B-47): o jogador abre o canal 'files' na mesma conexão. Ele só leva o que a mesa dele mostra
+  let canSend: (id: string) => boolean = () => false
+  const serve = (dc: RTCDataChannel) => fileLink(dc, {
+    maxIn: MAX_PORTRAIT,
+    read: async id => (canSend(id) ? loadFile(id) : null),
+    accept: async blob => { if (!blob.type.startsWith('image/')) return false; await saveFile(blob); return true },
+  })
   const sendTo = (c: DataConnection, w: Wire) => { if (c.open) try { c.send(w) } catch { /* conexão caindo */ } }
   const sendAll = (w: Wire, except?: string) => conns.forEach((c, id) => { if (id !== except) sendTo(c, w) })
 
   peer.on('connection', conn => {
+    let link: FileLink | null = null
     conn.on('open', () => {
       conns.set(conn.peer, conn)
+      // antes de mandar qualquer coisa: o jogador só abre o canal dos arquivos depois da primeira mensagem daqui.
+      // Sem isso o PeerJS pegaria o canal novo como se fosse o da mesa
+      conn.peerConnection.ondatachannel = ev => { if (ev.channel.label === FILES && !link) link = serve(ev.channel); else ev.channel.close() }
       // quem chega recebe a presença de todo mundo que já está na mesa
       sendTo(conn, { t: 'pr', from: me, p: b.mine() })
       for (const o of Object.values(b.others)) sendTo(conn, { t: 'pr', from: o.peer, p: o.presence })
@@ -169,7 +184,7 @@ async function hostRoom(code: string): Promise<Room> {
       if (d.t === 'ev') { b.deliver(from, d.topic, d.data); sendAll({ t: 'ev', from, topic: d.topic, data: d.data }, from) }
       else if (d.t === 'pr') { const p = cleanPresence(d.p); b.setPresence(from, p); sendAll({ t: 'pr', from, p }, from) }
     })
-    const gone = () => { if (conns.get(conn.peer) !== conn) return; conns.delete(conn.peer); b.drop(conn.peer); sendAll({ t: 'bye', from: conn.peer }) }
+    const gone = () => { link?.close(); if (conns.get(conn.peer) !== conn) return; conns.delete(conn.peer); b.drop(conn.peer); sendAll({ t: 'bye', from: conn.peer }) }
     conn.on('close', gone)
     conn.on('error', gone)
   })
@@ -183,6 +198,7 @@ async function hostRoom(code: string): Promise<Room> {
     ...b.common,
     async emit(topic, data) { b.deliver(me, topic, data); sendAll({ t: 'ev', from: me, topic, data }) },
     async presence(patch) { sendAll({ t: 'pr', from: me, p: b.mergePresence(patch) }) },
+    shareFiles(can) { canSend = can },
     connected: () => !peer.destroyed,
     onConnection(fn) { queueMicrotask(() => fn(true)); return () => {} },
     leave,
@@ -231,8 +247,10 @@ async function playerRoom(code: string): Promise<Room> {
 
   // liga uma conexão: só a atual (conn) conta, uma antiga que ainda mande algo é ignorada
   const wire = (c: DataConnection) => {
+    let linked = false
     c.on('data', d => {
       if (c !== conn || !isWire(d)) return
+      if (!linked) { linked = true; openLink(c) }
       if (d.t === 'ev' && d.from) b.deliver(d.from, d.topic, d.data)
       else if (d.t === 'pr' && d.from && d.from !== me) b.setPresence(d.from, cleanPresence(d.p))
       else if (d.t === 'bye') { b.drop(d.from); if (d.from === hostId) lost() } // o mestre fechou a mesa
@@ -248,6 +266,25 @@ async function playerRoom(code: string): Promise<Room> {
       if (st === 'disconnected' || st === 'failed' || st === 'closed') lost()
       else if ((st === 'connected' || st === 'completed') && c.open) { stopRetry(); setUp(true) }
     })
+  }
+
+  // ---- arquivos (B-47) ----
+  // se a conexão cai no meio, o pedido espera a volta e recomeça
+  let link: FileLink | null = null
+  let linkCbs: (() => void)[] = []
+  function openLink(c: DataConnection) {
+    link?.close()
+    link = fileLink(c.peerConnection.createDataChannel(FILES), { maxIn: MAX_FILE })
+    const cbs = linkCbs
+    linkCbs = []
+    cbs.forEach(f => f())
+  }
+  const withLink = async <T,>(use: (l: FileLink) => Promise<T>): Promise<T> => {
+    for (;;) {
+      const l = link
+      if (l) try { return await use(l) } catch (e) { if (!(e instanceof LinkClosed)) throw e }
+      if (link === l) await new Promise<void>(r => linkCbs.push(r))
+    }
   }
 
   // ---- tentativas de volta ----
@@ -306,6 +343,7 @@ async function playerRoom(code: string): Promise<Room> {
   window.addEventListener('beforeunload', () => peer.destroy())
   return {
     ...b.common,
+    files: { get: (id, onProgress) => withLink(l => l.get(id, onProgress)), send: (id, blob) => withLink(l => l.put(id, blob)) },
     async emit(topic, data) { b.deliver(me, topic, data); send({ t: 'ev', topic, data }) },
     async presence(patch) { send({ t: 'pr', p: b.mergePresence(patch) }) },
     connected: () => up,
@@ -349,14 +387,33 @@ const playerDb: Db = {
 }
 
 // Transporte pra uma sessão: o papel decide se abre a mesa (mestre) ou conecta nela (jogador).
-// assets segue o do transporte base (no modo direto, o arquivo fica só no computador de quem enviou).
-export function webrtcRuntime(role: Role, base: Runtime): Runtime {
+// Arquivos (B-47): cada um guarda os seus no próprio navegador (assets/fileStore.ts). O que o jogador não tem ele pede
+// pro mestre; o que ele envia (retrato) vai primeiro pro mestre, que passa a entregar pros outros.
+export function webrtcRuntime(role: Role): Runtime {
   const id = 'd' + rid(10)
+  let room: Room | null = null
   return {
     mode: 'direct',
-    room: { join: name => (role === 'mestre' ? hostRoom(name.replace(/^mesa-/, '')) : playerRoom(name.replace(/^mesa-/, ''))) },
+    room: { join: async name => (room = await (role === 'mestre' ? hostRoom : playerRoom)(name.replace(/^mesa-/, ''))) },
     db: role === 'mestre' ? hostDb() : playerDb,
     user: { canEdit: async () => true, isOwner: async () => role === 'mestre', me: async () => ({ name: '' }), id: async () => id },
-    assets: base.assets,
+    assets: {
+      upload: async blob => {
+        const fileId = await saveFile(blob)
+        await room?.files?.send(fileId, blob)
+        return { id: fileId }
+      },
+    },
+    files: {
+      get: async (fileId, onProgress) => {
+        const mine = await loadFile(fileId)
+        if (mine) return mine
+        if (!room?.files) throw new Error('arquivo que não está neste computador')
+        onProgress(0)
+        const blob = await room.files.get(fileId, onProgress)
+        await saveFile(blob)
+        return blob
+      },
+    },
   }
 }

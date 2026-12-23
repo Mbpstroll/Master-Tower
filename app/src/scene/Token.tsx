@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import Draggable, { type DragProps } from './Draggable'
 import SelectRing from './SelectRing'
 import { composePortrait, loadImage } from '../assets/textures'
-import { srcUrl } from '../assets/src'
+import { fileUrl } from '../assets/src'
 import type { Token as TokenData } from '../table/types'
 
 function usePortrait(t: TokenData) {
@@ -13,7 +13,7 @@ function usePortrait(t: TokenData) {
   useEffect(() => {
     let alive = true
     const build = async () => {
-      const img = t.img ? await loadImage(srcUrl(t.img)!).catch(() => null) : null
+      const img = t.img ? await fileUrl(t.img).then(loadImage).catch(() => null) : null
       if (alive) setTex(old => { old?.dispose(); return composePortrait(img, t.color, t.name) })
     }
     build()

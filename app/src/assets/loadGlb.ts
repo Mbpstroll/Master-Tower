@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { Object3D } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { srcUrl } from './src'
+import { fileUrl } from './src'
 import type { AssetRef } from '../table/types'
 
 export function b64ToBuf(b64: string): ArrayBuffer {
@@ -17,7 +17,7 @@ function loadGlb(src: AssetRef): Promise<Object3D> {
   const key = src.id
   if (!glbCache.has(key)) {
     const p = (async () => {
-      const res = await fetch(srcUrl(src.id)!)
+      const res = await fetch(await fileUrl(src.id))
       if (!res.ok) throw new Error('Arquivo 3D não encontrado')
       const buf = src.enc === 'b64' ? b64ToBuf(await res.text()) : await res.arrayBuffer()
       const gltf = await new GLTFLoader().parseAsync(buf, '')

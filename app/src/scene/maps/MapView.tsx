@@ -13,7 +13,7 @@ interface Props {
 
 function MapView({ map, onError, onReady }: Props) {
   // key: imagem nova começa do zero. Sem ela, a textura antiga (já descartada) voltava pra placa de vídeo e ficava lá
-  if (map.kind === 'image') return <ImageMap key={map.src.id} map={map} onReady={onReady} />
+  if (map.kind === 'image') return <ImageMap key={map.src.id} map={map} onReady={onReady} onError={onError} />
   if (map.kind === 'glb') return <group scale={map.scale || 1}><GlbObject src={map.src} fit={24} onReady={onReady} onError={onError} /></group>
   return <PlaceholderMap onReady={onReady} />
 }

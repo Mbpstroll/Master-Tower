@@ -1,7 +1,7 @@
 // Seção "Biblioteca" do painel da esquerda (B-62/B-33), só do mestre: personagens e inimigos salvos
 // pra colocar na mesa com um clique. Mostra só os do sistema desta sessão.
 import { memo, useState } from 'react'
-import { srcUrl } from '../../assets/src'
+import { useFileUrl } from '../../assets/src'
 import { rendered } from '../../renders'
 import type { LibraryEntry } from '../../library/library'
 
@@ -12,6 +12,11 @@ interface Props {
   error: string
   onPlace: (e: LibraryEntry) => void
   onRemove: (id: string) => void
+}
+
+function Face({ img, color }: { img: string | null; color: string }) {
+  const { url } = useFileUrl(img)
+  return <span className="lib-face" style={{ background: url ? `center/cover url("${url}")` : color }} aria-hidden="true" />
 }
 
 function LibraryPanel({ characters, enemies, onTable, error, onPlace, onRemove }: Props) {
@@ -30,10 +35,9 @@ function LibraryPanel({ characters, enemies, onTable, error, onPlace, onRemove }
       <ul className="lib-list">
         {list.map(e => {
           const here = e.kind === 'character' && onTable.has(e.id)
-          const img = srcUrl(e.img)
           return (
             <li key={e.id} data-lib={e.id}>
-              <span className="lib-face" style={{ background: img ? `center/cover url("${img}")` : e.color }} aria-hidden="true" />
+              <Face img={e.img} color={e.color} />
               <span className="lib-name">{e.name}<small>{e.kind === 'enemy' ? `vida ${e.hpMax} · mana ${e.mpMax}` : `${e.hp}/${e.hpMax} · ${e.mp}/${e.mpMax}`}</small>{/* inimigo entra sempre cheio */}</span>
               {asking === e.id
                 ? <><button className="mini lib-remove-yes" onClick={() => { setAsking(null); onRemove(e.id) }}>Apagar</button><button className="mini" onClick={() => setAsking(null)}>Não</button></>

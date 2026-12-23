@@ -25,6 +25,8 @@ import { defaultCols, viewScale } from '../../table/mapSize'
 import { raiseWalls, wallCells } from '../../table/walls'
 import type { LabelRefs } from '../../scene/Labels'
 import { MAX_PEOPLE, newId, tokenDefaults } from '../../table/state'
+import { MissingFile } from '../../assets/src'
+import MapProgress from '../../ui/MapProgress'
 import { uploadAudio, uploadGlb, uploadMapImage, uploadPortrait } from '../../assets/claudeSource'
 import { useMusic, useMusicControls } from '../../features/music/useMusic'
 import MusicPanel from '../../features/music/MusicPanel'
@@ -118,7 +120,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   // música (B-04): toca aqui e fica no ponto certo pela hora do mestre
   const music = state?.music ?? null
-  const mv = useMusic(music, session.hostNow, { canYouTube: rt.mode !== 'claude', fileReachable: isHost || !session.direct })
+  const mv = useMusic(music, session.hostNow, rt.mode !== 'claude')
   const musicCtl = useMusicControls(music, mv, dispatch)
 
   const live = useLivePositions(state, peers)
@@ -132,7 +134,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   useEffect(() => { if (code) history.replaceState(null, '', '#' + code) }, [code])
 
-  const onError = useCallback(() => { sfx('ui.error'); say('Não consegui abrir esse arquivo 3D. Use um .glb sem compressão Draco.') }, [say])
+  const onError = useCallback((e: unknown) => { sfx('ui.error'); say(e instanceof MissingFile ? e.message : 'Não consegui abrir esse arquivo 3D. Use um .glb sem compressão Draco.') }, [say])
 
   // ---- arrastar e soltar (um item ou o grupo selecionado) ----
   const previewKeys = useRef<string[]>([])
@@ -240,7 +242,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const onReconnect = useStable(() => session.reconnect())
   const wallButton = useMemo(() => narrow && <WallViewButton view={wallView} setView={setWallView} text />, [narrow, wallView, setWallView])
 
-  // ---- arquivos (versão de teste: upload pro Claude) ----
+  // ---- arquivos (o rt desta sessão diz onde eles ficam) ----
   const upload = async <T,>(label: string, fn: () => Promise<T>): Promise<T | null> => {
     if (!rt.assets) { say('Seu acesso a esta página não permite enviar arquivos.'); return null }
     setBusy(label)
@@ -337,6 +339,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} onPick={boards.pick}
         onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove} />
+
+      <MapProgress map={state.map} />
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 

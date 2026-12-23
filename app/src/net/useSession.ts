@@ -27,6 +27,7 @@
 // Várias mesas (B-36): o estado guardado e mandado é a sessão inteira (table/session.ts); o jogador recebe só as
 // mesas liberadas. A tela recebe `state` = a mesa onde a pessoa está, vista por dentro (sessão + essa mesa).
 // Toda ação sai daqui com a mesa dela (b).
+import { setFileSource } from '../assets/src'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_PEOPLE, STATE_VERSION } from '../table/state'
 import { cleanAction, parseSession } from '../table/validate'
@@ -71,6 +72,7 @@ export function useSession(baseRt: Runtime) {
   const [gaveUp, setGaveUp] = useState(false) // jogador na conexão direta desistiu de voltar sozinho (mostra "Reconectar")
   const [saveErr, setSaveErr] = useState<string | null>(null)
   const [rev, setRev] = useState(0)
+  const [rt, setRt] = useState(baseRt) // o transporte desta sessão
   const [direct, setDirect] = useState(false) // conexão direta (WebRTC) ou o transporte padrão
 
   const roomRef = useRef<Room | null>(null)
@@ -196,6 +198,8 @@ export function useSession(baseRt: Runtime) {
     s.rev = s.rev || 0
     store(s); setRev(s.rev)
     if (!loaded) scheduleSave()
+    // arquivo só sai pra quem pode ver ele: mesa escondida e inimigo na névoa ficam de fora (B-47)
+    room.shareFiles?.(id => !!stateRef.current && JSON.stringify(playerSession(stateRef.current)).includes(`"${id}"`))
     cleanup.current.push(room.onPeers(ch => { if (ch.joined.some(p => !(p.isMe && p.sameTab))) scheduleCast() }))
     // reenvio lento de segurança, caso alguma mensagem se perca sem o jogador perceber
     const keep = setInterval(() => { if (room.peers().length > 1) broadcast() }, KEEP_EVERY)
@@ -330,8 +334,9 @@ export function useSession(baseRt: Runtime) {
   const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId, useDirect = false) => {
     setPhase('joining'); setError(null)
     try {
-      const rt = useDirect ? webrtcRuntime(asRole, baseRt) : baseRt
-      setDirect(useDirect)
+      const rt = useDirect ? webrtcRuntime(asRole) : baseRt
+      setRt(rt); setDirect(useDirect); setFileSource(rt.files?.get ?? null)
+      netStats().getFile = rt.files && (id => rt.files!.get(id, () => {}).then(b => b.size)) // teste: pedir um arquivo qualquer
       if (!rt.room || !rt.db) throw new Error('Esta visualização não tem acesso à sala em tempo real. Abra a página logado no Claude.')
       const room = await rt.room.join('mesa-' + theCode)
       roomRef.current = room
@@ -426,10 +431,12 @@ export function useSession(baseRt: Runtime) {
     const msg: WireMessages['ping'] = { x: p.x, y: p.y, z: p.z, b: boardRefId() }
     roomRef.current?.emit('ping', msg).catch(() => {})
   }, [inHidden])
-  const look = useCallback((msg: WireMessages['look']) => {
-    if (roleRef.current !== 'mestre') return
+  // devolve false se não mandou (mesa escondida: os jogadores não podem ir pra ela)
+  const look = useCallback((msg: WireMessages['look']): boolean => {
+    if (roleRef.current !== 'mestre' || inHidden()) return false
     roomRef.current?.emit('look', { ...msg, b: boardRefId() }).catch(() => {})
-  }, [])
+    return true
+  }, [inHidden])
   // ping dos outros (o meu a tela já mostra na hora): posição conferida e cor de quem mandou
   const onPing = useCallback((fn: (p: Pos, color: string) => void) => {
     const room = roomRef.current
@@ -471,16 +478,19 @@ export function useSession(baseRt: Runtime) {
     if (!room) return () => {}
     return room.on('look', msg => {
       if ((msg.isMe && msg.sameTab) || roleRef.current === 'mestre') return
-      if (!fromHost(room, msg.peer) || !isHere((msg.data as { b?: unknown }).b)) return
       const l = LookSchema.safeParse(msg.data)
-      if (l.success) fn(l.data)
+      if (!l.success || !fromHost(room, msg.peer)) return
+      // quem está em outra mesa vai junto pra mesa do mestre (pedido do Miguel); os tokens ficam onde estão
+      const b = (msg.data as { b?: unknown }).b
+      if (typeof b === 'string') setBoard(b)
+      if (isHere(b)) fn(l.data)
     })
-  }, [fromHost, isHere])
+  }, [fromHost, isHere, setBoard])
   // hora do mestre agora (B-04): a música de todo mundo é calculada por ela
   const hostNow = useCallback(() => Date.now() + (roleRef.current === 'mestre' ? 0 : clockOffset.current), [])
 
   return {
-    phase, error, role, code, state, peers: shownPeers, connected, saveErr, rev, direct, gaveUp,
+    rt, phase, error, role, code, state, peers: shownPeers, connected, saveErr, rev, direct, gaveUp,
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
