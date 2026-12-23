@@ -12,8 +12,8 @@ test.afterAll(() => {
 test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const on = async (page: typeof host) => page.locator('.tool-btn.on').getAttribute('data-tool')
-  check('barra aparece com as 7 ferramentas, e Construir e Névoa a mais só pro mestre',
-    (await host.locator('.tool-btn').count()) === 9 && (await player.locator('.tool-btn').count()) === 7)
+  check('barra tem 4 botões (dois são grupos), e Construir e Névoa a mais só pro mestre',
+    (await host.locator('.tool-btn').count()) === 6 && (await player.locator('.tool-btn').count()) === 4)
   check('começa em Selecionar', (await on(player)) === 'select' && (await on(host)) === 'select')
 
   // painel aberto + tecla H: vai pra Mover e o painel fecha
@@ -398,6 +398,54 @@ test('caixa de seleção e mover em grupo', async ({ browser }) => {
   const gone = s0.tokens.length + s0.assets.length - s1.tokens.length - s1.assets.length
   check('Delete apaga todos os selecionados', gone === hn, `${gone} de ${hn}`)
   void vw
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('ferramentas agrupadas na barra (B-65)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  for (const [who, page] of [['mestre', host], ['jogador', player]] as const) {
+    const main = (id: string) => page.locator(`.tool-btn[data-tool="${id}"]`), item = (id: string) => page.locator(`.tool-item[data-tool="${id}"]`)
+    const active = async () => page.locator('.tool-btn.on').getAttribute('data-tool')
+    const shut = () => until(async () => (await page.locator('.tool-item').count()) === 0)
+    await page.bringToFront()
+    check(`${who}: menu fechado no começo`, await shut())
+
+    // caminho de verdade do mouse, do botão até a opção, sem o menu fechar no meio
+    await main('draw').hover()
+    check(`${who}: mouse no lápis mostra Desenhar e Borracha`, await until(async () => (await page.locator('.tool-item').allInnerTexts()).join().replace(/\s/g, '') === 'DesenharD,BorrachaE'), (await page.locator('.tool-item').allInnerTexts()).join())
+    const b = (await item('erase').boundingBox())!
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 25 })
+    check(`${who}: menu continua aberto no caminho`, await item('erase').count() === 1)
+    if (who === 'mestre') await page.screenshot({ path: path.join(OUT, 'grupo_lapis.png') })
+    await page.mouse.down(); await page.mouse.up()
+    check(`${who}: Borracha ativa e no botão do grupo`, await until(async () => (await active()) === 'erase') && await main('draw').count() === 0)
+    check(`${who}: menu fecha depois de escolher`, await shut())
+
+    await main('ruler').hover()
+    check(`${who}: Régua mostra Ping e Área`, await until(async () => await item('ping').count() === 1 && await item('area').count() === 1 && await item('ruler').count() === 1))
+    if (who === 'jogador') await page.screenshot({ path: path.join(OUT, 'grupo_regua.png') })
+    await page.mouse.move(700, 700)
+    check(`${who}: tirar o mouse fecha sem trocar a ferramenta`, await shut() && (await active()) === 'erase')
+
+    await page.keyboard.press('a')
+    check(`${who}: atalho A troca o botão da Régua pra Área`, await until(async () => (await active()) === 'area') && await main('erase').count() === 1)
+    await main('erase').click()
+    check(`${who}: clicar no botão ativa a última usada`, await until(async () => (await active()) === 'erase'))
+    await page.mouse.move(700, 700)
+    await shut()
+
+    // só com o teclado
+    await main('erase').focus()
+    await page.keyboard.press('ArrowRight')
+    check(`${who}: seta abre e foca a primeira opção`, await until(async () => page.evaluate(() => document.activeElement?.matches('.tool-item[data-tool="draw"]') ?? false)))
+    await page.keyboard.press('Escape')
+    check(`${who}: Esc fecha e volta pro botão, sem trocar`, await shut() && (await active()) === 'erase' && await page.evaluate(() => !!document.activeElement?.matches('.tool-btn')))
+    await page.keyboard.press('ArrowRight')
+    await until(async () => await item('draw').count() === 1)
+    await page.keyboard.press('Enter')
+    check(`${who}: Enter escolhe`, await until(async () => (await active()) === 'draw') && await shut())
+  }
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
