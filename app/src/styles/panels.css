@@ -93,14 +93,16 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 /* Mover: cursor de mão aberta na mesa, fechada enquanto arrasta */
 .tool-group { position: relative; }
 .tool-group > .tool-btn::after { content: ''; position: absolute; top: 4px; right: 4px; border: 3px solid transparent; border-top-color: currentColor; border-right-color: currentColor; opacity: .7; }
-/* as opções abrem em linha, na altura do botão: o mouse vai reto, sem passar por outro botão. O padding tapa o vão */
-.tool-menu { position: absolute; top: -6px; left: 100%; padding-left: 10px; }
-.tool-menu > div { display: flex; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+/* as opções abrem em coluna, ao lado do botão. O padding tapa o vão, e o triângulo (invisível) segura o menu quando o
+   mouse vai na diagonal pras opções de baixo, senão ele passaria pelo botão vizinho e abriria o outro grupo */
+.tool-menu { position: absolute; z-index: 1; top: -6px; left: 100%; padding-left: 10px; }
+.tool-menu::before { content: ''; position: absolute; top: 46px; bottom: 0; left: -20px; width: 30px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.tool-menu > div { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
 .tool-item { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font: inherit; font-size: 14px; white-space: nowrap; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
 .tool-item:hover { color: var(--ink); background: rgba(255, 245, 225, 0.08); }
 .tool-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .tool-item.on { color: var(--gold); background: rgba(242, 193, 78, 0.12); border-color: rgba(242, 193, 78, 0.45); }
-.tool-item kbd { font: 600 11px/1 'Alegreya Sans', sans-serif; opacity: .8; }
+.tool-item kbd { margin-left: auto; padding-left: 8px; font: 600 11px/1 'Alegreya Sans', sans-serif; opacity: .8; }
 .app.tool-move canvas { cursor: grab; }
 .app.tool-move canvas:active { cursor: grabbing; }
 @media (max-width: 760px) { .toolbar { display: none; } }

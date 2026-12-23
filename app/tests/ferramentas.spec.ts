@@ -424,7 +424,15 @@ test('ferramentas agrupadas na barra (B-65)', async ({ browser }) => {
 
     await main('ruler').hover()
     check(`${who}: Régua mostra Ping e Área`, await until(async () => await item('ping').count() === 1 && await item('area').count() === 1 && await item('ruler').count() === 1))
-    if (who === 'jogador') await page.screenshot({ path: path.join(OUT, 'grupo_regua.png') })
+    const [r, p, a] = await Promise.all(['ruler', 'ping', 'area'].map(async id => (await item(id).boundingBox())!))
+    check(`${who}: opções em coluna`, r.x === p.x && p.x === a.x && r.y < p.y && p.y < a.y)
+    // na diagonal até a última opção, passando pela frente do botão do lápis
+    await page.mouse.move(a.x + 30, a.y + a.height / 2, { steps: 25 })
+    check(`${who}: na diagonal não abre o grupo do lápis`, await item('area').count() === 1 && await item('erase').count() === 0)
+    await page.screenshot({ path: path.join(OUT, `grupo_regua_${who}.png`) })
+    // reto pra baixo continua trocando de grupo
+    await main('ruler').hover(); await main('erase').hover()
+    check(`${who}: descer reto abre o grupo do lápis`, await until(async () => await item('draw').count() === 1 && await item('area').count() === 0))
     await page.mouse.move(700, 700)
     check(`${who}: tirar o mouse fecha sem trocar a ferramenta`, await shut() && (await active()) === 'erase')
 
