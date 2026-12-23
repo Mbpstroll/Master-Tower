@@ -229,6 +229,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   await player.waitForTimeout(800) // fixa de propósito: deixa a troca inicial (mesa inteira de quem entra) terminar antes de zerar os contadores
   const fullSize = JSON.stringify((await net(host)).state).length
   await zeroNet(host); await zeroNet(player)
+  const zeroAt = Date.now()
 
   // uma rodada normal: mover, editar vida, rolar, ficha, token novo
   const aria0 = (await savedTokens(host)).find(t => t.id === 't1')!
@@ -249,8 +250,9 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   await until(async () => (await player.locator('.tag').count()) === 7 && await sameState(host, player))
   const n1 = await net(host)
   check('mudanças foram como ações', n1.actCount >= 6, `${n1.actCount} ações, ${n1.actBytes} bytes`)
-  // (no máximo uma mesa inteira: o reenvio de segurança de 30 s pode cair no meio)
-  check('mesa inteira não vai a cada mudança', n1.stCount <= 1, `${n1.stCount} vezes`)
+  // (só o reenvio de segurança, 1 a cada 30 s: em máquina lenta esta rodada passa de 1 min, B-52)
+  const resends = 1 + Math.floor((Date.now() - zeroAt) / 30_000)
+  check('mesa inteira não vai a cada mudança', n1.stCount <= resends && n1.stCount < n1.actCount, `${n1.stCount} vezes, até ${resends} pelo reenvio`)
   check('ação média bem menor que a mesa inteira', n1.actBytes / n1.actCount < fullSize / 5, `${Math.round(n1.actBytes / n1.actCount)} bytes por ação; mesa inteira ${fullSize}`)
   check('mesa idêntica nas duas telas (campo por campo)', await sameState(host, player))
   check('jogador vê o token novo e a vida editada', (await player.locator('.tag').count()) === 7 && (await hpText(player, 'Kira')) === '15/26')

@@ -273,7 +273,8 @@ test('token ajustado pelo mestre aparece no lugar certo na hora (B-43)', async (
   await player.mouse.up()
   // a Kira só aparece em W quando o jogador pede a mesa inteira (pulou uma versão), uns 1 s depois.
   // Antes da correção, Thalos ficava em cima dela até a espera de 3 s acabar
-  const seen = await watch(4000)
+  // (8 s: com a máquina carregada a mesa nova já demorou mais de 4 s pra chegar, B-52)
+  const seen = await watch(8000)
   const same = (a: number[] | null, b: number[] | null) => !!a && !!b && Math.abs(a[0] - b[0]) < 6 && Math.abs(a[1] - b[1]) < 6
   const th = await world('Thalos'), ki = await world('Kira')
   check('o mestre ajustou Thalos (Kira ficou com o quadrado)', ki.x === w.x && ki.z === w.z && (th.x !== w.x || th.z !== w.z), `Thalos ${th.x},${th.z} Kira ${ki.x},${ki.z} W ${w.x},${w.z}`)

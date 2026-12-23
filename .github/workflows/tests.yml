@@ -1,0 +1,46 @@
+# Bateria completa de testes a cada commit no main que mexe no app, dividida em várias máquinas.
+# Não segura a publicação no Pages. Falha que passa na segunda tentativa aparece como "flaky": é lentidão (B-52).
+name: Testes
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      # 1 cenário por vez em cada máquina: a rede.spec.ts usa uma porta fixa e a cena 3D pesa sem placa de vídeo
+      - run: npx playwright test --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.parte }}/8
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: prints-parte-${{ matrix.parte }}
+          path: app/tests/output
+          retention-days: 7
