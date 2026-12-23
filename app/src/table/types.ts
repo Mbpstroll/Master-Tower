@@ -1,6 +1,7 @@
 // Tipos centrais da mesa: estado, token, objeto, mapa, chat e ações.
 // O estado é JSON simples (vai pela rede e pro banco), então aqui só entram dados, nada de classes.
 import type { SystemId } from '../system/types'
+import type { ImagePx } from './mapSize'
 import type { Sheet, SheetOp } from '../sheet/types'
 
 export type Role = 'mestre' | 'jogador'
@@ -49,7 +50,8 @@ export interface TableAsset extends Pos {
 export type MapState =
   | { kind: 'placeholder'; scale: number; name?: string }
   | { kind: 'glb'; src: AssetRef; name: string; scale: number }
-  | { kind: 'image'; src: AssetRef; name: string; scale: number }
+  // px: tamanho da imagem guardada; cols: largura em quadrados (B-63). Sem px = mesa salva antes disso
+  | { kind: 'image'; src: AssetRef; name: string; scale: number; px?: ImagePx; cols?: number }
 
 // ---- dados e chat ----
 export type DieSides = 4 | 6 | 8 | 10 | 12 | 20 | 100
@@ -225,6 +227,7 @@ export type Action = (
   | ResolvedRoll
   | { type: 'setMap'; map: MapState }
   | { type: 'setMapScale'; scale: number }
+  | { type: 'setMapCols'; cols: number } // mapa de imagem: largura em quadrados (B-63)
   | { type: 'settle'; heights: Record<string, number> }
   | { type: 'sheet'; tokenId: string; op: SheetOp } // mudança na ficha (src/sheet/ops.ts)
   | { type: 'addStroke'; stroke: Stroke }

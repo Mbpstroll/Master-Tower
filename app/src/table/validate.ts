@@ -11,6 +11,7 @@ import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions
 import { MAX_COMBAT } from './combat'
 import { FLOOR_MAX_H, floorCells, MAX_FLOOR_CELLS, MAX_FLOOR_COORD } from './floors'
 import { fogCells, MAX_FOG_CELLS } from './fog'
+import { MAX_MAP_CELLS } from './mapSize'
 import { MAX_OPENINGS, PLAIN } from './openings'
 import { MAX_WALL_CELLS, MAX_WALL_COORD, WALL_MAX_H } from './walls'
 import { MAX_BOARD_NAME, MAX_BOARDS, SESSION_KEYS } from './session'
@@ -151,7 +152,10 @@ const TableAssetSchema = z.object({
 const MapSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('placeholder'), scale: Num, name: Str(80).optional() }),
   z.object({ kind: z.literal('glb'), src: Asset, name: Str(80), scale: Num }),
-  z.object({ kind: z.literal('image'), src: Asset, name: Str(80), scale: Num }),
+  z.object({
+    kind: z.literal('image'), src: Asset, name: Str(80), scale: Num,
+    px: z.object({ w: Num.positive(), h: Num.positive() }).optional(), cols: Num.int().min(1).max(MAX_MAP_CELLS).optional(),
+  }),
 ])
 const RollLogSchema = z.object({
   kind: z.literal('roll'), id: Str(40), nick: Str(30), dice: z.array(z.custom<DieSides>(isDieSides)).max(MAX_DICE),

@@ -12,6 +12,7 @@ import { fitOpenings, moveOpening, putOpening, removeOpenings, setDoor } from '.
 import { addWalls, eraseWalls, raiseWalls } from './walls'
 import { addFloors, eraseFloors } from './floors'
 import { setFogArea } from './fog'
+import { clampCols } from './mapSize'
 import type { Action, RollLogEntry, TableState, MsgLogEntry } from './types'
 
 // desenho (B-28) e área (B-29): passando do limite, o mais antigo sai pra dar lugar ao novo (Miguel)
@@ -167,6 +168,11 @@ export function applyAction(s: TableState, a: Action): TableState {
       return { ...s, map: a.map }
     case 'setMapScale':
       return { ...s, map: { ...s.map, scale: a.scale } }
+    case 'setMapCols': {
+      if (s.map.kind !== 'image' || !s.map.px) return s
+      const cols = clampCols(s.map.px, a.cols)
+      return cols === s.map.cols ? s : { ...s, map: { ...s.map, cols } }
+    }
     case 'settle': {
       // reassenta tokens e objetos na altura do chão (a.heights: { id: y })
       let changed = false

@@ -1,5 +1,6 @@
 // Fonte de arquivos da versão de teste: envia pro armazenamento da página no Claude.
 // Vai ser trocada pela pasta local do mestre no programa instalado (folderSource.ts).
+import type { ImagePx } from '../table/mapSize'
 import type { AssetRef } from '../table/types'
 import type { Runtime } from '../net/types'
 
@@ -29,24 +30,25 @@ export async function uploadAudio(rt: Runtime, file: File): Promise<AssetRef> {
   return { id: r.id, enc: 'b64' }
 }
 
-// Imagem de mapa: reduz pra no máximo 4096px
-export async function uploadMapImage(rt: Runtime, file: File): Promise<AssetRef> {
-  const blob = await resizeImage(file, 4096, 4096, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.9, false)
+// Imagem de mapa: aceita qualquer formato que o navegador abre e guarda em JPEG de no máximo 4096px
+// (o teto de textura de muito celular). PNG desse tamanho passava dos 20 MB do envio. px = tamanho que ficou
+export async function uploadMapImage(rt: Runtime, file: File): Promise<{ src: AssetRef; px: ImagePx }> {
+  const { blob, w, h } = await resizeImage(file, 4096, 4096, 'image/jpeg', 0.9, false)
   const r = await uploads(rt).upload(blob, { type: blob.type })
-  return { id: r.id, enc: 'raw' }
+  return { src: { id: r.id, enc: 'raw' }, px: { w, h } }
 }
 
 // Retrato do token: recorta e reduz pra 256x336
 export async function uploadPortrait(rt: Runtime, file: File): Promise<string> {
-  const blob = await resizeImage(file, 256, 336, 'image/jpeg', 0.88, true)
+  const { blob } = await resizeImage(file, 256, 336, 'image/jpeg', 0.88, true)
   const r = await uploads(rt).upload(blob, { type: 'image/jpeg' })
   return r.id
 }
 
-async function resizeImage(file: File, maxW: number, maxH: number, type: string, q: number, cover: boolean): Promise<Blob> {
+async function resizeImage(file: File, maxW: number, maxH: number, type: string, q: number, cover: boolean): Promise<{ blob: Blob; w: number; h: number }> {
   const url = URL.createObjectURL(file)
   try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Imagem inválida')); i.src = url })
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Não consegui abrir essa imagem. Use PNG, JPEG ou WebP (foto .heic do celular não abre no navegador).')); i.src = url })
     let w: number, h: number, sx = 0, sy = 0, sw = img.width, sh = img.height
     if (cover) {
       w = maxW; h = maxH
@@ -54,12 +56,13 @@ async function resizeImage(file: File, maxW: number, maxH: number, type: string,
       sw = w / k; sh = h / k; sx = (img.width - sw) / 2; sy = (img.height - sh) / 2
     } else {
       const k = Math.min(1, maxW / img.width, maxH / img.height)
-      w = Math.round(img.width * k); h = Math.round(img.height * k)
+      w = Math.max(1, Math.round(img.width * k)); h = Math.max(1, Math.round(img.height * k))
     }
     const c = document.createElement('canvas')
     c.width = w; c.height = h
     c.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, w, h)
-    return await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Imagem inválida'))), type, q))
+    const blob = await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Imagem inválida'))), type, q))
+    return { blob, w, h }
   } finally { URL.revokeObjectURL(url) }
 }
 

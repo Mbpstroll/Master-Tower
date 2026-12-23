@@ -17,6 +17,7 @@ import Walls, { BuildPreview, UnlockTip, type BuildView, type ShakeRef, type Wal
 import type { GroundPickRef, Moving, Picked, ProjectRef } from './selection'
 export type { Moving, Picked, ProjectRef, Selection } from './selection'
 import { cellCenter, nearestFree } from '../table/grid'
+import { mapCells, mapCenter, viewScale } from '../table/mapSize'
 import type { Fog, MapState, Pos, TableAsset, Token as TokenData, Floor, Opening, Wall } from '../table/types'
 import { rendered } from '../renders'
 
@@ -101,6 +102,14 @@ interface Props {
 const MOUSE_SELECT = { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
 const MOUSE_MOVE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
 
+// centro da grade em mapa de tamanho ímpar: quem anda é a geometria, porque a Grid conta as linhas a partir
+// da posição dela (mover o objeto levaria as linhas junto, meio quadrado fora)
+function gridAt(m: THREE.Mesh | null, mid: { x: number; z: number }) {
+  if (!m || m.geometry.userData.placed) return
+  m.geometry.userData.placed = true
+  m.geometry.translate(mid.x, mid.z, 0) // o y do plano vira o z da mesa dentro da Grid
+}
+
 export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, fog, fogView, isHost, settleKey, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
   rendered('Scene')
   const mapRef = useRef<THREE.Group>(null) // o mapa e os blocos de chão: tudo em que se pisa
@@ -171,22 +180,24 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
       onDrop(items)
     },
   })
+  // tamanho da área (B-63): a grade cobre o mapa; câmera, neblina, luz e sombra acompanham os mapas grandes
+  const cells = mapCells(map), mid = mapCenter(cells), k = viewScale(map)
   const common = { mapRef, snap, setDragging, interactive }
   return (
     <>
       <color attach="background" args={['#120f0d']} />
-      <fog attach="fog" args={['#120f0d', 30, 70]} />
+      <fog attach="fog" args={['#120f0d', 30 * k, 70 * k]} />
       <hemisphereLight args={['#c9d4ff', '#2a1d12', 0.55]} />
-      <directionalLight castShadow position={[8, 18, 10]} intensity={1.6}
+      <directionalLight key={k} castShadow position={[8 * k, 18 * k, 10 * k]} intensity={1.6}
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
-        shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} />
+        shadow-camera-left={-16 * k} shadow-camera-right={16 * k} shadow-camera-top={16 * k} shadow-camera-bottom={-16 * k} />
       <group ref={mapRef}>
         <group ref={baseRef}><MapView map={map} onError={onError} onReady={resettle} /></group>
         <Floors floors={floors} showGrid={showGrid} />
       </group>
       {showGrid && (
-        <Grid position={[0, 0.02, 0]} args={[24, 24]} cellSize={1} cellThickness={0.6} cellColor="#8a7d68"
-          sectionSize={5} sectionThickness={1.1} sectionColor="#b8913a" fadeDistance={60} infiniteGrid={false} />
+        <Grid key={`${cells.cols}x${cells.rows}`} ref={m => gridAt(m, mid)} position={[0, 0.02, 0]} args={[cells.cols, cells.rows]} cellSize={1} cellThickness={0.6} cellColor="#8a7d68"
+          sectionSize={5} sectionThickness={1.1} sectionColor="#b8913a" fadeDistance={60 * k} infiniteGrid={false} />
       )}
       {assets.map(a => (
         <Asset key={a.id} a={a} selected={selKeys.has(`a:${a.id}`)} onError={onError} {...common}
@@ -214,7 +225,7 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
       <Projector projRef={projRef} pickRef={pickRef} mapRef={mapRef} baseRef={baseRef} groundRef={groundRef} />
       <OrbitControls ref={controlsRef} makeDefault enabled={!dragging} enableDamping
         mouseButtons={camLeft ? MOUSE_MOVE : MOUSE_SELECT} screenSpacePanning={false}
-        maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={45} target={[0, 0, 0]} />
+        maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={45 * k} target={[0, 0, 0]} />
     </>
   )
 }

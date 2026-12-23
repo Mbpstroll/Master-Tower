@@ -27,6 +27,9 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 
 .note { font-size: 13px; color: var(--dim); margin: 0 0 8px; overflow-wrap: anywhere; }
 .slider { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 14px; color: var(--dim); margin: 12px 0 4px; }
+.map-size { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; color: var(--dim); margin: 8px 0 6px; }
+.map-size .map-cols { width: 68px; }
+.map-blur { color: var(--gold); }
 .slider input { accent-color: var(--gold); }
 .slider b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; min-width: 42px; text-align: right; }
 
@@ -39,7 +42,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .stat + .stat { margin-top: 14px; }
 .stat-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 500; }
 .stat-num { display: flex; align-items: center; gap: 4px; color: var(--dim); }
-.stat-num input { width: 52px; font: 500 16px 'Alegreya Sans', sans-serif; color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; text-align: right; }
+.stat-num input, .map-cols { width: 52px; font: 500 16px 'Alegreya Sans', sans-serif; color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; text-align: right; }
 .meter { height: 10px; background: rgba(0, 0, 0, 0.45); border-radius: 5px; overflow: hidden; }
 .meter i { display: block; height: 100%; transition: width .2s; }
 .meter.hp i { background: linear-gradient(90deg, #a8322c, var(--hp)); }

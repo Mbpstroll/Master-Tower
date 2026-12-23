@@ -21,6 +21,7 @@ import { useFogTool } from '../../features/fog/useFogTool'
 import { fogCells, NO_FOG } from '../../table/fog'
 import type { WallPickRef } from '../../scene/Walls'
 import { floorCells } from '../../table/floors'
+import { defaultCols, viewScale } from '../../table/mapSize'
 import { raiseWalls, wallCells } from '../../table/walls'
 import type { LabelRefs } from '../../scene/Labels'
 import { MAX_PEOPLE, newId, tokenDefaults } from '../../table/state'
@@ -232,8 +233,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   const cam = useStable((pos: [number, number, number]) => {
     const c = controlsRef.current
-    if (!c) return
-    c.object.position.set(...pos); c.target.set(0, 0, 0); c.update()
+    if (!c || !state) return
+    c.object.position.set(...pos).multiplyScalar(viewScale(state.map)); c.target.set(0, 0, 0); c.update()
   })
   const lookHere = useStable(() => rp.lookHere())
   const onReconnect = useStable(() => session.reconnect())
@@ -255,8 +256,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     if (src) dispatch({ type: 'setMap', map: { kind: 'glb', src, name: f.name.slice(0, 60), scale: 1 } })
   })
   const onMapImage = useStable(async (f: File) => {
-    const src = await upload('Enviando imagem…', () => uploadMapImage(rt, f))
-    if (src) dispatch({ type: 'setMap', map: { kind: 'image', src, name: f.name.slice(0, 60), scale: 1 } })
+    const r = await upload('Enviando imagem…', () => uploadMapImage(rt, f))
+    if (r) dispatch({ type: 'setMap', map: { kind: 'image', ...r, cols: defaultCols(r.px), name: f.name.slice(0, 60), scale: 1 } })
   })
   const onMusicFile = useStable(async (f: File) => {
     if (!/^audio\//.test(f.type) && !/\.(mp3|ogg|oga|wav|m4a|aac|flac|webm|opus)$/i.test(f.name)) { sfx('ui.error'); say('Use um arquivo de áudio (.mp3, .ogg, .wav…).'); return }
