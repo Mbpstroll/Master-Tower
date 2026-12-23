@@ -3,7 +3,7 @@
 // que carrega, toca pelo relógio da página e para no fim como o de verdade. O arquivo de áudio é de verdade.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, FIXTURES, openPair, OUT, results, savedState, until } from './helpers'
+import { check, FIXTURES, openPair, OUT, results, savedState, until, verOf } from './helpers'
 import { musicTarget } from '../src/features/music/sync'
 import { parseYouTube } from '../src/features/music/youtube'
 import type { Music } from '../src/table/types'
@@ -115,11 +115,11 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
   check('repetir desliga', await until(async () => (await sec(player).getAttribute('data-loop')) === '0'))
 
   // volume: só desta pessoa, não muda a mesa
-  const rev0 = (await savedState(host)).rev
+  const rev0 = await verOf(host) // a versão na tela, e não a do banco, que grava um pouco depois
   await sec(player).locator('.music-vol input').fill('30')
   await sec(player).locator('.music-mute').click()
   await player.waitForTimeout(800) // fixa de propósito: prova que mexer no volume NÃO vira mudança na mesa
-  check('volume não vai pra mesa', (await savedState(host)).rev === rev0)
+  check('volume não vai pra mesa', (await verOf(host)) === rev0)
   check('volume fica lembrado no navegador', await player.evaluate(() => localStorage.getItem('mesa-music-vol') === '30' && localStorage.getItem('mesa-music-mute') === '1'))
   await sec(player).locator('.music-mute').click()
 

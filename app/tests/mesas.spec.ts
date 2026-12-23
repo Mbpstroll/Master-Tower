@@ -7,7 +7,7 @@ import { applySession, boardView, defaultSession, MAX_BOARDS, normalizeSession, 
 import { defaultState } from '../src/table/state'
 import { parseSession } from '../src/table/validate'
 import type { Action, SessionState } from '../src/table/types'
-import { check, dragToken, openPair, OUT, results, savedState, synced, tagPos, until } from './helpers'
+import { check, dragToken, openPair, OUT, results, savedState, steady, synced, tagPos, until } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -150,6 +150,7 @@ test('mesas: abas do mestre (B-36)', async ({ browser }) => {
   // levar um token pela mesa de origem
   await host.locator('.board-tab[data-board=m1]').click()
   check('clicar na aba volta pra Mesa 1', await until(async () => (await current(host)) === 'm1' && (await here(host)).includes('Aria')))
+  await steady(host, 'Aria') // a cena acabou de trocar de mesa: espera o token parar no lugar dele
   const [x, y] = await tagPos(host, 'Aria')
   await host.mouse.click(x + 52, y + 100)
   await host.locator(`.to-board button[data-board=${m2}]`).click()

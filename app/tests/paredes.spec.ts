@@ -283,7 +283,7 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   await host.locator('.clear-walls').click()
   check('Limpar paredes pede confirmação', (await host.locator('.clear-walls-yes').count()) === 1 && (await cells(host)) === 24)
   await host.locator('.clear-walls-yes').click()
-  check('Limpar paredes tira todas nos dois', await both(0))
+  check('Limpar paredes tira todas nos dois', await both(0), `mestre ${await cells(host)}, jogador ${await cells(player)}`)
   // celular: sem a barra, o botão fica no painel Visão
   await player.setViewportSize({ width: 390, height: 800 })
   await player.locator('[aria-label="Fechar chat"]').click()

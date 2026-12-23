@@ -154,8 +154,9 @@ test('novo token pelo formulário', async ({ browser }) => {
   const orc = await tagText(player, 'Orc')
   check('token entra com o tipo, a vida e a mana escolhidos',
     (await player.locator('.tag.enemy', { hasText: 'Orc' }).count()) === 1 && orc[1] === '45/45' && orc[2] === '3/3' && (await form.count()) === 0, orc.join(' | '))
-  const img = await host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.tokens?.find((t: { name: string }) => t.name === 'Orc')?.img)
-  check('imagem enviada só no Adicionar e ligada ao token', typeof img === 'string' && img.startsWith('blob:'))
+  const img = async () => ((await savedTokens(host)).find(t => t.name === 'Orc') as { img?: string } | undefined)?.img
+  await until(async () => !!(await img())) // o token chega no jogador antes de ser gravado no banco
+  check('imagem enviada só no Adicionar e ligada ao token', String(await img()).startsWith('blob:'), String(await img()))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

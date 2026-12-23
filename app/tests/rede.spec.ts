@@ -411,6 +411,8 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   await host.waitForTimeout(1500) // fixa de propósito: prova que o jogador NÃO volta sem clicar
   check('sem clicar, continua desconectado', (await btn.count()) === 1)
+  // o limite volta ao normal: com 5 s cabem só duas tentativas, pouco pra máquina lenta (B-52)
+  await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 0 })
   await btn.click({ timeout: 8000 })
   check('"Reconectar" traz o jogador de volta', await until(async () => (await pill.count()) === 0 && (await btn.count()) === 0, 15000))
   check('e os dois se veem de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 8000))
@@ -476,7 +478,7 @@ test('combate na conexão direta (B-16)', async ({ browser }) => {
   await row(player, 'Kira').locator('.init-roll').click()
   check('direta: iniciativa rolada pelo jogador chega no mestre', await until(async () => /\d/.test(await row(host, 'Kira').locator('.init-val').inputValue())))
   const kira = Number(await row(host, 'Kira').locator('.init-val').inputValue())
-  check('direta: mesmo valor nas duas telas', (await row(player, 'Kira').locator('.init-val').innerText()) === String(kira), `${kira}`)
+  check('direta: mesmo valor nas duas telas', await until(async () => (await textOf(row(player, 'Kira').locator('.init-val'))) === String(kira)), `${kira}`)
   await row(host, 'Kira').locator('.iname').click() // mestre passa a vez direto pra Kira
   check('direta: vez da Kira no jogador', await until(async () => (await textOf(banner(player).locator('.who'))) === 'Vez de Kira'))
   await banner(player).locator('.turn-end').click()

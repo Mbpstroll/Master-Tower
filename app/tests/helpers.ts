@@ -18,7 +18,7 @@ export function check(name: string, ok: boolean, detail = '') {
 // Use no lugar de "espere N ms" quando o teste espera algo ACONTECER: segue assim que acontece.
 // Pra provar que algo NÃO aconteceu não tem como esperar até mudar: ali a espera fixa continua,
 // marcada com o comentário "fixa de propósito".
-export async function until(fn: () => Promise<boolean> | boolean, ms = 8000): Promise<boolean> {
+export async function until(fn: () => Promise<boolean> | boolean, ms = process.env.CI ? 20_000 : 8000): Promise<boolean> {
   const end = Date.now() + ms
   for (;;) {
     if (await Promise.resolve().then(fn).catch(() => false)) return true
@@ -49,7 +49,7 @@ export const textOf = async (l: Locator) => (await l.allInnerTexts())[0] ?? ''
 // versão da mesa que cada aba mostra no topo ("v3")
 export const verOf = (page: Page) => page.locator('.ver').innerText()
 // espera o jogador estar com a mesma versão da mesa que o mestre (a última mudança já chegou nele)
-export async function synced(host: Page, player: Page, ms = 8000): Promise<boolean> {
+export async function synced(host: Page, player: Page, ms?: number): Promise<boolean> {
   return until(async () => (await verOf(host)) === (await verOf(player)), ms)
 }
 

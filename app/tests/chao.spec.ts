@@ -10,7 +10,7 @@ import { defaultState, normalizeState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { raiseWalls } from '../src/table/walls'
 import type { Action, Floor, TableState, Wall } from '../src/table/types'
-import { check, dragToken, openPair, OUT, projector, results, savedState, synced, tagPos, textOf, until } from './helpers'
+import { check, dragToken, openPair, OUT, projector, results, savedState, steady, synced, tagPos, textOf, until } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -135,7 +135,7 @@ test('chão: construir relevo entre mestre e jogador (B-54)', async ({ browser }
   const spot = async (id: string) => { const t = (await state(host)).tokens.find(it => it.id === id)!; return [t.x, t.z, Math.round(t.y * 1000) / 1000] }
   await carry('Aria', at(3.5, 4.5, 1.5))
   check('jogador põe o token em cima da plataforma', await until(async () => same(await spot('t1'), [3.5, 4.5, 1.5])), JSON.stringify(await spot('t1')))
-  await synced(host, player)
+  await synced(host, player); await steady(player, 'Aria') // pega o token depois que ele acaba de subir
   await carry('Aria', at(-3.5, 7.5))
   check('e desce de volta', await until(async () => same(await spot('t1'), [-3.5, 7.5, 0])), JSON.stringify(await spot('t1')))
 
@@ -206,6 +206,7 @@ test('chão: construir relevo entre mestre e jogador (B-54)', async ({ browser }
   check('Limpar chão tira todo o chão e deixa as paredes', await both(0) && (await state(player)).walls.length === 2 && (await state(player)).openings.length === 2)
   check('tokens e objetos voltam pro chão', await ys('t3', 0) && await until(async () => (await state(player)).assets.every(a => Math.abs(a.y) < 1e-3)))
   await host.keyboard.press('v')
+  await steady(host, 'Kira') // e aqui, depois que ele acaba de descer
   await dragToken(host, 'Kira', { dx: 15, dy: 0, steps: 6 })
   check('token anda normal depois', await until(async () => (await state(player)).tokens.some(t => t.id === 't3' && t.x !== 1.5 && Math.abs(t.y) < 1e-3)))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))

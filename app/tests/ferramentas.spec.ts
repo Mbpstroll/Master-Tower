@@ -26,6 +26,8 @@ test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }
   await panel.locator('input.name').press('End')
   await panel.locator('input.name').pressSequentially('h')
   check('H dentro de um campo de texto não troca a ferramenta', (await on(player)) === 'select')
+  // espera o mestre confirmar o "h": até lá o campo do jogador mostra o nome antigo (B-68)
+  await until(async () => (await panel.locator('input.name').inputValue()) === 'Kirah')
   await panel.locator('input.name').press('Backspace')
   await panel.locator('input.name').blur()
   await until(() => player.evaluate(() => document.activeElement?.tagName !== 'INPUT')) // o H agora vai pra mesa, não pro campo
