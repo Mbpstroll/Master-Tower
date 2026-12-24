@@ -152,7 +152,8 @@
 .dnd-inv > .dnd-items { flex: 3 1 480px; }
 .dnd-items > .dnd-in, .dnd-treasure > .dnd-in { display: flex; flex-direction: column; gap: 10px; }
 .dnd-items .dnd-label, .dnd-treasure .dnd-label { margin-top: auto; }
-.dnd .dnd-add-item { align-self: flex-end; background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
+.dnd-items .sheet-section-head { margin: 0; }
+.dnd .dnd-add-item { margin-left: auto; background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
 .dnd .dnd-add-item:hover:not(:disabled) { filter: brightness(1.08); }
 .dnd-coins { gap: 8px; }
 .dnd-coins .dnd-label { margin: 2px 0 0; }

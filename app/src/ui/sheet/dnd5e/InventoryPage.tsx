@@ -27,7 +27,9 @@ export default function InventoryPage({ sheet, op, add }: PageProps) {
         <Frame className="dnd-treasure" label="Tesouro"><TextField multiline rows={4} className="plain" value={dndOf(sheet).treasure} max={LEN.treasure} label="Tesouro" placeholder="Joias, obras de arte, itens raros…" onCommit={v => op({ op: 'dnd', patch: { treasure: v } })} /></Frame>
       </div>
       <Frame className="dnd-items" label="Equipamento">
-        <button className="btn dnd-add-item" disabled={full} title={full ? `O limite é ${MAX_ITEMS.items} itens` : undefined} onClick={() => add('items')}>+ Item</button>
+        <div className="sheet-section-head"><h3>Itens</h3>
+          <button className="btn dnd-add-item" disabled={full} title={full ? `O limite é ${MAX_ITEMS.items} itens` : undefined} onClick={() => add('items')}>+ Item</button>
+        </div>
         <ItemList sheet={sheet} op={op} isList />
       </Frame>
     </div>
