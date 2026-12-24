@@ -28,8 +28,9 @@ export async function until(fn: () => Promise<boolean> | boolean, ms = process.e
 }
 
 // espera a etiqueta do token parar de se mexer na tela (câmera ou token animando):
-// a mesma posição em 3 leituras seguidas, com 150 ms entre elas
-export async function steady(page: Page, name: string, ms = 8000): Promise<boolean> {
+// a mesma posição em 3 leituras seguidas, com 150 ms e pelo menos 2 quadros da cena entre elas. A etiqueta só anda
+// quando a cena desenha: em máquina lenta um quadro passa de 1 s, e só pelo relógio a posição velha parecia parada (B-52)
+export async function steady(page: Page, name: string, ms = process.env.CI ? 20_000 : 8000): Promise<boolean> {
   const end = Date.now() + ms
   let last = '', same = 0
   while (Date.now() < end) {
@@ -38,6 +39,7 @@ export async function steady(page: Page, name: string, ms = 8000): Promise<boole
     last = p
     if (same >= 2) return true
     await new Promise(r => setTimeout(r, 150))
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
   }
   return false
 }
