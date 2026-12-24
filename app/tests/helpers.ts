@@ -193,9 +193,21 @@ export async function savedSheet(page: Page, tokenId: string): Promise<SavedShee
 }
 
 // clica no token (pela etiqueta) e abre a ficha dele
+// clica no token até o painel dele abrir. Logo depois de entrar ou trocar de mesa a etiqueta aparece antes de a cena 3D
+// aceitar clique, e em máquina lenta o primeiro clique se perde (B-52)
+export async function openToken(page: Page, name: string) {
+  const open = async () => (await page.locator('.panel.right input.name').evaluateAll(l => l.map(e => (e as HTMLInputElement).value))).includes(name)
+  for (let i = 0; i < 4; i++) {
+    await steady(page, name)
+    const [x, y] = await tagPos(page, name)
+    await page.mouse.click(x + 52, y + 100)
+    if (await until(open, 8000)) return
+  }
+  throw new Error(`o painel de ${name} não abriu`)
+}
+
 export async function openSheet(page: Page, name: string) {
-  const [x, y] = await tagPos(page, name)
-  await page.mouse.click(x + 52, y + 100)
+  await openToken(page, name)
   await page.waitForSelector('.open-sheet')
   await page.click('.open-sheet')
   await page.waitForSelector('.sheet')

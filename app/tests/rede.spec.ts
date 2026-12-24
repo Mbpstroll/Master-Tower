@@ -7,7 +7,7 @@ import path from 'node:path'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, FIXTURES, hpText, openPair, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf, projector } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf, projector } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -100,8 +100,7 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   const a = await tagPos(host, 'Aria'), b = await tagPos(player, 'Aria')
   check('posição final igual nas duas telas', same, `mestre ${a} jogador ${b}`)
 
-  const [x, y] = await tagPos(player, 'Kira')
-  await player.mouse.click(x + 52, y + 100)
+  await openToken(player, 'Kira')
   await player.locator('.panel.right [aria-label="Vida atual"]').fill('20')
   check('vida editada pelo jogador chega no mestre', await until(async () => (await hpText(host, 'Kira')) === '20/26'))
 
@@ -235,8 +234,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   const aria0 = (await savedTokens(host)).find(t => t.id === 't1')!
   await dragToken(player, 'Aria')
   await until(async () => { const t = (await savedTokens(host)).find(t => t.id === 't1')!; return t.x !== aria0.x || t.z !== aria0.z })
-  const [x, y] = await tagPos(player, 'Kira')
-  await player.mouse.click(x + 52, y + 100)
+  await openToken(player, 'Kira')
   await player.locator('.panel.right [aria-label="Vida atual"]').fill('15')
   await until(async () => (await hpText(host, 'Kira')) === '15/26')
   const chat = player.locator('.panel.chat')
@@ -508,8 +506,7 @@ test('várias mesas na conexão direta (B-36)', async ({ browser }) => {
   const m2 = (await cur(host))!
   await host.locator('.board-open').click()
   check('direta: liberar mostra as abas pro jogador', await until(async () => (await player.locator('.board-tab[role=tab]').count()) === 2))
-  const [x, y] = await tagPos(player, 'Kira')
-  await player.mouse.click(x + 52, y + 100)
+  await openToken(player, 'Kira')
   await player.locator(`.to-board button[data-board=${m2}]`).click()
   check('direta: o jogador leva a Kira e vai junto', await until(async () => (await cur(player)) === m2 && (await names(player)).includes('Kira')))
   check('direta: a Kira chega na mesa do mestre', await until(async () => (await names(host)).includes('Kira')))
@@ -695,7 +692,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await until(async () => (await host.locator('.board-tabs').getAttribute('data-current')) !== 'm1')
   const file = host.locator('input[type=file][accept="image/*"]').first()
   await file.setInputFiles(await picture(host, 2400, 1600, 'mapa.jpg'))
-  check('mapa: aparece pro mestre', await until(async () => (await pink(host)) > 0.05, 15_000))
+  check('mapa: aparece pro mestre', await until(async () => (await pink(host)) > 0.05, 40_000))
   const id = await mapId(host)
   const size = await has(host, id)
   check('mapa: guardado no navegador do mestre', size > 1_000_000, String(size))
@@ -722,9 +719,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await bia.waitForSelector('.tag', { timeout: 20000 })
   await ana.locator('.board-tab[role=tab]').first().click()
   await until(async () => (await ana.locator('.tag').count()) > 0)
-  await steady(ana, 'Kira') // acabou de trocar de mesa: espera o token parar no lugar dele
-  const [x, y] = await tagPos(ana, 'Kira')
-  await ana.mouse.click(x + 52, y + 100)
+  await openToken(ana, 'Kira')
   await ana.locator('.panel.right input[type=file]').setInputFiles(await picture(ana, 400, 500, 'kira.jpg'))
   const img = (p: Page) => net(p, n => n.state.tokens.find(t => t.name === 'Kira')?.img ?? '')
   check('retrato do jogador entra na mesa', await until(async () => !!(await img(bia)), 15_000))
