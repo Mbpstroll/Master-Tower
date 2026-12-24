@@ -2,6 +2,9 @@
 import type { ReactNode } from 'react'
 import NumField from '../fields/NumField'
 import { formatMod } from '../../../system'
+import { formula } from '../../../table/dice'
+import { parseFormula, type FormulaRef } from '../../../sheet/formula'
+import type { PageProps } from '../types'
 
 // moldura; o nome do bloco vai embaixo do valor, como na ficha de papel
 export function Frame({ label, edit, children, className = '', inner = '' }: { label?: ReactNode; edit?: ReactNode; children: ReactNode; className?: string; inner?: string }) {
@@ -57,4 +60,12 @@ export function CheckRow({ id, name, total, level, max, adj, editing, onLevel, o
           </button>}
     </div>
   )
+}
+
+// "+7" quando é um d20, a fórmula inteira nos outros. Vazia ou com erro: não rola
+export function FormulaButton({ src, refs, roll, label }: { src: string; refs: FormulaRef[]; roll: PageProps['roll']; label: string }) {
+  const r = parseFormula(src, refs)
+  if (!r.ok) return <button className="dnd-value" disabled aria-label={`Rolar ${label}`} title={r.error || 'Sem dados ainda'}>{r.error ? '!' : ''}</button>
+  const { dice, bonus } = r.roll
+  return <button className="dnd-value dnd-roll" aria-label={`Rolar ${label}`} title={`Rolar ${formula(dice, bonus)}`} onClick={() => roll(r.roll, label)}>{dice.length === 1 && dice[0] === 20 ? formatMod(bonus) : formula(dice, bonus).replace(/ /g, '')}</button>
 }

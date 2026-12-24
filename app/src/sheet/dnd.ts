@@ -1,7 +1,7 @@
 // Regras da ficha do D&D 5e (edição de 2014). Tudo puro: a tela, as fórmulas e o combate leem daqui.
 // Guardado na ficha (sheet.dnd) fica só o que a pessoa escolhe; o que dá pra calcular sai de dndTotals.
 import type { DieSides } from '../table/types'
-import type { DndSheet, Sheet, SheetBar } from './types'
+import type { DndSheet, DndSpell, Sheet, SheetBar, SheetOp } from './types'
 
 const FOR = 0, DES = 1, CON = 2, INT = 3, SAB = 4, CAR = 5 // ordem dos atributos do modelo (system/dnd5e.ts)
 
@@ -28,7 +28,10 @@ export const SKILLS = [
 export const SAVE_IDS = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'] as const // resistência de cada atributo, na mesma ordem
 // o que aceita marca de proficiência, e o que aceita ajuste manual (item mágico)
 export const PROF_IDS = [...SAVE_IDS, ...SKILLS.map(s => s.id)] as const
-export const ADJ_IDS = [...PROF_IDS, 'prof', 'init', 'passive'] as const
+export const ADJ_IDS = [...PROF_IDS, 'prof', 'init', 'passive', 'cd', 'cast'] as const
+export const CIRCLES = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const // círculos com espaço; 0 são os truques
+export const MAX_SPELLS = 60
+export const MAX_SLOTS = 9 // espaços por círculo
 export const HIT_DICE = [6, 8, 10, 12] as const satisfies readonly DieSides[]
 
 export const abilityMod = (v: number) => Math.floor((v - 10) / 2)
@@ -43,6 +46,7 @@ const BLANK: DndSheet = {
   traits: '', ideals: '', bonds: '', flaws: '', langs: '',
   age: '', height: '', weight: '', eyes: '', skin: '', hair: '', story: '', allies: '',
   inspiration: false, hitDie: 8, deathOk: 0, deathFail: 0, temp: 0, tempMax: 0, prof: {}, adj: {},
+  castAttr: -1, slots: {}, used: {}, spells: [],
 }
 // parte do D&D de uma ficha. Ficha de antes desta parte existir: em branco, com o deslocamento que estava nos números.
 export function dndOf(sheet: Sheet): DndSheet {
@@ -51,15 +55,34 @@ export function dndOf(sheet: Sheet): DndSheet {
   return old ? { ...BLANK, speed: `${old.value} m` } : BLANK
 }
 
-export type DndPatch = Partial<Omit<DndSheet, 'tempMax'>>
+export type DndPatch = Partial<Omit<DndSheet, 'tempMax' | 'spells'>>
 export function patchDnd(cur: DndSheet, p: DndPatch): DndSheet {
-  const next = { ...cur, ...p, prof: { ...cur.prof, ...p.prof }, adj: { ...cur.adj, ...p.adj } }
+  const next = { ...cur, ...p, prof: { ...cur.prof, ...p.prof }, adj: { ...cur.adj, ...p.adj }, slots: { ...cur.slots, ...p.slots }, used: { ...cur.used, ...p.used } }
   // ganhou vida temporária: o máximo da barra é o que ganhou; gastou: o máximo fica até zerar
   if (p.temp !== undefined) next.tempMax = p.temp === 0 ? 0 : p.temp > cur.temp ? p.temp : cur.tempMax
   return next
 }
 
-export interface DndTotals { mods: number[]; prof: number; saves: number[]; skills: Record<string, number>; init: number; passive: number }
+type SpellOp = Extract<SheetOp, { op: 'addSpell' | 'patchSpell' | 'removeSpell' }>
+export function applySpell(list: DndSpell[], op: SpellOp): DndSpell[] {
+  if (op.op === 'removeSpell') return list.filter(s => s.id !== op.id)
+  if (op.op === 'patchSpell') return list.map(s => (s.id === op.id ? { ...s, ...op.patch } : s))
+  if (list.length >= MAX_SPELLS || list.some(s => s.id === op.id)) return list
+  return [...list, { id: op.id, name: 'Nova magia', circle: op.circle, prepared: false, atk: false, damage: '', info: '', desc: '' }]
+}
+// espaços de um círculo: quantos tem e quantos ainda dá pra gastar
+export const slotsOf = (d: DndSheet, circle: number) => {
+  const total = d.slots[circle] ?? 0
+  return { total, free: total - Math.min(total, d.used[circle] ?? 0) }
+}
+export const LONG_REST: DndPatch = { used: Object.fromEntries(CIRCLES.map(c => [c, 0])) } // devolve todos os espaços
+// círculos que aparecem na aba: truques sempre; os outros, só com espaço ou com magia
+export const shownCircles = (d: DndSheet) => [0, ...CIRCLES.map(Number).filter(c => slotsOf(d, c).total > 0 || d.spells.some(s => s.circle === c))]
+
+export interface DndTotals {
+  cd: number | null; cast: number | null // CD e ataque de magia; null sem atributo de conjuração
+  mods: number[]; prof: number; saves: number[]; skills: Record<string, number>; init: number; passive: number
+}
 export function dndTotals(sheet: Sheet): DndTotals {
   const d = dndOf(sheet)
   const adj = (id: string) => d.adj[id] ?? 0
@@ -67,7 +90,8 @@ export function dndTotals(sheet: Sheet): DndTotals {
   const prof = profBonus(sheet.level) + adj('prof')
   const total = (id: string, attr: number) => mods[attr] + prof * (d.prof[id] ?? 0) + adj(id)
   const skills = Object.fromEntries(SKILLS.map(s => [s.id, total(s.id, s.attr)]))
-  return { mods, prof, saves: SAVE_IDS.map(total), skills, init: mods[DES] + adj('init'), passive: 10 + skills.percepcao + adj('passive') }
+  const spell = mods[d.castAttr] === undefined ? null : mods[d.castAttr] + prof
+  return { cd: spell === null ? null : 8 + spell + adj('cd'), cast: spell === null ? null : spell + adj('cast'), mods, prof, saves: SAVE_IDS.map(total), skills, init: mods[DES] + adj('init'), passive: 10 + skills.percepcao + adj('passive') }
 }
 export const hitDieMod = (t: DndTotals) => t.mods[CON]
 

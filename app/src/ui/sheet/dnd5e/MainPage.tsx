@@ -5,10 +5,9 @@ import TextField from '../fields/TextField'
 import NumField from '../fields/NumField'
 import { ExtraBar } from '../pages/CharacterPage'
 import { SkillCard, WeaponCard } from '../pages/CombatPage'
-import { CheckRow, Dots, Frame, Pencil } from './parts'
+import { CheckRow, Dots, FormulaButton, Frame, Pencil } from './parts'
 import { formatMod } from '../../../system'
 import { formula } from '../../../table/dice'
-import { parseFormula, type FormulaRef } from '../../../sheet/formula'
 import { HIT_DICE, SAVE_IDS, SKILLS, dndOf, dndTotals, hitDieMod, type DndPatch } from '../../../sheet/dnd'
 import { rendered } from '../../../renders'
 import { LEN, MAX_ITEMS, NUM } from '../../../sheet/limits'
@@ -149,11 +148,3 @@ export default function MainPage({ token, sheet, op, add, patchToken, refs, roll
 }
 
 const usage = (s: SheetSkill) => [s.usesOn && s.uses, s.costOn && s.cost, s.rechargeOn && s.recharge].filter(Boolean).join(' · ')
-
-// "+7" quando é um d20, a fórmula inteira nos outros. Vazia ou com erro: não rola
-function FormulaButton({ src, refs, roll, label }: { src: string; refs: FormulaRef[]; roll: PageProps['roll']; label: string }) {
-  const r = parseFormula(src, refs)
-  if (!r.ok) return <button className="dnd-value" disabled aria-label={`Rolar ${label}`} title={r.error || 'Sem dados ainda'}>{r.error ? '!' : ''}</button>
-  const { dice, bonus } = r.roll
-  return <button className="dnd-value dnd-roll" aria-label={`Rolar ${label}`} title={`Rolar ${formula(dice, bonus)}`} onClick={() => roll(r.roll, label)}>{dice.length === 1 && dice[0] === 20 ? formatMod(bonus) : formula(dice, bonus).replace(/ /g, '')}</button>
-}

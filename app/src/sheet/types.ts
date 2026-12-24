@@ -62,6 +62,21 @@ export interface DndSheet {
   tempMax: number
   prof: Record<string, number>
   adj: Record<string, number>
+  castAttr: number // atributo de conjuração, na ordem dos atributos; -1 = ainda não escolheu
+  slots: Record<string, number> // espaços de cada círculo ('1' a '9'): total, digitado pela pessoa
+  used: Record<string, number> // e os já gastos
+  spells: DndSpell[]
+}
+
+export interface DndSpell {
+  id: string
+  name: string
+  circle: number // 0 = truque
+  prepared: boolean
+  atk: boolean // rola ataque de magia
+  damage: string // fórmula de dano ou cura (opcional)
+  info: string // ação, alcance, duração
+  desc: string
 }
 
 export interface Sheet {
@@ -105,3 +120,6 @@ export type SheetOp =
   | { op: 'remove'; list: ListKey; id: string }
   | { op: 'move'; list: ListKey; id: string; to: number }
   | { op: 'dnd'; patch: DndPatch }
+  | { op: 'addSpell'; id: string; circle: number }
+  | { op: 'patchSpell'; id: string; patch: Partial<Omit<DndSpell, 'id'>> }
+  | { op: 'removeSpell'; id: string }

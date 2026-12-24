@@ -7,10 +7,10 @@ import { defaultState } from '../src/table/state'
 import { cleanAction, parseState } from '../src/table/validate'
 import { initiativePlan } from '../src/table/combat'
 import { newSheet } from '../src/sheet/create'
-import { dndOf, dndTotals, nextLevelXp, profBonus, tokenBars, type DndPatch } from '../src/sheet/dnd'
+import { LONG_REST, MAX_SPELLS, dndOf, dndTotals, shownCircles, slotsOf, nextLevelXp, profBonus, tokenBars, type DndPatch } from '../src/sheet/dnd'
 import { parseFormula, sheetRefs } from '../src/sheet/formula'
 import { getSystem } from '../src/system'
-import type { Sheet } from '../src/sheet/types'
+import type { Sheet, SheetOp } from '../src/sheet/types'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -52,9 +52,9 @@ test('D&D: contas da ficha (sem navegador)', () => {
   const back = parseState(JSON.parse(JSON.stringify(table)))
   check('mesa com ficha antiga e nova passa na conferência inteira', JSON.stringify(back?.sheets.t2.dnd) === JSON.stringify(s.dnd) && back?.sheets.t1.dnd === undefined)
   // ficha do D&D salva antes da aba História: os campos novos entram em branco, o resto fica
-  const { story: _s, age: _a, ...before } = s.dnd!
+  const { story: _s, age: _a, spells: _p, slots: _l, used: _u, castAttr: _c, ...before } = s.dnd!
   const mid = parseState(JSON.parse(JSON.stringify({ ...table, sheets: { t1: { ...s, notes: 'guardada', dnd: before } } })))?.sheets.t1
-  check('ficha sem os campos da História abre sem perder nada', mid?.notes === 'guardada' && mid.dnd?.story === '' && mid.dnd.prof.furtividade === 2 && dndOf({ ...s, dnd: before as typeof s.dnd }).age === '')
+  check('ficha sem os campos da História abre sem perder nada', mid?.notes === 'guardada' && mid.dnd?.story === '' && mid.dnd.prof.furtividade === 2 && mid.dnd.spells.length === 0 && mid.dnd.castAttr === -1 && dndOf({ ...s, dnd: before as typeof s.dnd }).age === '')
   const plan = initiativePlan('dnd5e', { ...s, dnd: { ...s.dnd!, adj: { init: 3 } } })
   check('combate usa a mesma iniciativa da ficha', plan.kind === 'roll' && plan.bonus === 5)
 })
@@ -75,13 +75,127 @@ test('D&D: mudanças da ficha (sem navegador)', () => {
   check('chave inventada, dado que não existe e tempMax forjado são ignorados', clean({ prof: { senha: 1 } }) === null && clean({ hitDie: 7 }) === null && clean({ tempMax: 999 }) === null)
 })
 
+test('D&D: magias, regras (sem navegador)', () => {
+  const go = (s: ReturnType<typeof defaultState>, ...ops: SheetOp[]) => ops.reduce((st, op) => applyAction(st, { type: 'sheet', tokenId: 't1', op }), s)
+  const m = maga()
+  check('sem atributo escolhido não tem CD nem ataque', dndTotals(m).cd === null && dndTotals(m).cast === null)
+  const t = dndTotals({ ...m, dnd: { ...m.dnd!, castAttr: 3, adj: { cd: 1, cast: 2 } } })
+  check('CD 15 e ataque +7, com ajuste', t.cd === 16 && t.cast === 9, `${t.cd} ${t.cast}`)
+
+  let s = go(defaultState('dnd5e'), { op: 'addSpell', id: 'a', circle: 3 }, { op: 'patchSpell', id: 'a', patch: { name: 'Bola de Fogo', damage: '8d6' } }, { op: 'addSpell', id: 'a', circle: 1 })
+  const d = () => s.sheets.t1.dnd!
+  check('cria e edita; id repetido não duplica', d().spells.length === 1 && d().spells[0].name === 'Bola de Fogo' && d().spells[0].circle === 3)
+  check('círculo aparece por ter magia, mesmo sem espaço', shownCircles(d()).join() === '0,3')
+  s = go(s, { op: 'dnd', patch: { slots: { 1: 4, 3: 2 } } }, { op: 'dnd', patch: { used: { 1: 3 } } }, { op: 'dnd', patch: { used: { 3: 1 } } })
+  check('espaços por círculo não se misturam', slotsOf(d(), 1).free === 1 && slotsOf(d(), 3).free === 1 && shownCircles(d()).join() === '0,1,3')
+  s = go(s, { op: 'dnd', patch: { slots: { 1: 2 } } })
+  check('diminuir o total nunca deixa espaço negativo', slotsOf(d(), 1).free === 0)
+  s = go(s, { op: 'dnd', patch: LONG_REST })
+  check('descanso longo devolve tudo', slotsOf(d(), 1).free === 2 && slotsOf(d(), 3).free === 2)
+  s = go(s, { op: 'removeSpell', id: 'a' }, { op: 'patchSpell', id: 'a', patch: { name: 'volta' } })
+  check('edição atrasada não traz de volta magia tirada', d().spells.length === 0)
+  for (let i = 0; i < MAX_SPELLS + 5; i++) s = go(s, { op: 'addSpell', id: 'm' + i, circle: 1 })
+  check('para em 60 magias', d().spells.length === MAX_SPELLS)
+  check('só existe no D&D', applyAction(defaultState('free'), { type: 'sheet', tokenId: 't1', op: { op: 'addSpell', id: 'a', circle: 1 } }).sheets.t1?.dnd === undefined)
+  check('mesa com magias passa na conferência inteira', JSON.stringify(parseState(JSON.parse(JSON.stringify(s)))?.sheets.t1.dnd) === JSON.stringify(d()))
+
+  const clean = (op: unknown) => { const a = cleanAction({ type: 'sheet', tokenId: 't1', op }); return a?.type === 'sheet' ? a.op : null }
+  const long = clean({ op: 'patchSpell', id: 'a', patch: { desc: 'x'.repeat(900), circle: 40, evil: 1 } })
+  check('pedido do jogador: texto cortado, círculo no limite, campo inventado fora', long?.op === 'patchSpell' && long.patch.desc?.length === 300 && long.patch.circle === 9 && !('evil' in long.patch))
+  check('lista inteira de magias não entra pelo patch, círculo inventado também não', clean({ op: 'dnd', patch: { spells: [] } }) === null && clean({ op: 'dnd', patch: { slots: { 12: 3 } } }) === null)
+})
+
+test('D&D: aba Magias entre mestre e jogador', async ({ browser }) => {
+  test.setTimeout(400_000)
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
+  await openSheet(player, 'Aria')
+  await typeInto(player, '[aria-label="Nível"]', '5'); await typeInto(player, '[aria-label="Inteligência"]', '18')
+  await openSheet(host, 'Aria')
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("Magias")')
+  const num = (p: typeof host, id: string) => p.locator(`.dnd-cast [data-id="${id}"]`).innerText()
+  check('sem atributo: CD vazia e ataque desligado', (await num(player, 'cd')) === '…' && await player.locator('[aria-label="Rolar ataque de magia"]').isDisabled())
+  await player.selectOption('[aria-label="Atributo de conjuração"]', { label: 'Inteligência' })
+  check('CD 15 e ataque +7 pros dois', await until(async () => (await num(host, 'cd')) === '15' && (await num(player, 'cd')) === '15' && (await host.locator('[aria-label="Rolar ataque de magia"]').innerText()) === '+7'))
+
+  // ---- círculos e espaços ----
+  const circles = (p: typeof host) => p.locator('.dnd-circle').evaluateAll(els => els.map(e => e.getAttribute('data-circle')).sort().join())
+  check('começa só com os truques', (await circles(player)) === '0')
+  for (const [c, n] of [[1, '4'], [2, '3'], [3, '2']] as const) {
+    await player.click('button:has-text("Adicionar círculo")')
+    await player.locator(`[aria-label="Espaços do ${c}º círculo"]`).waitFor()
+    await typeInto(player, `[aria-label="Espaços do ${c}º círculo"]`, n)
+  }
+  await player.click('[aria-label="Mudar os espaços do 3º círculo"]')
+  const free = (p: typeof host, c: number) => p.locator(`[data-circle="${c}"] .dnd-slots small`).innerText()
+  check('mestre vê os círculos e os totais', await until(async () => (await circles(host)) === '0,1,2,3' && (await free(host, 1)) === '4 de 4' && (await free(host, 3)) === '2 de 2'))
+  await player.click('[aria-label="1º círculo, espaço 1: gastar"]')
+  check('um clique gasta um só', await until(async () => (await free(host, 1)) === '3 de 4' && (await free(player, 1)) === '3 de 4'))
+  await player.click('[aria-label="1º círculo, espaço 2: gastar"]')
+  await until(async () => (await free(player, 1)) === '2 de 4')
+  await player.click('[aria-label="1º círculo, espaço 4: devolver"]')
+  check('no vazio, devolve um', await until(async () => (await free(host, 1)) === '3 de 4'))
+  await player.click('[aria-label="3º círculo, espaço 1: gastar"]')
+  await until(async () => (await free(player, 3)) === '1 de 2')
+  await player.click('button:has-text("Descanso longo")')
+  check('descanso longo devolve todos, e aí o botão desliga', await until(async () => (await free(host, 1)) === '4 de 4' && (await free(host, 3)) === '2 de 2' && await player.locator('button:has-text("Descanso longo")').isDisabled()))
+
+  // ---- magias ----
+  const add = async (c: number, name: string, info: string, damage: string, atk: boolean, desc: string) => {
+    const n = await player.locator(`[data-circle="${c}"] .dnd-spell`).count()
+    await player.click(`[data-circle="${c}"] > .dnd-add`)
+    await until(async () => (await player.locator(`[data-circle="${c}"] .dnd-spell`).count()) === n + 1)
+    const card = player.locator('.dnd-spell-card')
+    const fill = async (label: string, v: string) => { await card.locator(`[aria-label="${label}"]`).fill(v); await card.locator(`[aria-label="${label}"]`).blur() }
+    await fill('Nome da magia', name); await fill('Ação, alcance e duração', info); if (damage) await fill('Dados da magia', damage)
+    await fill('Descrição da magia', desc); if (atk) await card.locator('.sheet-switch').click()
+    await until(async () => (await player.locator(`.dnd-spell[data-name="${name}"]`).count()) === 1)
+  }
+  await add(0, 'Raio de Fogo', '1 ação, 36 m', '2d10', true, 'Um raio de fogo atinge uma criatura ou objeto.')
+  await add(1, 'Mísseis Mágicos', '1 ação, 36 m', '3d4+3', false, 'Três dardos que acertam sem rolar ataque.')
+  await add(1, 'Escudo Arcano', 'Reação', '', false, '+5 na CA até o próximo turno.')
+  await add(2, 'Passo Nebuloso', 'Ação bônus, pessoal', '', false, 'Teleporte de até 9 m.')
+  await add(3, 'Bola de Fogo', '1 ação, 45 m, resistência de Destreza', '8d6', false, 'Explosão de 6 m de raio. Quem passa no teste leva metade.')
+  await player.click('[aria-label="Preparar Bola de Fogo"]'); await player.click('[aria-label="Preparar Escudo Arcano"]')
+  check('contador de preparadas nos dois', await until(async () => (await num(host, 'prepared')) === '2' && (await num(player, 'prepared')) === '2'))
+  check('truque não tem marca de preparada', (await player.locator('[aria-label="Preparar Raio de Fogo"]').count()) === 0)
+  await host.click('.dnd-spell[data-name="Bola de Fogo"] .dnd-open')
+  check('mestre abre e lê a magia do jogador', (await host.locator('[aria-label="Descrição da magia"]').inputValue()).startsWith('Explosão de 6 m'))
+
+  const rolls = async (label: string, chat: string, dice: string, bonus: number) => {
+    await player.locator(`.dnd-magic [aria-label="${label}"]`).first().evaluate(el => (el as HTMLButtonElement).click())
+    await until(async () => (await host.locator('.panel.chat li.entry').last().locator('.roll-card-label').allInnerTexts())[0] === chat)
+    const r = await readResult(host)
+    check(`${label}: ${dice} ${bonus}`, r.values.map(([d]) => d).join() === dice && r.bonus === bonus, JSON.stringify(r))
+  }
+  await rolls('Rolar Raio de Fogo: Ataque', 'Aria · Raio de Fogo: Ataque', '20', 7)
+  await rolls('Rolar Bola de Fogo', 'Aria · Bola de Fogo', '6,6,6,6,6,6,6,6', 0)
+  await rolls('Rolar ataque de magia', 'Aria · Ataque de magia', '20', 7)
+  await player.screenshot({ path: path.join(OUT, 'dnd_magias.png') })
+
+  // tirar com uma edição ainda no ar: não volta
+  await player.locator('.dnd-spell-card [aria-label="Nome da magia"]').fill('Bola de Fogo Maior')
+  await player.locator('.dnd-spell-card .sheet-remove').evaluate(el => (el as HTMLButtonElement).click())
+  await player.locator('.dnd-spell-card .sheet-remove.armed').evaluate(el => (el as HTMLButtonElement).click())
+  check('tirar a magia vale pros dois', await until(async () => (await host.locator('[data-circle="3"] .dnd-spell').count()) === 0))
+  await player.waitForTimeout(800) // fixa de propósito: prova que a edição atrasada não traz de volta
+  check('e ela não volta', (await host.locator('[data-circle="3"] .dnd-spell').count()) === 0)
+
+  await player.click('.sheet-theme'); await player.screenshot({ path: path.join(OUT, 'dnd_magias_claro.png') })
+  await player.setViewportSize({ width: 390, height: 800 })
+  check('celular: círculos em ordem, sem rolar pro lado', await player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1)
+    && (await player.locator('.dnd-circle').evaluateAll(els => els.map(e => ({ c: e.getAttribute('data-circle'), y: e.getBoundingClientRect().top })).sort((a, b) => a.y - b.y).map(e => e.c).join())) === '0,1,2,3')
+  await player.screenshot({ path: path.join(OUT, 'dnd_magias_celular.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
 test('D&D: aba Ficha entre mestre e jogador', async ({ browser }) => {
   test.setTimeout(600_000)
   const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
   check('sem mana nas etiquetas', (await host.locator('.tag .bar.mp').count()) === 0 && (await host.locator('.tag .bar.hp').count()) === 6)
   await openSheet(player, 'Aria')
   check('sem mana no painel do token', (await player.locator('.panel.right [aria-label="Mana atual"]').count()) === 0)
-  check('três abas', (await player.locator('.sheet-tab').allInnerTexts()).join() === 'Ficha,Inventário,História')
+  check('quatro abas', (await player.locator('.sheet-tab').allInnerTexts()).join() === 'Ficha,Magias,Inventário,História')
   const total = (pg: typeof host, id: string) => pg.locator(`.dnd-row[data-id="${id}"] .dnd-roll`).innerText()
 
   // ---- contas ----

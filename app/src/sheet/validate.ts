@@ -3,7 +3,7 @@
 // campo inválido de patch é ignorado e mudança sem nada aproveitável vira null.
 import { z } from 'zod'
 import { LEN, LEVEL, MAX_ITEMS, NUM, QTY } from './limits'
-import { ADJ_IDS, HIT_DICE, PROF_IDS } from './dnd'
+import { ADJ_IDS, CIRCLES, HIT_DICE, MAX_SLOTS, MAX_SPELLS, PROF_IDS } from './dnd'
 import type { SheetOp } from './types'
 
 const int = (lo: number, hi: number) => z.number().transform(n => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo))))
@@ -63,6 +63,11 @@ const DndPatchSchema = patchOf({
   inspiration: maybe(z.boolean()), hitDie: maybe(z.literal(HIT_DICE)),
   deathOk: maybe(int(0, 3)), deathFail: maybe(int(0, 3)), temp: maybe(int(0, 9999)),
   prof: maybe(z.partialRecord(z.enum(PROF_IDS), int(0, 2))), adj: maybe(z.partialRecord(z.enum(ADJ_IDS), int(-99, 99))),
+  castAttr: maybe(int(-1, 5)), slots: maybe(z.partialRecord(z.enum(CIRCLES), int(0, MAX_SLOTS))), used: maybe(z.partialRecord(z.enum(CIRCLES), int(0, MAX_SLOTS))),
+})
+const SpellPatchSchema = patchOf({
+  name, circle: maybe(int(0, 9)), prepared: maybe(z.boolean()), atk: maybe(z.boolean()),
+  damage: maybe(text(LEN.formula)), info: maybe(text(LEN.short)), desc: maybe(text(LEN.spell)),
 })
 
 export const SheetOpSchema: z.ZodType<SheetOp, unknown> = z.union([
@@ -71,6 +76,9 @@ export const SheetOpSchema: z.ZodType<SheetOp, unknown> = z.union([
   z.object({ op: z.literal('add'), list: List, id: Id }),
   z.object({ op: z.literal('patch') }).passthrough().pipe(PatchOp),
   z.object({ op: z.literal('dnd'), patch: DndPatchSchema }),
+  z.object({ op: z.literal('addSpell'), id: Id, circle: int(0, 9) }),
+  z.object({ op: z.literal('patchSpell'), id: Id, patch: SpellPatchSchema }),
+  z.object({ op: z.literal('removeSpell'), id: Id }),
   z.object({ op: z.literal('remove'), list: List, id: Id }),
   z.object({ op: z.literal('move'), list: List, id: Id, to: int(0, 99) }),
 ])
@@ -101,5 +109,7 @@ export const FullSheetSchema = z.object({
     story: later(LEN.story), allies: later(LEN.allies),
     inspiration: z.boolean(), hitDie: z.literal(HIT_DICE), deathOk: N, deathFail: N, temp: N, tempMax: N,
     prof: z.partialRecord(z.enum(PROF_IDS), N), adj: z.partialRecord(z.enum(ADJ_IDS), N),
+    castAttr: N.default(-1), slots: z.partialRecord(z.enum(CIRCLES), N).default({}), used: z.partialRecord(z.enum(CIRCLES), N).default({}),
+    spells: many(z.object({ id: SId, name: S(LEN.name), circle: N, prepared: z.boolean(), atk: z.boolean(), damage: S(LEN.formula), info: S(LEN.short), desc: S(LEN.spell) }), MAX_SPELLS).default([]),
   }).optional(),
 })
