@@ -256,7 +256,7 @@ export type Action = (
 
 // mexem nas mesas da sessão (B-36): só o mestre, menos tokenToBoard (jogador leva token de jogador entre mesas liberadas)
 export type BoardAction =
-  | { type: 'addBoard'; id: string; name: string } // nasce escondida
+  | { type: 'addBoard'; id: string; name: string; board?: BoardPart; sheets?: Record<string, Sheet> } // nasce escondida; board e sheets: vem de um arquivo (B-37)
   | { type: 'renameBoard'; b: string; name: string }
   | { type: 'openBoard'; b: string; open: boolean } // liberar ou esconder
   | { type: 'removeBoard'; b: string } // tokens de jogador vão pra primeira mesa; o resto sai junto

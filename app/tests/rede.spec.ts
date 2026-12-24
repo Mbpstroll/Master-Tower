@@ -4,6 +4,7 @@
 import { test, type Browser, type Page } from '@playwright/test'
 import type { TableState } from '../src/table/types'
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
@@ -747,4 +748,87 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   const errors = [...H.errors, ...A.errors, ...B.errors]
   check('arquivos: sem erros de JavaScript', !errors.length, errors.join('; '))
   for (const c of [H.ctx, A.ctx, B.ctx]) await c.close()
+})
+
+test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) => {
+  type B = { name: string; open: boolean; map: { kind: string; src?: { id: string } }; tokens: { name: string; img: string | null }[]; assets: { kind: string; src?: { id: string } }[] }
+  const boards = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { session: { boards: B[] } } }).__mesaNet.session.boards)
+  // tamanho do arquivo como a mesa consegue ler (0 = não tem)
+  const size = (p: Page, id: string) => p.evaluate(id => (globalThis as unknown as { __mesaNet: { getFile: (id: string) => Promise<number> } }).__mesaNet.getFile(id).catch(() => 0), id)
+  const create = async (p: Page, system: string) => {
+    await p.fill('.field input', 'Mestre')
+    await p.locator('.system-opt', { hasText: system }).click()
+    await p.click('text=Criar mesa nova')
+    await p.waitForSelector('.board-export', { timeout: 15000 })
+  }
+  const importIn = (p: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) => p.locator('input[accept=".mesa"]').setInputFiles(file)
+
+  // computador 1: mapa de imagem, retrato e o mesmo .glb duas vezes
+  const H = await openDirect(browser), host = H.page
+  await create(host, 'Livre')
+  await host.locator('input[type=file][accept="image/*"]').first().setInputFiles(path.join(FIXTURES, 'retrato.png'))
+  await until(async () => (await boards(host))[0].map.kind === 'image')
+  for (const n of [1, 2]) {
+    await host.locator('input[type=file][accept=".glb"]').last().setInputFiles(path.join(FIXTURES, 'teste_asset.glb'))
+    await until(async () => (await boards(host))[0].assets.filter(a => a.kind === 'glb').length === n)
+  }
+  await openToken(host, 'Aria')
+  await host.locator('.panel.right input[type=file]').setInputFiles(path.join(FIXTURES, 'retrato.png'))
+  await until(async () => !!(await boards(host))[0].tokens.find(t => t.name === 'Aria')!.img)
+  await host.keyboard.press('Escape')
+
+  const download = async (name: string, players: boolean) => {
+    await host.locator('.board-export').click()
+    const box = host.locator('.board-with input')
+    if (players) check('a caixinha dos personagens vem marcada', await box.isChecked())
+    else await box.uncheck()
+    if (players) await host.screenshot({ path: path.join(OUT, 'mesa_exportar.png') })
+    const [d] = await Promise.all([host.waitForEvent('download'), host.locator('.board-download').click()])
+    check('baixa com o nome da mesa', d.suggestedFilename() === 'Mesa 1.mesa', d.suggestedFilename())
+    const to = path.join(OUT, name)
+    await d.saveAs(to)
+    return to
+  }
+  const full = await download('completa.mesa', true)
+  const bare = await download('sem_personagens.mesa', false)
+  const from = (await boards(host))[0], glb = from.assets.find(a => a.kind === 'glb')!.src!.id
+  const used = [from.map.src!.id, glb, from.tokens.find(t => t.name === 'Aria')!.img!]
+  const sizes = await Promise.all(used.map(id => size(host, id)))
+  const bytes = readFileSync(full)
+  check('o .glb usado duas vezes entra uma vez só', bytes.length < sizes.reduce((a, b) => a + b, 0) + 20_000, `${bytes.length} e ${sizes}`)
+  await H.ctx.close() // o computador 1 sai: nada pode vir dele
+
+  // computador 2, sem nenhum arquivo guardado
+  const C = await openDirect(browser), other = C.page
+  await create(other, 'Livre')
+  await importIn(other, { name: 'x.mesa', mimeType: '', buffer: bytes.subarray(0, bytes.length - 50) })
+  check('arquivo cortado é recusado com aviso', await until(async () => (await textOf(other.locator('.toast'))).includes('incompleto')) && (await boards(other)).length === 1)
+  await importIn(other, full)
+  check('a mesa entra como a segunda, escondida, e o mestre vai pra ela', await until(async () => (await boards(other)).length === 2 && (await other.locator('.board-tabs').getAttribute('data-current')) !== 'm1') && !(await boards(other))[1].open)
+  const got = (await boards(other))[1]
+  check('mapa, objetos e tokens vieram', got.map.src?.id === used[0] && got.assets.filter(a => a.src?.id === glb).length === 2 && got.tokens.length === 6 && got.tokens.find(t => t.name === 'Aria')!.img === used[2])
+  check('os arquivos vieram inteiros', (await Promise.all(used.map(id => size(other, id)))).join() === sizes.join() && sizes.every(n => n > 0))
+  await importIn(other, bare)
+  check('sem personagens: só os inimigos, e com 3 mesas o Importar some', await until(async () => (await boards(other)).length === 3 && (await other.locator('.board-import').count()) === 0) && (await boards(other))[2].tokens.length === 2)
+
+  // jogador entra: só vê quando o mestre libera, e o mapa chega nele
+  const code = await other.locator('.code-pill b').innerText()
+  const P = await openDirect(browser, '#' + code), ana = P.page
+  await joinAs(ana, 'Ana')
+  await ana.waitForSelector('.tag', { timeout: 20000 })
+  check('jogador não recebe a mesa importada escondida', (await boards(ana)).length === 1)
+  await other.locator('.board-tab[role=tab]').nth(1).click()
+  await other.locator('.board-open').click()
+  await ana.locator('.board-tab[role=tab]').nth(1).click()
+  check('liberada: o mapa importado chega no jogador', await until(async () => (await size(ana, used[0])) === sizes[0], 20_000))
+  await other.screenshot({ path: path.join(OUT, 'mesa_importada.png') })
+
+  // outro sistema de RPG
+  const D = await openDirect(browser)
+  await create(D.page, 'D&D')
+  await importIn(D.page, full)
+  check('sessão de outro sistema recusa e explica', await until(async () => (await textOf(D.page.locator('.toast'))).includes('não combinam')) && (await boards(D.page)).length === 1)
+  const errors = [...H.errors, ...C.errors, ...P.errors, ...D.errors]
+  check('mesa em arquivo: sem erros de JavaScript', !errors.length, errors.join('; '))
+  for (const c of [C.ctx, P.ctx, D.ctx]) await c.close()
 })

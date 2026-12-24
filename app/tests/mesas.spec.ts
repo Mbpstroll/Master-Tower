@@ -1,6 +1,7 @@
 // Testes das várias mesas na sessão (B-36): regras sem navegador e o que vai pros jogadores.
 import path from 'node:path'
 import { test, type Page } from '@playwright/test'
+import { BoardFileSchema, importAction, toBoardFile, type BoardFile } from '../src/table/boardFile'
 import { PLAIN } from '../src/table/openings'
 import { canDoSession } from '../src/table/permissions'
 import { applySession, boardView, defaultSession, MAX_BOARDS, normalizeSession, playerSession, sessionForPlayers } from '../src/table/session'
@@ -252,4 +253,32 @@ test('mesas: jogador entre as mesas liberadas (B-36)', async ({ browser }) => {
   check('mestre esconde: o jogador volta pra Mesa 1 e as abas somem', await until(async () => (await player.locator('.board-tabs').count()) === 0 && (await here(player)).includes('Thalos')))
   check('a ficha e o token continuam na mesa escondida, longe do jogador', (await board(host, m2))!.tokens.some(t => t.name === 'Aria') && !JSON.stringify((await sess(player)).boards).includes('Aria'))
   await ctx.close()
+})
+
+test('mesa em arquivo: o que entra e o que sai (B-37, sem navegador)', () => {
+  const ref = (c: string) => ({ id: c.repeat(64), enc: 'raw' as const })
+  const s = run(defaultSession(),
+    { type: 'setMap', map: { kind: 'image', src: ref('a'), name: 'mapa.jpg', scale: 1, px: { w: 200, h: 100 }, cols: 40 } },
+    { type: 'patchToken', id: 't1', patch: { img: 'b'.repeat(64) } },
+    { type: 'addAsset', id: 'g1', kind: 'glb', name: 'Dragão', src: ref('c') }, { type: 'addAsset', id: 'g2', kind: 'glb', name: 'Dragão', src: ref('c') },
+    { type: 'addWalls', walls: [{ d: 'x', x: 0, z: 0, len: 2, y: 0, h: 1.6, color: '#8c8276' }] },
+    { type: 'fogOn', on: true }, { type: 'fogArea', rect: { x: 0, z: 0, w: 2, l: 2 }, open: true },
+    { type: 'combat', c: { op: 'start', ids: ['t1', 't5'] } },
+    { type: 'sheet', tokenId: 't1', op: { op: 'text', field: 'alignment', value: 'Leal' } } as unknown as Action)
+  const file = toBoardFile(s, 'm1', true)!
+  const back = BoardFileSchema.safeParse(JSON.parse(JSON.stringify(file)))
+  check('o arquivo passa na conferência de quem importa', back.success)
+  check('sem os personagens: ficam os inimigos e nenhuma ficha', (f => f.board.tokens.length === 2 && f.board.tokens.every(t => t.kind === 'enemy') && same(f.sheets, {}))(toBoardFile(s, 'm1', false)!))
+
+  // na mesma sessão, duas vezes
+  const s2 = run(s, importAction(back.data as BoardFile, 'i1'), importAction(back.data as BoardFile, 'i2'))
+  const [m1, i1, i2] = s2.boards
+  check('entra como mesa nova, escondida e com o mesmo nome', s2.boards.length === 3 && !i1.open && i1.name === 'Mesa 1')
+  check('mapa, paredes e névoa iguais; combate fica de fora', same([i1.map, i1.walls, i1.fog], [m1.map, m1.walls, m1.fog]) && i1.combat === null && m1.combat !== null)
+  const all = s2.boards.flatMap(b => [...b.tokens, ...b.assets].map(t => t.id))
+  check('nenhum id repetido entre as mesas', new Set(all).size === all.length)
+  check('cada Aria com a própria ficha', [i1, i2].every(b => s2.sheets[b.tokens.find(t => t.name === 'Aria')!.id]?.alignment === 'Leal') && Object.keys(s2.sheets).length === 3)
+  check('a sessão continua num formato que o jogador aceita', parseSession(JSON.parse(JSON.stringify(playerSession(s2)))) !== null)
+  check('com 3 mesas não entra mais nenhuma', run(s2, importAction(file, 'i3')) === s2)
+  check('jogador não pode importar', !canDoSession('jogador', importAction(file, 'x'), s))
 })

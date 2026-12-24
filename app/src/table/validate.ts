@@ -196,7 +196,8 @@ export const TableStateSchema = z.object({
 
 // sessão com várias mesas (B-36): o que é da sessão + até 3 mesas, cada uma com o formato de mesa acima
 const sessionMask = Object.fromEntries(SESSION_KEYS.map(k => [k, true])) as { [K in (typeof SESSION_KEYS)[number]]: true }
-const BoardSchema = TableStateSchema.omit(sessionMask).extend({ id: Id, name: Str(MAX_BOARD_NAME), open: z.boolean() })
+export const BoardPartSchema = TableStateSchema.omit(sessionMask)
+const BoardSchema = BoardPartSchema.extend({ id: Id, name: Str(MAX_BOARD_NAME), open: z.boolean() })
 export const SessionStateSchema = TableStateSchema.pick(sessionMask).extend({
   boards: z.array(BoardSchema).min(1).max(MAX_BOARDS).refine(l => new Set(l.map(b => b.id)).size === l.length),
 })

@@ -50,7 +50,8 @@ app/
       library/           biblioteca do mestre (B-62/B-33): seção "Biblioteca" (LibraryPanel) e useLibrary (salvar pelo
                          painel do token, colocar na mesa). Regras em src/library/
       boards/            várias mesas (B-36): abas no alto à direita (BoardTabs) e useBoards (vira ação e troca a mesa onde
-                         estou; "Trocar de mesa" do painel do token). As regras ficam em table/session.ts
+                         estou; "Trocar de mesa" do painel do token). As regras ficam em table/session.ts. Exportar e
+                         importar mesa em arquivo (B-37): useBoardFile, table/boardFile.ts (o que entra) e assets/boardPack.ts (o .mesa)
       tools/             barra de ferramentas (Toolbar, tools.tsx: ferramenta nova entra aqui), ToolDock (a barra e o
                          painel de opções da ferramenta ativa), opções do desenho e da área (ToolOptions), useStageInput (mouse na mesa, repassa o clique pra ferramenta ativa) e useCellRect
                          (arrasto de retângulo na grade, usado pelo chão e pela névoa)

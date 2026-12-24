@@ -41,6 +41,7 @@ import SfxPanel from '../../features/sfx/SfxPanel'
 import { useSfx } from '../../features/sfx/useSfx'
 import BoardTabs from '../../features/boards/BoardTabs'
 import { useBoards } from '../../features/boards/useBoards'
+import { useBoardFile } from '../../features/boards/useBoardFile'
 import LibraryPanel from '../../features/library/LibraryPanel'
 import { useLibrary } from '../../features/library/useLibrary'
 import { sfx } from '../../features/sfx/player'
@@ -249,6 +250,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     catch (e) { sfx('ui.error'); say(e instanceof Error && e.message && !errCode(e) ? e.message : errCode(e) === 'too_large' ? 'Arquivo grande demais (máximo 20 MB).' : 'Não consegui enviar o arquivo. Tente de novo.'); return null }
     finally { setBusy(null) }
   }
+  const boardFile = useBoardFile({ rt, session, upload, say, pick: boards.pick }) // exportar e importar mesa (B-37)
   const glbOk = (f: File) => /\.glb$/i.test(f.name) || (sfx('ui.error'), say('Use um arquivo .glb (arquivo único).'), false)
 
   const onMapGlb = useStable(async (f: File) => {
@@ -337,7 +339,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         say={say} />
 
       <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} onPick={boards.pick}
-        onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove} />
+        onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
+        busy={!!busy} onExport={boardFile.exportBoard} onImport={boardFile.importBoard} />
 
       <MapProgress map={state.map} />
 

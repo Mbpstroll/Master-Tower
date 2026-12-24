@@ -91,7 +91,8 @@ function applyBoardAction(s: SessionState, a: BoardAction): SessionState {
     case 'addBoard': {
       const name = cleanName(a.name) || `Mesa ${s.boards.length + 1}`
       if (s.boards.length >= MAX_BOARDS || s.boards.some(it => it.id === a.id)) return s
-      return { ...s, boards: [...s.boards, emptyBoard(a.id, name, false)] } // nasce escondida: é a mesa preparada
+      const board = a.board ? { id: a.id, name, open: false, ...boardPart(a.board) } : emptyBoard(a.id, name, false)
+      return { ...s, sheets: { ...s.sheets, ...a.sheets }, boards: [...s.boards, board] } // nasce escondida: é a mesa preparada
     }
     case 'renameBoard': {
       const name = cleanName(a.name)
