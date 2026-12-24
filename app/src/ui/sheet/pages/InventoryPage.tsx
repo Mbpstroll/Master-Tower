@@ -22,7 +22,8 @@ export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
   // descrições abertas no modo lista (começam todas recolhidas)
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (id: string) => setOpen(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const isList = view !== 'grid'
+  const onlyList = sys.id === 'dnd5e' // no D&D a lista é o único modo (Miguel, 24/12)
+  const isList = onlyList || view !== 'grid'
   const lockedCoins = isLockedList(sys, 'coins')
   const setItem = (id: string, patch: Partial<Omit<SheetItem, 'id'>>) => op({ op: 'patch', list: 'items', id, patch })
   return (
@@ -45,7 +46,7 @@ export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
       </Section>
 
       <Section title="Itens" count={sheet.items.length} max={MAX_ITEMS.items} onAdd={() => add('items')} addLabel="Item"
-        tools={
+        tools={onlyList ? undefined :
           <div className="sheet-seg" role="radiogroup" aria-label="Mostrar itens em">
             {VIEWS.map(v => <button key={v.id} role="radio" aria-checked={view === v.id} className={view === v.id ? 'on' : ''} onClick={() => pickView(v.id)}>{v.label}</button>)}
           </div>

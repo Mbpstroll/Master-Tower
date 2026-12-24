@@ -111,6 +111,11 @@
 .dnd-pencil:hover { color: var(--ink); background: var(--field); }
 .dnd-pencil.on { color: var(--on-gold); background: var(--gold); }
 
+/* inventário: sem o contador, e o "+ Item" em destaque */
+.dnd .inventory .sheet-count { display: none; }
+.dnd .inventory .sheet-add { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
+.dnd .inventory .sheet-add:hover { filter: brightness(1.08); }
+
 /* aba História */
 .dnd-story > .dnd-look { flex: 1 1 260px; align-content: start; }
 .dnd-story > .dnd-col { flex: 2 1 460px; gap: 14px; }
