@@ -32,6 +32,7 @@
 .dnd .sheet-input { background: var(--field); border-color: var(--hair); }
 .dnd .sheet-input:hover { border-color: var(--line); }
 .dnd .sheet-input:focus, .dnd input:focus-visible { background: var(--field); border-color: var(--gold); outline: none; }
+.dnd option { background: var(--card); color: var(--ink); } /* cor cheia: a lista aberta é do navegador e não enxerga o fundo da ficha */
 .dnd .sheet-input::placeholder { color: var(--dim); }
 .dnd .sheet-input.plain { font: inherit; color: inherit; background: none; border-color: transparent; border-radius: 4px; padding: 0 4px; min-height: 0; }
 .dnd .sheet-input.plain:hover { border-color: var(--hair); }
