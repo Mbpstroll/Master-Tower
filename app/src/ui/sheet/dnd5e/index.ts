@@ -3,7 +3,7 @@ import Header from './Header'
 import MainPage from './MainPage'
 import SpellsPage from './SpellsPage'
 import HistoryPage from './HistoryPage'
-import InventoryPage from '../pages/InventoryPage'
+import InventoryPage from './InventoryPage'
 import type { SheetSkin } from '../types'
 
 export const dndSkin: SheetSkin = {

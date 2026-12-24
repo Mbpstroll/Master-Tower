@@ -22,6 +22,7 @@ export const LEN = {
   langs: 500,
   story: 2000,
   allies: 1000,
+  treasure: 500,
   spell: 300, // a mesa inteira é reenviada de tempo em tempo, e são até 60 magias por ficha
 } as const
 

@@ -52,9 +52,9 @@ test('D&D: contas da ficha (sem navegador)', () => {
   const back = parseState(JSON.parse(JSON.stringify(table)))
   check('mesa com ficha antiga e nova passa na conferência inteira', JSON.stringify(back?.sheets.t2.dnd) === JSON.stringify(s.dnd) && back?.sheets.t1.dnd === undefined)
   // ficha do D&D salva antes da aba História: os campos novos entram em branco, o resto fica
-  const { story: _s, age: _a, spells: _p, slots: _l, used: _u, castAttr: _c, ...before } = s.dnd!
+  const { story: _s, age: _a, spells: _p, treasure: _t, slots: _l, used: _u, castAttr: _c, ...before } = s.dnd!
   const mid = parseState(JSON.parse(JSON.stringify({ ...table, sheets: { t1: { ...s, notes: 'guardada', dnd: before } } })))?.sheets.t1
-  check('ficha sem os campos da História abre sem perder nada', mid?.notes === 'guardada' && mid.dnd?.story === '' && mid.dnd.prof.furtividade === 2 && mid.dnd.spells.length === 0 && mid.dnd.castAttr === -1 && dndOf({ ...s, dnd: before as typeof s.dnd }).age === '')
+  check('ficha sem os campos da História abre sem perder nada', mid?.notes === 'guardada' && mid.dnd?.story === '' && mid.dnd.treasure === '' && mid.dnd.prof.furtividade === 2 && mid.dnd.spells.length === 0 && mid.dnd.castAttr === -1 && dndOf({ ...s, dnd: before as typeof s.dnd }).age === '')
   const plan = initiativePlan('dnd5e', { ...s, dnd: { ...s.dnd!, adj: { init: 3 } } })
   check('combate usa a mesma iniciativa da ficha', plan.kind === 'roll' && plan.bonus === 5)
 })
@@ -267,7 +267,6 @@ test('D&D: aba Ficha entre mestre e jogador', async ({ browser }) => {
   await player.screenshot({ path: path.join(OUT, 'dnd_claro.png') })
   await player.click('.sheet-tab:has-text("Inventário")')
   check('D&D: moedas PC a PL', (await player.locator('.coin').count()) === 5)
-  await player.screenshot({ path: path.join(OUT, 'dnd_inventario.png') })
   check('ficha salva na mesa', (await savedSheet(host, 't1') as unknown as Sheet).dnd?.race === 'Alta elfa')
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
@@ -300,6 +299,62 @@ test('D&D: aba História, com o retrato trocado pelos dois lados', async ({ brow
   await player.setViewportSize({ width: 390, height: 800 })
   check('celular: cabe sem rolar pro lado', await player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   await player.screenshot({ path: path.join(OUT, 'dnd_historia_celular.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('D&D: aba Inventário entre mestre e jogador, e alvos do celular', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
+  await openSheet(player, 'Aria'); await openSheet(host, 'Aria')
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("Inventário")')
+  check('moedas com sigla e nome', (await player.locator('.coin').evaluateAll(els => els.map(e => e.querySelector('b')!.textContent + e.querySelector('span')!.textContent).join())) === 'PCCobre,PPPrata,PEElectro,POOuro,PLPlatina')
+  await typeInto(player, '[aria-label="Ouro"]', '126')
+  await typeInto(player, '[aria-label="Tesouro"]', 'Broche de prata com um selo estranho.')
+  check('mestre vê o ouro e o tesouro', await until(async () => (await host.locator('[aria-label="Ouro"]').inputValue()) === '126' && (await host.locator('[aria-label="Tesouro"]').inputValue()).startsWith('Broche')))
+
+  for (const [i, name] of ['Grimório', 'Corda', 'Poção'].entries()) {
+    await player.click('.dnd-add-item')
+    await until(async () => (await player.locator('.sheet-item').count()) === i + 1)
+    await player.locator('.sheet-item[data-name="Novo item"] [aria-label="Nome do item"]').fill(name)
+    await player.locator(`.sheet-item [aria-label="Nome do item"]`).first().blur()
+    await until(async () => (await player.locator(`.sheet-item[data-name="${name}"]`).count()) === 1)
+  }
+  await player.click('[aria-label="Abrir descrição de Poção"]')
+  await typeInto(player, '[aria-label="Descrição de Poção"]', 'Recupera 2d4+2 de vida.')
+  const order = (p: typeof host) => p.locator('.sheet-item').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join())
+  check('itens chegam no mestre na ordem', await until(async () => (await order(host)) === 'Grimório,Corda,Poção' || (await order(host)) === 'Grimório,Poção,Corda'), await order(host))
+  const before = await order(host)
+  const from = (await player.locator('.sheet-item[data-name="Corda"] .sheet-handle').boundingBox())!, to = (await player.locator('.sheet-item[data-name="Grimório"]').boundingBox())!
+  await player.mouse.move(from.x + 5, from.y + 10); await player.mouse.down(); await player.mouse.move(to.x + 12, to.y + 4, { steps: 10 }); await player.mouse.up()
+  check('arrastar muda a ordem pros dois', await until(async () => (await order(host)) !== before && (await order(host)) === (await order(player)) && (await savedSheet(host, 't1')).items?.[0]?.name === 'Corda'), await order(host))
+  await player.screenshot({ path: path.join(OUT, 'dnd_inventario.png') })
+  await player.click('.sheet-theme'); await player.screenshot({ path: path.join(OUT, 'dnd_inventario_claro.png') })
+
+  // ---- celular: alvos do dedo ----
+  const rowDesk = (await host.locator('.sheet-tab:has-text("Ficha")').click(), await host.locator('.dnd-skills .dnd-row').first().boundingBox())!.height
+  await player.setViewportSize({ width: 390, height: 800 })
+  const fits = () => player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1)
+  check('inventário cabe no celular', await fits())
+  await player.screenshot({ path: path.join(OUT, 'dnd_inventario_celular.png') })
+  await player.locator('.dnd-items').scrollIntoViewIfNeeded()
+  await player.screenshot({ path: path.join(OUT, 'dnd_itens_celular.png') })
+  await player.click('.sheet-tab:has-text("Magias")')
+  check('magias cabem no celular', await fits())
+  await player.screenshot({ path: path.join(OUT, 'dnd_magias_celular.png') })
+  await player.click('.sheet-tab:has-text("Ficha")')
+  // área que responde ao toque de cada bolinha: anda do centro pra cima e pra baixo até sair dela
+  const reach = (sel: string) => player.locator(sel).first().evaluate(el => {
+    el.scrollIntoView({ block: 'center' })
+    const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2
+    const span = (dy: number) => { let n = 0; while (n < 60 && el.contains(document.elementFromPoint(x, y + dy * n))) n++; return n - 1 }
+    return span(-1) + span(1) + 1
+  })
+  const sizes = { bolinha: await reach('.dnd-skills .dnd-dot'), linha: await reach('.dnd-skills .dnd-row-roll'), morte: await reach('.dnd-death .dnd-dot'), lapis: await reach('.dnd-skills .dnd-pencil') }
+  check('celular: perícia, bolinha e lápis com 35 px ou mais de toque', Object.values(sizes).every(n => n >= 35), JSON.stringify(sizes))
+  check('desktop continua com a linha de 25 px', rowDesk === 25, String(rowDesk))
+  check('ficha cabe no celular', await fits())
+  await player.locator('.dnd-skills').scrollIntoViewIfNeeded()
+  await player.screenshot({ path: path.join(OUT, 'dnd_ficha_celular.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

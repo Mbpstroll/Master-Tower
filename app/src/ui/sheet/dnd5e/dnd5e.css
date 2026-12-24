@@ -146,10 +146,21 @@
 .dnd-magic-foot { display: flex; justify-content: space-between; gap: 10px; }
 .dnd-magic-foot .dnd-add { width: auto; min-width: 160px; }
 
-/* inventário: sem o contador, e o "+ Item" em destaque */
-.dnd .inventory .sheet-count { display: none; }
-.dnd .inventory .sheet-add { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
-.dnd .inventory .sheet-add:hover { filter: brightness(1.08); }
+/* aba Inventário */
+.dnd-inv { align-items: stretch; }
+.dnd-inv > .dnd-col { flex: 1 1 210px; grid-template-rows: auto 1fr; }
+.dnd-inv > .dnd-items { flex: 3 1 480px; }
+.dnd-items > .dnd-in, .dnd-treasure > .dnd-in { display: flex; flex-direction: column; gap: 10px; }
+.dnd-items .dnd-label, .dnd-treasure .dnd-label { margin-top: auto; }
+.dnd .dnd-add-item { align-self: flex-end; background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
+.dnd .dnd-add-item:hover:not(:disabled) { filter: brightness(1.08); }
+.dnd-coins { gap: 8px; }
+.dnd-coins .dnd-label { margin: 2px 0 0; }
+.dnd-coins .coin { display: flex; align-items: center; }
+.dnd-coins .coin > b { position: relative; z-index: 1; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line); outline: 1px solid var(--hair); outline-offset: -5px; background: var(--page); }
+.dnd-coins .dnd-cut { --c: 8px; flex: 1; margin-left: -12px; }
+.dnd-coin-in { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 10px 4px 20px; color: var(--dim); }
+.dnd .dnd-coin-in .sheet-input { flex: 1; font-size: 19px; font-weight: 700; color: var(--ink); text-align: right; }
 
 /* aba História */
 .dnd-story > .dnd-look { flex: 1 1 260px; align-content: start; }
@@ -218,5 +229,24 @@
   .sheet-theme span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .dnd .sheet-tab { padding-inline: 10px; }
   .sheet-bar { padding-inline: 8px; }
+}
+/* celular e telas de toque: alvos perto de 40 px. A bolinha cresce pouco; quem cresce é a área em volta dela */
+@media (max-width: 760px), (pointer: coarse) {
+  .dnd-row { height: 40px; gap: 14px; padding-left: 8px; }
+  .dnd-dot { position: relative; width: 22px; height: 22px; }
+  .dnd-dot::after { content: ''; position: absolute; inset: -10px -8px; }
+  .dnd-dot.d1 { background: radial-gradient(circle, var(--ink) 0 5.5px, transparent 6px); }
+  .dnd-dots { gap: 14px; }
+  .dnd-death .dnd-in { gap: 14px; padding-block: 16px 10px; }
+  .dnd-oval { height: 40px; }
+  .dnd-pencil { width: 36px; height: 36px; right: 2px; bottom: 2px; }
+  .dnd-box .dnd-pencil { top: 2px; right: 2px; }
+  .dnd-line { min-height: 44px; }
+  .dnd-slot { padding: 11px 4px; }
+  .dnd-spell-row { min-height: 40px; gap: 14px; }
+  .dnd-spell-row .dnd-value, .dnd-feature .dnd-value, .dnd-add, .dnd .dnd-add-item, .dnd-death .dnd-in > .dnd-roll { min-height: 40px; }
+  .dnd-spell-row .dnd-value, .dnd-feature .dnd-value { min-width: 40px; }
+  .dnd-feature { align-items: center; }
+  .dnd .sheet-expand, .dnd .sheet-remove { min-width: 36px; min-height: 36px; }
 }
 @media (max-width: 760px) { .sheet-hero-top, .sheet-bar { cursor: default; touch-action: auto; } }

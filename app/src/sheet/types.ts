@@ -54,6 +54,7 @@ export interface DndSheet {
   hair: string
   story: string
   allies: string
+  treasure: string
   inspiration: boolean
   hitDie: 6 | 8 | 10 | 12
   deathOk: number // testes contra a morte, 0 a 3

@@ -44,7 +44,7 @@ export const nextLevelXp = (level: number): number | null => XP[Math.max(1, leve
 const BLANK: DndSheet = {
   className: '', race: '', background: '', speed: '9 m',
   traits: '', ideals: '', bonds: '', flaws: '', langs: '',
-  age: '', height: '', weight: '', eyes: '', skin: '', hair: '', story: '', allies: '',
+  age: '', height: '', weight: '', eyes: '', skin: '', hair: '', story: '', allies: '', treasure: '',
   inspiration: false, hitDie: 8, deathOk: 0, deathFail: 0, temp: 0, tempMax: 0, prof: {}, adj: {},
   castAttr: -1, slots: {}, used: {}, spells: [],
 }
