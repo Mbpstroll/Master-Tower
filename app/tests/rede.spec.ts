@@ -388,7 +388,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   await host.click('text=Retomar mesa')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   check('jogador reconecta sozinho, sem recarregar', await until(async () => (await pill.count()) === 0, 15000))
-  check('os dois se veem na lista de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 8000),
+  check('os dois se veem na lista de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 20_000),
     `mestre ${await people(host)}, jogador ${await people(player)}`)
   // mexer token depois de voltar: o do jogador chega no mestre e o do mestre chega no jogador
   const h0 = await tagPos(host, 'Aria')
@@ -400,18 +400,18 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   check('mesma versão da mesa nos dois', await until(async () => (await host.locator('.ver').innerText()) === (await player.locator('.ver').innerText())))
 
   // 2) mestre fica fora mais tempo que o limite (encurtado no teste): aparece "Reconectar"
-  await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 5000 })
+  await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 12_000 })
   await host.click('text=Sair da mesa')
   const btn = player.locator('button.reconnect')
   check('sem "Reconectar" enquanto ainda tenta', await until(async () => (await pill.count()) === 1) && (await btn.count()) === 0)
-  check('depois do limite, desiste e mostra "Reconectar"', await until(async () => (await btn.count()) === 1, 15000))
+  check('depois do limite, desiste e mostra "Reconectar"', await until(async () => (await btn.count()) === 1, 40_000))
   check('e para de dizer que está tentando', !(await pill.innerText()).includes('tentando'), await pill.innerText())
   await player.screenshot({ path: path.join(OUT, 'reconectar.png') })
   await host.click('text=Retomar mesa')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   await host.waitForTimeout(1500) // fixa de propósito: prova que o jogador NÃO volta sem clicar
   check('sem clicar, continua desconectado', (await btn.count()) === 1)
-  // o limite volta ao normal: com 5 s cabem só duas tentativas, pouco pra máquina lenta (B-52)
+  // o limite volta ao normal: com 12 s cabem poucas tentativas, pouco pra máquina lenta (B-52)
   await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 0 })
   await btn.click({ timeout: 8000 })
   check('"Reconectar" traz o jogador de volta', await until(async () => (await pill.count()) === 0 && (await btn.count()) === 0, 15000))
@@ -722,6 +722,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await bia.waitForSelector('.tag', { timeout: 20000 })
   await ana.locator('.board-tab[role=tab]').first().click()
   await until(async () => (await ana.locator('.tag').count()) > 0)
+  await steady(ana, 'Kira') // acabou de trocar de mesa: espera o token parar no lugar dele
   const [x, y] = await tagPos(ana, 'Kira')
   await ana.mouse.click(x + 52, y + 100)
   await ana.locator('.panel.right input[type=file]').setInputFiles(await picture(ana, 400, 500, 'kira.jpg'))
