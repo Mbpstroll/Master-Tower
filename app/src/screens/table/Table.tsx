@@ -11,7 +11,6 @@ import TopBar from '../../ui/TopBar'
 import { useDrawTools } from '../../features/draw/useDrawTools'
 import { useDice3d } from '../../features/dice/useDice3d'
 import Dice3d from '../../features/dice/Dice3d'
-import ToolHint from '../../features/tools/ToolHint'
 import ToolDock from '../../features/tools/ToolDock'
 import { useDoors } from '../../features/build/useDoors'
 import { useWallView } from '../../features/build/useWallView'
@@ -384,7 +383,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
 
       <Dice3d dice={dice} />
-      <ToolHint tool={tool} isHost={isHost} buildMode={build.mode} erase={build.erase} fogMode={fogTool.mode} />
 
       {busy && <div className="toast info" role="status">{busy}</div>}
       {!busy && (toast || session.saveErr) && <div className="toast" role="status">{toast || session.saveErr}</div>}

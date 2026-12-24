@@ -49,7 +49,7 @@ test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }
   await player.mouse.click(x + 52, y + 100)
   await player.waitForTimeout(400) // fixa de propósito: prova que o painel NÃO abre
   check('em Mover o clique no token não abre o painel', (await panel.count()) === 0)
-  check('dica do rodapé fala do Mover', (await player.locator('.hint').innerText()).startsWith('Mover'))
+  check('sem barra de dicas no rodapé', (await player.locator('footer').count()) === 0)
   await player.screenshot({ path: path.join(OUT, 'ferramenta_mover.png') })
 
   // Ctrl+V é colar, não troca ferramenta; V sozinho volta pra Selecionar

@@ -50,7 +50,6 @@
 
 /* com o chat aberto, o painel do token abre à esquerda dele */
 .app.chat-open .panel.right { right: 328px; }
-@media (max-width: 1180px) { .hint { display: none; } }
 @media (max-width: 760px) {
   .panel.chat { left: 12px; right: 12px; width: auto; top: auto; height: 55%; bottom: 12px; }
   .app.chat-open .panel.right { right: 12px; }

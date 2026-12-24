@@ -52,7 +52,7 @@ app/
       boards/            várias mesas (B-36): abas no alto à direita (BoardTabs) e useBoards (vira ação e troca a mesa onde
                          estou; "Trocar de mesa" do painel do token). As regras ficam em table/session.ts
       tools/             barra de ferramentas (Toolbar, tools.tsx: ferramenta nova entra aqui), ToolDock (a barra e o
-                         painel de opções da ferramenta ativa), opções do desenho e da área (ToolOptions), dica do rodapé (ToolHint), useStageInput (mouse na mesa, repassa o clique pra ferramenta ativa) e useCellRect
+                         painel de opções da ferramenta ativa), opções do desenho e da área (ToolOptions), useStageInput (mouse na mesa, repassa o clique pra ferramenta ativa) e useCellRect
                          (arrasto de retângulo na grade, usado pelo chão e pela névoa)
       ruler/             régua, ping e "Olhem pra cá" (useRulerPing)
       draw/              desenho e área de efeito (useDrawTools)
