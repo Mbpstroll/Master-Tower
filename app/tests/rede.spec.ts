@@ -267,7 +267,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   await host.keyboard.press('Escape')
   await zeroNet(host)
   await openSheet(player, 'Bram') // a Aria fica atrás dos tokens novos nesta altura
-  await player.click('.sheet-tab:has-text("Anotações")')
+  await player.click('.sheet-tab:has-text("História")')
   const long = 'Diário da campanha. '.repeat(200)
   await player.locator('[aria-label="Anotações"]').fill(long)
   await player.locator('[aria-label="Anotações"]').blur()

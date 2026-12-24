@@ -59,6 +59,7 @@ const PatchOp = z.discriminatedUnion('list', [
 const DndPatchSchema = patchOf({
   className: name, race: name, background: name, speed: maybe(text(LEN.name)),
   traits: maybe(text(LEN.desc)), ideals: maybe(text(LEN.desc)), bonds: maybe(text(LEN.desc)), flaws: maybe(text(LEN.desc)), langs: maybe(text(LEN.langs)),
+  age: name, height: name, weight: name, eyes: name, skin: name, hair: name, story: maybe(text(LEN.story)), allies: maybe(text(LEN.allies)),
   inspiration: maybe(z.boolean()), hitDie: maybe(z.literal(HIT_DICE)),
   deathOk: maybe(int(0, 3)), deathFail: maybe(int(0, 3)), temp: maybe(int(0, 9999)),
   prof: maybe(z.partialRecord(z.enum(PROF_IDS), int(0, 2))), adj: maybe(z.partialRecord(z.enum(ADJ_IDS), int(-99, 99))),
@@ -77,6 +78,7 @@ export const SheetOpSchema: z.ZodType<SheetOp, unknown> = z.union([
 // ---- ficha inteira (vem dentro do estado completo que o mestre manda: B-40) ----
 // Só confere o formato; os limites de tamanho seguram uma ficha absurda.
 const S = (max: number) => z.string().max(max)
+const later = (max: number) => S(max).default('') // campo que ficha salva antes dele não tem
 const N = z.number()
 const SId = z.string().min(1).max(64)
 const many = <T extends z.ZodType>(item: T, max: number) => z.array(item).max(max)
@@ -95,6 +97,8 @@ export const FullSheetSchema = z.object({
   dnd: z.object({
     className: S(LEN.name), race: S(LEN.name), background: S(LEN.name), speed: S(LEN.name),
     traits: S(LEN.desc), ideals: S(LEN.desc), bonds: S(LEN.desc), flaws: S(LEN.desc), langs: S(LEN.langs),
+    age: later(LEN.name), height: later(LEN.name), weight: later(LEN.name), eyes: later(LEN.name), skin: later(LEN.name), hair: later(LEN.name),
+    story: later(LEN.story), allies: later(LEN.allies),
     inspiration: z.boolean(), hitDie: z.literal(HIT_DICE), deathOk: N, deathFail: N, temp: N, tempMax: N,
     prof: z.partialRecord(z.enum(PROF_IDS), N), adj: z.partialRecord(z.enum(ADJ_IDS), N),
   }).optional(),

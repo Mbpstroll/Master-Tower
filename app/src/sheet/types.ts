@@ -46,6 +46,14 @@ export interface DndSheet {
   bonds: string
   flaws: string
   langs: string // idiomas e outras proficiências
+  age: string
+  height: string
+  weight: string
+  eyes: string
+  skin: string
+  hair: string
+  story: string
+  allies: string
   inspiration: boolean
   hitDie: 6 | 8 | 10 | 12
   deathOk: number // testes contra a morte, 0 a 3

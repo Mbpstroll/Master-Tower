@@ -1,15 +1,12 @@
 // Topo da ficha do D&D: retrato, placa do nome com o goblin e os dados do personagem.
-import type { ReactNode } from 'react'
 import TextField from '../fields/TextField'
 import NumField from '../fields/NumField'
 import Goblin from './Goblin'
-import { Frame } from './parts'
+import { Frame, Info } from './parts'
 import { useFileUrl } from '../../../assets/src'
 import { LEN } from '../../../sheet/limits'
 import { dndOf, nextLevelXp } from '../../../sheet/dnd'
 import type { PageProps } from '../types'
-
-const Info = ({ label, children }: { label: string; children: ReactNode }) => <div className="dnd-info"><div>{children}</div><span aria-hidden="true">{label}</span></div>
 
 export default function Header({ token, sheet, sys, op, patchToken }: PageProps) {
   const img = useFileUrl(token.img).url

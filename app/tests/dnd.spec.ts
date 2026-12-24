@@ -1,7 +1,7 @@
 // Ficha do D&D 5e (B-71): contas, o que chega dos jogadores, e a aba "Ficha" entre mestre e jogador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, dragToken, openPair, openSheet, OUT, readResult, results, savedSheet, savedState, tagText, typeInto, until } from './helpers'
+import { check, dragToken, FIXTURES, openPair, openSheet, OUT, readResult, results, savedSheet, savedState, tagText, typeInto, until } from './helpers'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
 import { cleanAction, parseState } from '../src/table/validate'
@@ -51,6 +51,10 @@ test('D&D: contas da ficha (sem navegador)', () => {
   const table = { ...defaultState('dnd5e'), sheets: { t1: old, t2: s } }
   const back = parseState(JSON.parse(JSON.stringify(table)))
   check('mesa com ficha antiga e nova passa na conferência inteira', JSON.stringify(back?.sheets.t2.dnd) === JSON.stringify(s.dnd) && back?.sheets.t1.dnd === undefined)
+  // ficha do D&D salva antes da aba História: os campos novos entram em branco, o resto fica
+  const { story: _s, age: _a, ...before } = s.dnd!
+  const mid = parseState(JSON.parse(JSON.stringify({ ...table, sheets: { t1: { ...s, notes: 'guardada', dnd: before } } })))?.sheets.t1
+  check('ficha sem os campos da História abre sem perder nada', mid?.notes === 'guardada' && mid.dnd?.story === '' && mid.dnd.prof.furtividade === 2 && dndOf({ ...s, dnd: before as typeof s.dnd }).age === '')
   const plan = initiativePlan('dnd5e', { ...s, dnd: { ...s.dnd!, adj: { init: 3 } } })
   check('combate usa a mesma iniciativa da ficha', plan.kind === 'roll' && plan.bonus === 5)
 })
@@ -77,7 +81,7 @@ test('D&D: aba Ficha entre mestre e jogador', async ({ browser }) => {
   check('sem mana nas etiquetas', (await host.locator('.tag .bar.mp').count()) === 0 && (await host.locator('.tag .bar.hp').count()) === 6)
   await openSheet(player, 'Aria')
   check('sem mana no painel do token', (await player.locator('.panel.right [aria-label="Mana atual"]').count()) === 0)
-  check('três abas', (await player.locator('.sheet-tab').allInnerTexts()).join() === 'Ficha,Inventário,Anotações')
+  check('três abas', (await player.locator('.sheet-tab').allInnerTexts()).join() === 'Ficha,Inventário,História')
   const total = (pg: typeof host, id: string) => pg.locator(`.dnd-row[data-id="${id}"] .dnd-roll`).innerText()
 
   // ---- contas ----
@@ -151,6 +155,37 @@ test('D&D: aba Ficha entre mestre e jogador', async ({ browser }) => {
   check('D&D: moedas PC a PL', (await player.locator('.coin').count()) === 5)
   await player.screenshot({ path: path.join(OUT, 'dnd_inventario.png') })
   check('ficha salva na mesa', (await savedSheet(host, 't1') as unknown as Sheet).dnd?.race === 'Alta elfa')
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('D&D: aba História, com o retrato trocado pelos dois lados', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
+  await openSheet(player, 'Aria'); await openSheet(host, 'Aria')
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("História")')
+  const photo = (p: typeof host) => p.locator('.dnd-face.big img').evaluateAll(els => els.map(e => { const i = e as HTMLImageElement; return `${i.src} ${i.naturalWidth}x${i.naturalHeight}` })[0] ?? '')
+  check('sem retrato: mostra a inicial e "Colocar retrato"', (await player.locator('.dnd-face.big').innerText()) === 'A' && (await player.locator('.dnd-look .dnd-add').innerText()) === 'Colocar retrato')
+  const file = path.join(FIXTURES, 'retrato.png')
+  await player.locator('.dnd-look input[type=file]').setInputFiles(file)
+  check('jogador coloca pela ficha e o mestre vê grande e nítido', await until(async () => (await photo(host)).endsWith('512x672') && (await photo(player)).endsWith('512x672')), await photo(host))
+  const first = await photo(host)
+  await host.locator('.dnd-look input[type=file]').setInputFiles(file)
+  check('mestre troca e o jogador recebe', await until(async () => (await photo(player)).endsWith('512x672') && (await photo(player)) !== first))
+  check('é o mesmo retrato do topo da ficha', (await player.locator('.dnd-who img').getAttribute('src')) === (await player.locator('.dnd-face.big img').getAttribute('src')))
+
+  const fields: [string, string][] = [['Idade', '127 anos'], ['Altura', '1,68 m'], ['Peso', '54 kg'], ['Olhos', 'Cinza'], ['Pele', 'Parda'], ['Cabelos', 'Ruivos'], ['Título ou descrição curta', 'A copista da torre'],
+    ['História do personagem', 'Cresceu entre as estantes da Torre de Salgueiro.'], ['Aliados e organizações', 'Círculo do Salgueiro'], ['Anotações', 'O ferreiro mentiu sobre a chave.']]
+  for (const [label, text] of fields) { await player.locator(`.dnd-story [aria-label="${label}"]`).fill(text); await player.locator(`.dnd-story [aria-label="${label}"]`).blur() }
+  check('mestre vê todos os campos', await until(async () => {
+    for (const [label, text] of fields) if ((await host.locator(`.dnd-story [aria-label="${label}"]`).inputValue()) !== text) return false
+    return true
+  }))
+  await player.screenshot({ path: path.join(OUT, 'dnd_historia.png') })
+  await player.click('.sheet-theme')
+  await player.screenshot({ path: path.join(OUT, 'dnd_historia_claro.png') })
+  await player.setViewportSize({ width: 390, height: 800 })
+  check('celular: cabe sem rolar pro lado', await player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await player.screenshot({ path: path.join(OUT, 'dnd_historia_celular.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

@@ -41,11 +41,12 @@ export const nextLevelXp = (level: number): number | null => XP[Math.max(1, leve
 const BLANK: DndSheet = {
   className: '', race: '', background: '', speed: '9 m',
   traits: '', ideals: '', bonds: '', flaws: '', langs: '',
+  age: '', height: '', weight: '', eyes: '', skin: '', hair: '', story: '', allies: '',
   inspiration: false, hitDie: 8, deathOk: 0, deathFail: 0, temp: 0, tempMax: 0, prof: {}, adj: {},
 }
 // parte do D&D de uma ficha. Ficha de antes desta parte existir: em branco, com o deslocamento que estava nos números.
 export function dndOf(sheet: Sheet): DndSheet {
-  if (sheet.dnd) return sheet.dnd
+  if (sheet.dnd) return { ...BLANK, ...sheet.dnd } // campo criado depois da ficha: em branco
   const old = sheet.nums.find(n => n.name === 'Deslocamento')
   return old ? { ...BLANK, speed: `${old.value} m` } : BLANK
 }

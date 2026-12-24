@@ -20,6 +20,8 @@ export const LEN = {
   skillDesc: 500,
   notes: 4000,
   langs: 500,
+  story: 2000,
+  allies: 1000,
 } as const
 
 export const NUM = { min: -9999, max: 99999 } as const

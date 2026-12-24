@@ -12,6 +12,8 @@ export interface PageProps {
   sys: SystemDef
   op: (o: SheetOp) => void // manda uma mudança da ficha (vira ação 'sheet' da mesa)
   add: (list: ListKey) => string // item novo no fim da lista; devolve o id dele
+  onPortrait?: (f: File) => void // envia e troca o retrato do token; sem isso, a pessoa não pode enviar arquivo
+  busy: boolean // tem arquivo sendo enviado
   patchToken: (p: TokenPatch) => void // nome, vida e mana são os do token
   refs: FormulaRef[] // nomes que as fórmulas entendem (atributos e outros números)
   // rola no chat com o nome da rolagem ("Adaga: Ataque"); target = alvo do teste (Call of Cthulhu)

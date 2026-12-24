@@ -16,6 +16,9 @@ export function Frame({ label, edit, children, className = '', inner = '' }: { l
   )
 }
 
+// campo curto com o nome embaixo
+export const Info = ({ label, children }: { label: string; children: ReactNode }) => <div className="dnd-info"><div>{children}</div><span aria-hidden="true">{label}</span></div>
+
 export function Pencil({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
     <button className={`dnd-pencil ${on ? 'on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={onClick}>

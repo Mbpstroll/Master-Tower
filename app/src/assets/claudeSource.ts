@@ -39,9 +39,9 @@ export async function uploadMapImage(rt: Runtime, file: File): Promise<{ src: As
   return { src: { id: r.id, enc: 'raw' }, px: { w, h } }
 }
 
-// Retrato do token: recorta e reduz pra 256x336
+// Retrato do token: recorta e reduz pra 512x672 (aparece grande na ficha do D&D)
 export async function uploadPortrait(rt: Runtime, file: File): Promise<string> {
-  const { blob } = await resizeImage(file, 256, 336, 'image/jpeg', 0.88, true)
+  const { blob } = await resizeImage(file, 512, 672, 'image/jpeg', 0.88, true)
   const r = await uploads(rt).upload(blob, { type: 'image/jpeg' })
   return r.id
 }
