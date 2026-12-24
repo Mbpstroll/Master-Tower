@@ -1,3 +1,5 @@
+import type { DndPatch } from './dnd'
+
 // Formato da ficha de personagem. É JSON simples: vai dentro do estado da mesa (state.sheets[tokenId]).
 // Nome, retrato, vida e mana NÃO ficam aqui: são os do token (table/types.ts Token).
 
@@ -33,6 +35,27 @@ export interface SheetSkill {
 
 export interface SheetItem { id: string; name: string; qty: number; desc: string }
 
+// Parte só do D&D 5e. prof: 0 nada, 1 proficiente, 2 dobrada; adj: ajuste manual (chaves em sheet/dnd.ts).
+export interface DndSheet {
+  className: string
+  race: string
+  background: string
+  speed: string // texto por causa dos 7,5 m
+  traits: string
+  ideals: string
+  bonds: string
+  flaws: string
+  langs: string // idiomas e outras proficiências
+  inspiration: boolean
+  hitDie: 6 | 8 | 10 | 12
+  deathOk: number // testes contra a morte, 0 a 3
+  deathFail: number
+  temp: number // vida temporária
+  tempMax: number
+  prof: Record<string, number>
+  adj: Record<string, number>
+}
+
 export interface Sheet {
   title: string // título ou descrição curta ("O prodígio da família Cokaqi")
   alignment: string
@@ -46,6 +69,7 @@ export interface Sheet {
   items: SheetItem[] // a ordem é a que o jogador arrumou
   coins: SheetCoin[]
   notes: string
+  dnd?: DndSheet // só no D&D, e só depois de mexida (sheet/dnd.ts dndOf)
 }
 
 // listas da ficha e o tipo de item de cada uma
@@ -72,3 +96,4 @@ export type SheetOp =
   | { [K in ListKey]: { op: 'patch'; list: K; id: string; patch: ItemPatch<K> } }[ListKey]
   | { op: 'remove'; list: ListKey; id: string }
   | { op: 'move'; list: ListKey; id: string; to: number }
+  | { op: 'dnd'; patch: DndPatch }

@@ -2,6 +2,7 @@
 // a cada frame por scene/Labels.tsx, usando os elementos guardados em labelRefs.
 import { isEnemy } from '../table/permissions'
 import type { Token } from '../table/types'
+import { TEMP_ID } from '../sheet/dnd'
 import type { SheetBar } from '../sheet/types'
 
 // ícone de inimigo (duas espadas cruzadas) que fica acima da etiqueta
@@ -19,10 +20,11 @@ interface Props {
   tokens: Token[]
   selKeys: ReadonlySet<string> // tokens selecionados ('t:<id>')
   labelRefs: LabelRefs
+  mana: boolean // o sistema da mesa usa mana?
   extraBars: (t: Token) => SheetBar[] // barras extras da ficha (Proteção, Sanidade...); inimigo não tem
 }
 
-export default function TokenLabels({ tokens, selKeys, labelRefs, extraBars }: Props) {
+export default function TokenLabels({ tokens, selKeys, labelRefs, mana, extraBars }: Props) {
   rendered('TokenLabels')
   return (
     <div className="labels" aria-hidden="true">
@@ -37,12 +39,12 @@ export default function TokenLabels({ tokens, selKeys, labelRefs, extraBars }: P
             {extraBars(t).map(b => (
               <div key={b.id} className="bar extra" data-name={b.name}>
                 <i style={{ width: `${Math.max(0, Math.min(1, b.cur / Math.max(1, b.max))) * 100}%`, background: b.color }} />
-                <span>{b.cur}/{b.max}</span>
+                <span>{b.id === TEMP_ID ? `+${b.cur}` : `${b.cur}/${b.max}`}</span>
               </div>
             ))}
 
             <div className="bar hp"><i style={{ width: `${hp * 100}%` }} /><span>{t.hp}/{t.hpMax}</span></div>
-            <div className="bar mp"><i style={{ width: `${mp * 100}%` }} /><span>{t.mp}/{t.mpMax}</span></div>
+            {mana && <div className="bar mp"><i style={{ width: `${mp * 100}%` }} /><span>{t.mp}/{t.mpMax}</span></div>}
           </div>
         )
       })}

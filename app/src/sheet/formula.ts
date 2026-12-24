@@ -3,6 +3,7 @@
 // O nome pode ser o inteiro ou o começo dele (3 letras ou mais), sem ligar pra acento, espaço ou maiúscula.
 // Se o começo servir pra dois nomes (Força e Fortitude com "FOR"), é erro: escreva o nome inteiro.
 import { DICE, MAX_BONUS, MAX_DICE, isDieSides } from '../table/dice'
+import { dndTotals } from './dnd'
 import type { SystemDef } from '../system'
 import type { DieSides } from '../table/types'
 import type { Sheet } from './types'
@@ -18,6 +19,17 @@ export const normalizeName = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/
 
 // nomes da ficha que a fórmula entende. No D&D o atributo soma o modificador; nos outros, o valor.
 export function sheetRefs(sheet: Sheet, sys: SystemDef): FormulaRef[] {
+  if (sys.id === 'dnd5e') {
+    // proficiência e iniciativa são calculadas; dos números digitados só a CA vale (ficha antiga ainda tem os outros)
+    const t = dndTotals(sheet)
+    return [
+      ...sheet.attrs.map((a, i) => ({ name: a.name, value: t.mods[i] })),
+      ...sheet.nums.filter(n => n.name === 'Classe de Armadura').map(n => ({ name: n.name, value: n.value })),
+      { name: 'Proficiência', value: t.prof },
+      { name: 'Bônus de proficiência', value: t.prof },
+      { name: 'Iniciativa', value: t.init },
+    ]
+  }
   return [
     ...sheet.attrs.map(a => ({ name: a.name, value: sys.modifier ? sys.modifier(a.value) : a.value })),
     ...sheet.nums.map(n => ({ name: n.name, value: n.value })),

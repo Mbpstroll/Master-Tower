@@ -13,7 +13,7 @@ interface Props {
   max: number
   curMax?: number // maior valor aceito no atual (barra extra não passa do máximo; vida e mana podem)
   onCur: (v: number) => void
-  onMax: (v: number) => void
+  onMax?: (v: number) => void // sem isso, o máximo é só texto (vida temporária)
   disabled?: boolean
   readOnly?: boolean // só pra olhar: número em texto, sem botões (inimigo visto pelo jogador)
 }
@@ -34,7 +34,7 @@ export default function Stat({ label, kind, color, cur, max, curMax = MAX, onCur
         <span className="stat-num">
           <NumField value={cur} min={0} max={curMax} disabled={disabled} onCommit={onCur} label={`${label} atual`} />
           /
-          <NumField value={max} min={1} max={kind === 'extra' ? NUM.max : MAX} disabled={disabled} onCommit={onMax} label={`${label} máximo`} />
+          {onMax ? <NumField value={max} min={1} max={kind === 'extra' ? NUM.max : MAX} disabled={disabled} onCommit={onMax} label={`${label} máximo`} /> : max}
         </span>
       </div>
       <div className={`meter ${kind}`}><i style={fill} /></div>

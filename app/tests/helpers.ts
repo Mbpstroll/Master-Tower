@@ -129,7 +129,7 @@ export async function openPair(browser: Browser, { slowDb = false, system = 'Liv
   await host.goto('./')
   await host.evaluate(() => localStorage.clear())
   // ficha grande e centralizada: os cenários da ficha conferem o arranjo largo das páginas. bigSheet: false abre no lugar padrão (B-59)
-  if (bigSheet) await host.evaluate(() => localStorage.setItem('mesa-sheet-rect', JSON.stringify({ x: 150, y: 40, w: 980, h: 720 })))
+  if (bigSheet) await host.evaluate(() => { for (const k of ['mesa-sheet-rect', 'mesa-sheet-rect-dnd']) localStorage.setItem(k, JSON.stringify({ x: 150, y: 40, w: 980, h: 720 })) })
   if (!dice3d) await host.evaluate(() => localStorage.setItem('mesa-dice3d', '0'))
   if (slowDb) await host.evaluate(() => localStorage.setItem('mesa-test-nosnap', '1'))
   await host.fill('.field input', 'Mestre')

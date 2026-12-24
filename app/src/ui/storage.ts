@@ -7,7 +7,7 @@ export const PREFS = [
   'mesa-area-shape', 'mesa-cone-angle', // área de efeito
   'mesa-music-vol', 'mesa-music-mute', // música
   'mesa-sfx-vol', // efeitos sonoros: volume de cada grupo, em JSON
-  'mesa-sheet-rect', 'mesa-inv-view', // ficha
+  'mesa-sheet-rect', 'mesa-sheet-rect-dnd', 'mesa-sheet-theme', 'mesa-inv-view', // ficha
   'mesa-library', // biblioteca do mestre (B-62/B-33): personagens e inimigos salvos, em JSON (library/store.ts)
 ] as const
 export type PrefKey = (typeof PREFS)[number]

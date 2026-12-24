@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import Stat from './Stat'
 import { useDraft } from './sheet/fields/useDraft'
+import { TEMP_ID } from '../sheet/dnd'
 import type { SheetBar } from '../sheet/types'
 import FileButton from './FileButton'
 import { COLORS } from '../table/state'
@@ -14,6 +15,7 @@ interface Props {
   canUpload: boolean
   busy: string | null
   patchToken: (id: string, p: TokenPatch) => void // com o id: o rascunho pode ser mandado depois de trocar de token (B-68)
+  mana: boolean // o sistema da mesa usa mana?
   extraBars: SheetBar[] // barras extras da ficha (ficam acima da vida); inimigo não tem
   patchBar: (tokenId: string, id: string, p: { cur?: number; max?: number }) => void
   onPortrait: (f: File) => void
@@ -28,7 +30,7 @@ interface Props {
 
 // Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
 // Inimigo aberto por um jogador: tudo só pra leitura. Token de jogador tem o botão da ficha (B-02).
-function TokenInspector({ token, isHost, canUpload, busy, patchToken, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose, boards, onToBoard, libLabel, onSaveLib }: Props) {
+function TokenInspector({ token, isHost, canUpload, busy, patchToken, mana, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose, boards, onToBoard, libLabel, onSaveLib }: Props) {
   const patch = (p: TokenPatch) => patchToken(token.id, p)
   const name = useDraft(token.name, v => patch({ name: v }))
   const enemy = isEnemy(token)
@@ -41,13 +43,13 @@ function TokenInspector({ token, isHost, canUpload, busy, patchToken, extraBars,
       </div>
       {!enemy && <button className="btn primary wide open-sheet" onClick={onOpenSheet}>Abrir ficha</button>}
       {extraBars.map(b => (
-        <Stat key={b.id} label={b.name} kind="extra" color={b.color} cur={b.cur} max={b.max} curMax={b.max} readOnly={locked}
-          onCur={v => patchBar(token.id, b.id, { cur: v })} onMax={v => patchBar(token.id, b.id, { max: v, cur: Math.min(b.cur, v) })} />
+        <Stat key={b.id} label={b.name} kind="extra" color={b.color} cur={b.cur} max={b.max} curMax={b.id === TEMP_ID ? undefined : b.max} readOnly={locked}
+          onCur={v => patchBar(token.id, b.id, { cur: v })} onMax={b.id === TEMP_ID ? undefined : v => patchBar(token.id, b.id, { max: v, cur: Math.min(b.cur, v) })} />
       ))}
       <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} readOnly={locked}
         onCur={v => patch({ hp: v })} onMax={v => patch({ hpMax: v, hp: Math.min(token.hp, v) })} />
-      <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} readOnly={locked}
-        onCur={v => patch({ mp: v })} onMax={v => patch({ mpMax: v, mp: Math.min(token.mp, v) })} />
+      {mana && <Stat label="Mana" kind="mp" cur={token.mp} max={token.mpMax} readOnly={locked}
+        onCur={v => patch({ mp: v })} onMax={v => patch({ mpMax: v, mp: Math.min(token.mp, v) })} />}
       {canUpload && !locked && (
         <>
           <h3>Imagem</h3>

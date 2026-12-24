@@ -6,6 +6,7 @@ import { rendered } from '../../renders'
 import type { LibraryEntry } from '../../library/library'
 
 interface Props {
+  mana: boolean // o sistema da mesa usa mana?
   characters: LibraryEntry[]
   enemies: LibraryEntry[]
   onTable: Set<string>
@@ -19,7 +20,7 @@ function Face({ img, color }: { img: string | null; color: string }) {
   return <span className="lib-face" style={{ background: url ? `center/cover url("${url}")` : color }} aria-hidden="true" />
 }
 
-function LibraryPanel({ characters, enemies, onTable, error, onPlace, onRemove }: Props) {
+function LibraryPanel({ mana, characters, enemies, onTable, error, onPlace, onRemove }: Props) {
   rendered('LibraryPanel')
   const [tab, setTab] = useState<'character' | 'enemy'>('character')
   const [asking, setAsking] = useState<string | null>(null) // item com "Apagar?" aberto
@@ -38,7 +39,7 @@ function LibraryPanel({ characters, enemies, onTable, error, onPlace, onRemove }
           return (
             <li key={e.id} data-lib={e.id}>
               <Face img={e.img} color={e.color} />
-              <span className="lib-name">{e.name}<small>{e.kind === 'enemy' ? `vida ${e.hpMax} · mana ${e.mpMax}` : `${e.hp}/${e.hpMax} · ${e.mp}/${e.mpMax}`}</small>{/* inimigo entra sempre cheio */}</span>
+              <span className="lib-name">{e.name}<small>{e.kind === 'enemy' ? `vida ${e.hpMax}${mana ? ` · mana ${e.mpMax}` : ''}` : `${e.hp}/${e.hpMax}${mana ? ` · ${e.mp}/${e.mpMax}` : ''}`}</small>{/* inimigo entra sempre cheio */}</span>
               {asking === e.id
                 ? <><button className="mini lib-remove-yes" onClick={() => { setAsking(null); onRemove(e.id) }}>Apagar</button><button className="mini" onClick={() => setAsking(null)}>Não</button></>
                 : <>

@@ -1,9 +1,8 @@
 // Janela flutuante da ficha (B-59): arrastar, redimensionar e lembrar o lugar no navegador de cada um.
 // O lugar vai direto no estilo do elemento, sem render do React: arrastar não refaz a ficha nem a mesa.
 import { useCallback, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from 'react'
-import { store } from '../storage'
+import { store, type PrefKey } from '../storage'
 
-const RECT_KEY = 'mesa-sheet-rect'
 const MIN_W = 380, MIN_H = 300, GAP = 16, TOP = 60
 
 interface Rect { x: number; y: number; w: number; h: number }
@@ -16,33 +15,34 @@ function fit(r: Rect): Rect {
   return { w, h, x: Math.min(Math.max(r.x, 0), innerWidth - w), y: Math.min(Math.max(r.y, 0), innerHeight - h) }
 }
 
-function firstRect(): Rect {
+function firstRect(key: PrefKey, w: number): Rect {
   try {
-    const r: unknown = JSON.parse(store.get(RECT_KEY) ?? 'null')
+    const r: unknown = JSON.parse(store.get(key) ?? 'null')
     if (isRect(r)) return r
   } catch { /* valor estragado: abre no lugar padrão */ }
   // tela larga: ao lado da barra de ferramentas; menor: por cima do painel da esquerda, com o meio da mesa e o chat livres
-  return { x: innerWidth >= 1600 ? 344 : GAP, y: TOP, w: 520, h: Math.min(720, innerHeight - TOP - 52) }
+  return { x: innerWidth >= 1600 ? 344 : GAP, y: TOP, w, h: Math.min(w > 520 ? 900 : 720, innerHeight - TOP - 52) }
 }
 
-export function useFloating(on: boolean) {
+// key: onde lembrar; width: largura na primeira vez (cada ficha tem as suas)
+export function useFloating(on: boolean, key: PrefKey, width: number) {
   const ref = useRef<HTMLElement>(null)
   const rect = useRef<Rect | null>(null)
 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !on) return
-    rect.current ??= firstRect()
+    rect.current ??= firstRect(key, width)
     const place = () => { if (rect.current) apply(el, fit(rect.current)) }
     place()
     window.addEventListener('resize', place)
     return () => { window.removeEventListener('resize', place); el.removeAttribute('style') } // celular: o CSS manda
-  }, [on])
+  }, [on, key, width])
 
   const start = useCallback((kind: 'move' | 'size') => (e: RPointerEvent<HTMLElement>) => {
     const el = ref.current
     if (!on || !el || !rect.current || e.button !== 0) return
-    if (kind === 'move' && (e.target as HTMLElement).closest('button')) return // abas e × continuam clicáveis
+    if (kind === 'move' && (e.target as HTMLElement).closest('button, input')) return // abas, campos e × continuam clicáveis
     const grip = e.currentTarget, id = e.pointerId, x0 = e.clientX, y0 = e.clientY, r0 = fit(rect.current)
     grip.setPointerCapture(id)
     const move = (ev: PointerEvent) => {
@@ -55,11 +55,11 @@ export function useFloating(on: boolean) {
     const end = () => {
       grip.removeEventListener('pointermove', move)
       grip.removeEventListener('lostpointercapture', end)
-      store.set(RECT_KEY, JSON.stringify(rect.current))
+      store.set(key, JSON.stringify(rect.current))
     }
     grip.addEventListener('pointermove', move)
     grip.addEventListener('lostpointercapture', end) // soltou, cancelou ou perdeu o mouse
-  }, [on])
+  }, [on, key])
 
   return { ref, start }
 }

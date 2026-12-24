@@ -51,6 +51,7 @@ import TokenInspector from '../../ui/TokenInspector'
 import AssetInspector from '../../ui/AssetInspector'
 import ChatPanel from '../../features/chat/ChatPanel'
 import { toolForKey, type Tool } from '../../features/tools/tools'
+import { TEMP_ID, tokenBars } from '../../sheet/dnd'
 import SheetWindow from '../../ui/sheet/SheetWindow'
 import { DEFAULT_SYSTEM, getSystem } from '../../system'
 import { newSheet } from '../../sheet/create'
@@ -310,12 +311,16 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   })
 
   const patchTok = useStable((id: string, p: TokenPatch) => dispatch({ type: 'patchToken', id, patch: p }))
-  const patchBar = useStable((tokenId: string, id: string, p: Partial<SheetBar>) => dispatch({ type: 'sheet', tokenId, op: { op: 'patch', list: 'bars', id, patch: p } }))
+  const patchBar = useStable((tokenId: string, id: string, p: Partial<SheetBar>) => dispatch({ type: 'sheet', tokenId, op: id === TEMP_ID ? { op: 'dnd', patch: { temp: p.cur } } : { op: 'patch', list: 'bars', id, patch: p } }))
   const openSheet = useStable(() => { if (token) { setSheetFor(token.id); sfx('ui.open') } })
   const removeSelS = useStable(removeSel)
   const toBoard = useStable((to: string) => { if (token) boards.toBoard(token.id, to) })
   const saveLib = useStable(() => { if (token) library.save(token) })
+  const { mana } = getSystem(state?.system)
   const blankSheet = useMemo(() => newSheet(getSystem(state?.system ?? DEFAULT_SYSTEM)), [state?.system])
+  // barras do token aberto no painel; a lista só muda quando a ficha dele muda (o painel é memo)
+  const insSheet = token?.kind === 'player' ? state?.sheets?.[token.id] ?? blankSheet : null
+  const insBars = useMemo(() => (insSheet ? tokenBars(insSheet) : NO_BARS), [insSheet])
 
   if (!state) {
     return (
@@ -342,7 +347,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       </div>
 
       <TokenLabels tokens={tokens} selKeys={selKeys} labelRefs={labelRefs}
-        extraBars={t => (t.kind === 'player' ? (state.sheets?.[t.id] ?? blankSheet).bars : [])} />
+        mana={mana} extraBars={t => (t.kind === 'player' ? tokenBars(state.sheets?.[t.id] ?? blankSheet) : [])} />
 
       <TopBar code={code} direct={session.direct} system={getSystem(state.system).short} selCount={selected.length}
         pickedArea={selecting ? draw.picked : null} onRemoveArea={draw.removeArea}
@@ -374,17 +379,17 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
         <SfxPanel />
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}
-        {isHost && <LibraryPanel characters={library.characters} enemies={library.enemies} onTable={library.onTable} error={library.error} onPlace={library.place} onRemove={library.remove} />}
+        {isHost && <LibraryPanel mana={mana} characters={library.characters} enemies={library.enemies} onTable={library.onTable} error={library.error} onPlace={library.place} onRemove={library.remove} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
       </aside>
 
       {newTok && isHost && state && (
-        <NewTokenForm combat={!!state.combat} defaults={tokenDefaults(state.tokens.length + 1)} canUpload={!!rt.assets} busy={busy}
+        <NewTokenForm mana={mana} combat={!!state.combat} defaults={tokenDefaults(state.tokens.length + 1)} canUpload={!!rt.assets} busy={busy}
           onAdd={addToken} onCancel={() => setNewTok(false)} />
       )}
       {token && !newTok && (
         <TokenInspector key={`ins-${token.id}`} token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
-          patchToken={patchTok} extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : NO_BARS}
+          patchToken={patchTok} mana={mana} extraBars={insBars}
           patchBar={patchBar} onPortrait={onPortrait} onOpenSheet={openSheet} onRemove={removeSelS} onClose={clearSel}
           boards={boards.targetsFor(token)} onToBoard={toBoard} libLabel={library.saveLabel(token)} onSaveLib={saveLib} />
       )}
@@ -395,7 +400,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} open={chatOpen} setOpen={setChatOpen} />
 
-      {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
+      {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} waitingInit={state.combat?.list.some(e => e.id === sheetToken.id && e.init === null) ?? false} dispatch={dispatch} hostHere={hostHere} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
 
       <Dice3d dice={dice} />
 

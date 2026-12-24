@@ -17,17 +17,27 @@ import CharacterPage from './pages/CharacterPage'
 import CombatPage from './pages/CombatPage'
 import InventoryPage from './pages/InventoryPage'
 import NotesPage from './pages/NotesPage'
-import type { PageProps } from './types'
+import { dndSkin } from './dnd5e'
+import { store } from '../storage'
+import type { PageProps, SheetSkin } from './types'
 import type { ListKey, Sheet, SheetOp } from '../../sheet/types'
 import type { Action, LogEntry, Token, TokenPatch } from '../../table/types'
 
-const PAGES = [
-  { id: 'char', label: 'Personagem', Page: CharacterPage },
-  { id: 'combat', label: 'Combate', Page: CombatPage },
-  { id: 'inv', label: 'Inventário', Page: InventoryPage },
-  { id: 'notes', label: 'Anotações', Page: NotesPage },
-] as const
-type PageId = (typeof PAGES)[number]['id']
+const baseSkin: SheetSkin = {
+  pages: [
+    { id: 'char', label: 'Personagem', Page: CharacterPage },
+    { id: 'combat', label: 'Combate', Page: CombatPage },
+    { id: 'inv', label: 'Inventário', Page: InventoryPage },
+    { id: 'notes', label: 'Anotações', Page: NotesPage },
+  ],
+  className: '',
+  themes: false,
+  rectKey: 'mesa-sheet-rect',
+  width: 520,
+}
+// cada sistema pode ter telas e visual próprios (B-71); quem não tem usa o básico
+const SKINS: Partial<Record<SystemId, SheetSkin>> = { dnd5e: dndSkin }
+const THEME_KEY = 'mesa-sheet-theme'
 
 interface Props {
   token: Token
@@ -36,17 +46,21 @@ interface Props {
   log: readonly LogEntry[] // chat sem as rolagens com dados 3D ainda rolando (B-17)
   rolling: ReadonlySet<string> // rolagens com dados 3D rolando
   dispatch: (a: Action) => void
+  waitingInit: boolean // está no combate e ainda não tem iniciativa
   hostHere: boolean // tem mestre na mesa pra sortear?
   full: boolean // celular: tela cheia
   onHover: (over: boolean) => void // mouse em cima da ficha: a cena 3D descansa
   onClose: () => void
 }
 
-function SheetWindow({ token, system, saved, log, rolling, dispatch, hostHere, full, onHover, onClose }: Props) {
-  const { ref, start } = useFloating(!full)
+function SheetWindow({ token, system, saved, log, rolling, waitingInit, dispatch, hostHere, full, onHover, onClose }: Props) {
+  const skin = SKINS[system] ?? baseSkin
+  const { ref, start } = useFloating(!full, skin.rectKey, skin.width)
   // abriu já embaixo do mouse parado: o pointerenter não vem
   useEffect(() => { onHover(!!ref.current?.matches(':hover')); return () => onHover(false) }, [ref, onHover])
-  const [page, setPage] = useState<PageId>('char')
+  const [page, setPage] = useState('char')
+  const [light, setLight] = useState(() => store.get(THEME_KEY) === 'claro')
+  const flip = () => { setLight(!light); store.set(THEME_KEY, light ? 'escuro' : 'claro') }
   const sys = getSystem(system)
   // ficha ainda não mexida: mostra a em branco do sistema (ela nasce no mestre na primeira mudança)
   const sheet = useMemo(() => saved ?? newSheet(sys), [saved, sys])
@@ -62,38 +76,60 @@ function SheetWindow({ token, system, saved, log, rolling, dispatch, hostHere, f
   const props: PageProps = {
     token, sheet, sys,
     op: (o: SheetOp) => dispatch({ type: 'sheet', tokenId: token.id, op: o }),
-    add: (list: ListKey) => { if (sheet[list].length < MAX_ITEMS[list]) dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'add', list, id: newId('s') } }) },
+    add: (list: ListKey) => {
+      const id = newId('s')
+      if (sheet[list].length < MAX_ITEMS[list]) dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'add', list, id } })
+      return id
+    },
     patchToken: (p: TokenPatch) => dispatch({ type: 'patchToken', id: token.id, patch: p }),
     refs,
-    roll: (r, label) => {
+    roll: (r, label, initiative) => {
       const id = rid(10)
       myRolls.add(id)
       setLastRoll(id)
-      dispatch({ type: 'roll', rid: id, dice: r.dice, bonus: r.bonus, label: `${token.name} · ${label}`, ...(r.target ? { target: r.target } : {}) })
+      dispatch({ type: 'roll', rid: id, dice: r.dice, bonus: r.bonus, label: `${token.name} · ${label}`, ...(r.target ? { target: r.target } : {}), ...(initiative && waitingInit ? { init: token.id } : {}) })
     },
   }
   const img = useFileUrl(token.img).url
-  const { Page } = PAGES.find(p => p.id === page) ?? PAGES[0]
+  const { Page } = skin.pages.find(p => p.id === page) ?? skin.pages[0]
+  const tabs = (
+    <nav className="sheet-tabs" role="tablist" aria-label="Páginas da ficha">
+      {skin.pages.map(p => (
+        <button key={p.id} role="tab" aria-selected={page === p.id} className={`sheet-tab ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)}>{p.label}</button>
+      ))}
+    </nav>
+  )
+  const close = <button className="x" onClick={onClose} aria-label="Fechar ficha">×</button>
 
   return (
-    <section ref={ref} className="sheet" role="dialog" aria-label={`Ficha de ${token.name}`} onPointerEnter={() => onHover(true)} onPointerLeave={() => onHover(false)}>
-      <header className="sheet-top" onPointerDown={start('move')}>
-        <div className="sheet-portrait sm" style={{ background: token.color }}>
-          {img ? <img src={img} alt="" /> : <span>{token.name.slice(0, 1)}</span>}
+    <section ref={ref} className={`sheet ${skin.className} ${skin.themes ? (light ? 'claro' : 'escuro') : ''}`} role="dialog" aria-label={`Ficha de ${token.name}`} onPointerEnter={() => onHover(true)} onPointerLeave={() => onHover(false)}>
+      <div className="sheet-scroll">
+        {skin.Header
+          ? <>
+            <header className="sheet-hero-top" onPointerDown={start('move')}><skin.Header {...props} /></header>
+            <div className="sheet-bar" onPointerDown={start('move')}>
+              {tabs}
+              {skin.themes && <button className="sheet-theme" onClick={flip}>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" /></svg>
+                <span>{light ? 'Modo escuro' : 'Modo claro'}</span>
+              </button>}
+              {close}
+            </div>
+          </>
+          : <header className="sheet-top" onPointerDown={start('move')}>
+            <div className="sheet-portrait sm" style={{ background: token.color }}>
+              {img ? <img src={img} alt="" /> : <span>{token.name.slice(0, 1)}</span>}
+            </div>
+            <div className="sheet-top-text">
+              <h2>{token.name}</h2>
+              <span className="sheet-system">{sys.name}</span>
+            </div>
+            {tabs}
+            {close}
+          </header>}
+        <div className="sheet-body" role="tabpanel">
+          <Page {...props} />
         </div>
-        <div className="sheet-top-text">
-          <h2>{token.name}</h2>
-          <span className="sheet-system">{sys.name}</span>
-        </div>
-        <nav className="sheet-tabs" role="tablist" aria-label="Páginas da ficha">
-          {PAGES.map(p => (
-            <button key={p.id} role="tab" aria-selected={page === p.id} className={`sheet-tab ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)}>{p.label}</button>
-          ))}
-        </nav>
-        <button className="x" onClick={onClose} aria-label="Fechar ficha">×</button>
-      </header>
-      <div className="sheet-body" role="tabpanel">
-        <Page {...props} />
       </div>
       {lastRoll && <RollToast key={lastRoll} rollId={lastRoll} log={log} rolling={rolling.has(lastRoll)} hostHere={hostHere} onClose={() => setLastRoll(null)} />}
       {!full && <div className="sheet-resize" onPointerDown={start('size')} title="Arraste pra mudar o tamanho" aria-hidden />}

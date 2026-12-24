@@ -5,6 +5,7 @@
 // Tudo aqui é puro e determinístico: o jogador aplica a mesma ação que o mestre aplicou.
 import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'
+import { dndTotals } from '../sheet/dnd'
 import type { Sheet } from '../sheet/types'
 import type { SystemId } from '../system/types'
 import type { Combat, CombatEntry, CombatOp, DieSides, TableState } from './types'
@@ -22,10 +23,7 @@ const findVal = (list: { name: string; value: number }[], name: string) => list.
 export function initiativePlan(system: SystemId, sheet: Sheet | null): InitPlan {
   // inimigo (sem ficha): 1d20 puro; o mestre também pode digitar o valor
   if (!sheet) return { kind: 'roll', dice: [20], bonus: 0 }
-  if (system === 'dnd5e') {
-    const dex = findVal(sheet.attrs, 'Destreza') ?? 10
-    return { kind: 'roll', dice: [20], bonus: Math.floor((dex - 10) / 2) } // 1d20 + modificador de Destreza
-  }
+  if (system === 'dnd5e') return { kind: 'roll', dice: [20], bonus: dndTotals(sheet).init } // 1d20 + modificador de Destreza + ajuste da ficha
   if (system === 'coc7') return { kind: 'fixed', value: findVal(sheet.attrs, 'DES') ?? 50 } // ordem pela DES, sem rolar
   return { kind: 'roll', dice: [20], bonus: findVal(sheet.nums, 'Iniciativa') ?? 0 } // Livre: 1d20 + número "Iniciativa"
 }

@@ -19,6 +19,7 @@ export const LEN = {
   desc: 300, // arma e item
   skillDesc: 500,
   notes: 4000,
+  langs: 500,
 } as const
 
 export const NUM = { min: -9999, max: 99999 } as const

@@ -3,6 +3,7 @@
 // campo inválido de patch é ignorado e mudança sem nada aproveitável vira null.
 import { z } from 'zod'
 import { LEN, LEVEL, MAX_ITEMS, NUM, QTY } from './limits'
+import { ADJ_IDS, HIT_DICE, PROF_IDS } from './dnd'
 import type { SheetOp } from './types'
 
 const int = (lo: number, hi: number) => z.number().transform(n => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo))))
@@ -55,11 +56,20 @@ const PatchOp = z.discriminatedUnion('list', [
   z.object({ op: z.literal('patch'), list: z.literal('items'), id: Id, patch: PATCH.items }),
 ])
 
+const DndPatchSchema = patchOf({
+  className: name, race: name, background: name, speed: maybe(text(LEN.name)),
+  traits: maybe(text(LEN.desc)), ideals: maybe(text(LEN.desc)), bonds: maybe(text(LEN.desc)), flaws: maybe(text(LEN.desc)), langs: maybe(text(LEN.langs)),
+  inspiration: maybe(z.boolean()), hitDie: maybe(z.literal(HIT_DICE)),
+  deathOk: maybe(int(0, 3)), deathFail: maybe(int(0, 3)), temp: maybe(int(0, 9999)),
+  prof: maybe(z.partialRecord(z.enum(PROF_IDS), int(0, 2))), adj: maybe(z.partialRecord(z.enum(ADJ_IDS), int(-99, 99))),
+})
+
 export const SheetOpSchema: z.ZodType<SheetOp, unknown> = z.union([
   z.object({ op: z.literal('text') }).passthrough().pipe(TextOp),
   z.object({ op: z.literal('number') }).passthrough().pipe(NumberOp),
   z.object({ op: z.literal('add'), list: List, id: Id }),
   z.object({ op: z.literal('patch') }).passthrough().pipe(PatchOp),
+  z.object({ op: z.literal('dnd'), patch: DndPatchSchema }),
   z.object({ op: z.literal('remove'), list: List, id: Id }),
   z.object({ op: z.literal('move'), list: List, id: Id, to: int(0, 99) }),
 ])
@@ -82,4 +92,10 @@ export const FullSheetSchema = z.object({
     costOn: z.boolean(), cost: S(LEN.short), rechargeOn: z.boolean(), recharge: S(LEN.short), usesOn: z.boolean(), uses: S(LEN.short),
   }), MAX_ITEMS.skills),
   items: many(z.object({ id: SId, name: S(LEN.name), qty: N, desc: S(LEN.desc) }), MAX_ITEMS.items),
+  dnd: z.object({
+    className: S(LEN.name), race: S(LEN.name), background: S(LEN.name), speed: S(LEN.name),
+    traits: S(LEN.desc), ideals: S(LEN.desc), bonds: S(LEN.desc), flaws: S(LEN.desc), langs: S(LEN.langs),
+    inspiration: z.boolean(), hitDie: z.literal(HIT_DICE), deathOk: N, deathFail: N, temp: N, tempMax: N,
+    prof: z.partialRecord(z.enum(PROF_IDS), N), adj: z.partialRecord(z.enum(ADJ_IDS), N),
+  }).optional(),
 })

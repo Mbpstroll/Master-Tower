@@ -4,6 +4,7 @@
 //  - limite de itens por lista (sheet/limits.ts);
 //  - nos sistemas prontos, atributos, números e moedas vêm do modelo: não dá pra criar, tirar, mover nem renomear.
 import { blankItem } from './create'
+import { dndOf, patchDnd } from './dnd'
 import { MAX_ITEMS, TEMPLATE_LISTS } from './limits'
 import type { SystemDef } from '../system'
 import type { ListKey, Sheet, SheetLists, SheetOp } from './types'
@@ -18,6 +19,9 @@ export function applySheetOp(sheet: Sheet, op: SheetOp, sys: SystemDef): Sheet {
     case 'text':
     case 'number':
       return sheet[op.field] === op.value ? sheet : { ...sheet, [op.field]: op.value }
+
+    case 'dnd':
+      return sys.id === 'dnd5e' ? { ...sheet, dnd: patchDnd(dndOf(sheet), op.patch) } : sheet
 
     case 'add': {
       const list: AnyItem[] = sheet[op.list]

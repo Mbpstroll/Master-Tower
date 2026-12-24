@@ -7,6 +7,7 @@ import type { TokenInit } from '../table/types'
 
 interface Props {
   defaults: TokenInit
+  mana: boolean // o sistema da mesa usa mana?
   canUpload: boolean
   busy: string | null
   onAdd: (init: TokenInit, image: File | null, joinCombat: boolean) => void
@@ -16,7 +17,7 @@ interface Props {
 
 const toInt = (v: string, lo: number) => Math.max(lo, Math.min(9999, Math.round(+v || lo)))
 
-export default function NewTokenForm({ defaults, canUpload, busy, onAdd, onCancel, combat = false }: Props) {
+export default function NewTokenForm({ defaults, mana, canUpload, busy, onAdd, onCancel, combat = false }: Props) {
   const [join, setJoin] = useState(true)
   const [f, setF] = useState(defaults)
   // vida e mana como texto enquanto digita; vira número só no Adicionar
@@ -46,9 +47,9 @@ export default function NewTokenForm({ defaults, canUpload, busy, onAdd, onCance
         <label className="nt-field">Vida
           <input type="number" min={1} max={9999} value={hp} onChange={e => setHp(e.target.value)} aria-label="Vida máxima" />
         </label>
-        <label className="nt-field">Mana
+        {mana && <label className="nt-field">Mana
           <input type="number" min={1} max={9999} value={mp} onChange={e => setMp(e.target.value)} aria-label="Mana máxima" />
-        </label>
+        </label>}
       </div>
       {canUpload && (
         <div className="nt-img">

@@ -64,20 +64,20 @@ test('regras da ficha (sem navegador)', () => {
     && cleanAction({ type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'senhas', id: 'a' } }) === null)
 })
 
-test('ficha D&D entre mestre e jogador', async ({ browser }) => {
+// a ficha básica, usada pelo Call of Cthulhu e pelo Livre. A do D&D tem telas próprias: dnd.spec.ts
+test('ficha básica entre mestre e jogador', async ({ browser }) => {
   test.setTimeout(600_000) // cenário longo, com a cena 3D renderizando por software
-  const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
-  check('topo da mesa mostra o sistema', (await host.locator('.system-pill').innerText()) === 'D&D 5e')
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'Call of Cthulhu' })
+  check('topo da mesa mostra o sistema', (await host.locator('.system-pill').innerText()) === 'Cthulhu')
 
   // ---- Personagem ----
   await openSheet(player, 'Aria')
   check('ficha abre com 4 páginas', (await player.locator('.sheet-tab').count()) === 4)
-  check('atributos do D&D sem campo de nome (fixos)', (await player.locator('.sheet-grid.attrs .num-card').count()) === 6 && (await player.locator('.sheet-grid.attrs .num-card-row').count()) === 0)
-  await typeInto(player, '[aria-label="Força"]', '16')
+  check('atributos do modelo sem campo de nome (fixos)', (await player.locator('.sheet-grid.attrs .num-card').count()) === 8 && (await player.locator('.sheet-grid.attrs .num-card-row').count()) === 0)
+  await typeInto(player, '[aria-label="FOR"]', '65')
   await typeInto(player, '[aria-label="Título ou descrição curta"]', 'O prodígio da família')
-  check('modificador do D&D (16 → +3)', await until(async () => (await player.locator('[aria-label="Modificador de Força"]').innerText()) === '+3'))
   await openSheet(host, 'Aria')
-  check('mestre vê o atributo e o modificador', await until(async () => (await host.locator('[aria-label="Força"]').inputValue()) === '16' && (await host.locator('[aria-label="Modificador de Força"]').innerText()) === '+3'))
+  check('mestre vê o atributo', await until(async () => (await host.locator('[aria-label="FOR"]').inputValue()) === '65'))
   check('mestre vê o título', await until(async () => (await host.locator('[aria-label="Título ou descrição curta"]').inputValue()) === 'O prodígio da família'))
 
   // digitação vira poucas ações (uma por pausa), não uma por tecla
@@ -87,13 +87,13 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
   await until(async () => (await savedSheet(host, 't1')).alignment === 'Caótico e bondoso')
   const r1 = (await savedState(host)).rev
   check('17 teclas viram no máximo 2 mudanças', r1 - r0 >= 1 && r1 - r0 <= 2, `${r1 - r0} mudanças`)
-  check('vida na ficha é a do token', (await player.locator('.sheet .stat').first().locator('input').first().inputValue()) === '34')
+  check('vida na ficha é a do token', (await player.locator('.sheet [aria-label="Vida atual"]').inputValue()) === '34')
   await player.screenshot({ path: path.join(OUT, 'ficha_personagem.png') })
 
   // barra extra
   await player.locator('.sheet-section.bars .sheet-add').click()
-  await player.locator('[aria-label="Nome da barra"]').first().waitFor()
-  await typeInto(player, '[aria-label="Nome da barra"]', 'Proteção')
+  await until(async () => (await player.locator('[aria-label="Nome da barra"]').count()) === 2) // a primeira é a Sanidade
+  await typeInto(player, '[aria-label="Nome da barra"]', 'Proteção', { last: true })
   check('barra extra criada pelo jogador chega no mestre', await until(async () => (await host.locator('.extra-bar[data-name="Proteção"]').count()) === 1))
 
   // ---- Combate ----
@@ -122,8 +122,7 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
   // ---- Inventário ----
   await player.click('.sheet-tab:has-text("Inventário")')
   await host.click('.sheet-tab:has-text("Inventário")')
-  check('D&D: moedas PC a PL', (await player.locator('.coin').count()) === 5)
-  await typeInto(player, '.coin[data-name="PO"] input', '50')
+  await typeInto(player, '.coin[data-name="Dinheiro"] input', '50')
   const items = player.locator('.sheet-sortable li')
   for (const name of ['Corda', 'Tocha', 'Poção']) {
     const n = await items.count()
@@ -152,7 +151,7 @@ test('ficha D&D entre mestre e jogador', async ({ browser }) => {
   // a confirmação do mestre chegou no jogador e mesmo assim a ordem não voltou
   await synced(host, player)
   check('ordem do jogador não volta depois de soltar', (await order(player)) === 'Poção,Corda,Tocha')
-  check('mestre vê 50 PO', await until(async () => (await host.locator('.coin[data-name="PO"] input').inputValue()) === '50'))
+  check('mestre vê o dinheiro', await until(async () => (await host.locator('.coin[data-name="Dinheiro"] input').inputValue()) === '50'))
 
   // limite de 20
   // clique direto no botão (o clique "humano" do Playwright espera a cena 3D a cada vez e fica lento demais)
@@ -517,31 +516,31 @@ test('rolagens da ficha entre mestre e jogador', async ({ browser }) => {
   check('mestre vê o nome da rolagem no chat', (await host.locator('.panel.chat li.entry').last().locator('.roll-card-label').innerText()) === 'Aria · Força')
 
   // arma: ataque com atributo, dano vazio não rola, fórmula errada não rola
-  await player.click('.sheet-tab:has-text("Combate")')
-  await player.locator('button:has-text("+ Arma")').evaluate(el => (el as HTMLButtonElement).click())
+  await player.locator('button:has-text("Adicionar ataque")').evaluate(el => (el as HTMLButtonElement).click())
   await player.locator('[aria-label="Nome da arma"]').first().waitFor()
   await typeInto(player, '[aria-label="Nome da arma"]', 'Adaga')
   await typeInto(player, '[aria-label="Dados de ataque"]', '1d20+FOR+2')
   // a fórmula foi gravada na mesa (o botão de rolar usa a de lá)
   await until(async () => (await savedSheet(host, 't1')).weapons?.[0]?.attack === '1d20+FOR+2')
   check('fórmula mostra o que vai rolar (= 1d20 + 5)', await until(async () => (await player.locator('.weapon .sheet-formula').first().locator('.sheet-formula-hint').innerText()) === '= 1d20 + 5'))
-  check('dano vazio: botão de rolar desligado', await player.locator('[aria-label="Rolar Adaga: Dano"]').isDisabled())
-  await player.click('[aria-label="Rolar Adaga: Ataque"]')
+  check('dano vazio: botão de rolar desligado', await player.locator('.dnd-attack [aria-label="Rolar Adaga: Dano"]').isDisabled())
+  check('linha do ataque mostra só o bônus', (await player.locator('.dnd-attack [aria-label="Rolar Adaga: Ataque"]').innerText()) === '+5')
+  await player.click('.dnd-attack [aria-label="Rolar Adaga: Ataque"]')
   await host.waitForFunction(() => document.querySelector('.panel.chat li.entry:last-child .roll-card-label')?.textContent === 'Aria · Adaga: Ataque', undefined, { timeout: 15_000 }).catch(() => {})
   const a = await readResult(host)
   check('Adaga: Ataque rola 1d20 + 5 no mestre', a.values[0]?.[0] === 20 && a.bonus === 5, JSON.stringify(a))
   check('jogador vê "você" na rolagem da ficha', (await readResult(player)).who.includes('você'))
   await typeInto(player, '[aria-label="Dados de dano"]', '1d8+XYZ')
-  check('fórmula errada mostra o erro e não rola', await until(async () => (await player.locator('.weapon .sheet-formula.bad [role="alert"]').innerText()).includes('XYZ') && await player.locator('[aria-label="Rolar Adaga: Dano"]').isDisabled()))
+  check('fórmula errada mostra o erro e não rola', await until(async () => (await player.locator('.weapon .sheet-formula.bad [role="alert"]').innerText()).includes('XYZ') && await player.locator('.weapon [aria-label="Rolar Adaga: Dano"]').isDisabled()))
 
   // habilidade com dano
-  await player.locator('button:has-text("+ Habilidade")').evaluate(el => (el as HTMLButtonElement).click())
+  await player.locator('button:has-text("Adicionar característica")').evaluate(el => (el as HTMLButtonElement).click())
   await player.locator('[aria-label="Nome da habilidade"]').first().waitFor()
   await typeInto(player, '[aria-label="Nome da habilidade"]', 'Lâmina Circular')
   await typeInto(player, '[aria-label="Dados de dano da habilidade"]', '4d6+Inteligência')
   // a habilidade (com o nome que vai no chat) foi gravada na mesa
   await until(async () => { const k = (await savedSheet(host, 't1')).skills?.[0]; return k?.name === 'Lâmina Circular' && k?.damage === '4d6+Inteligência' })
-  await player.click('[aria-label="Rolar Lâmina Circular: Dano"]')
+  await player.click('.dnd-feature [aria-label="Rolar Lâmina Circular: Dano"]')
   await host.waitForFunction(() => document.querySelector('.panel.chat li.entry:last-child .roll-card-label')?.textContent === 'Aria · Lâmina Circular: Dano', undefined, { timeout: 15_000 }).catch(() => {})
   const d = await readResult(host)
   check('habilidade rola o dano: 4d6 + 0 (Inteligência 10)', d.values.length === 4 && d.values.every(([sd]) => sd === 6) && d.bonus === 0, JSON.stringify(d))

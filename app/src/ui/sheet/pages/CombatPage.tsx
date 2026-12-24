@@ -31,7 +31,7 @@ export default function CombatPage({ sheet, op, add, refs, roll }: PageProps) {
 
 type RollProps = Pick<PageProps, 'op' | 'refs' | 'roll'>
 
-function WeaponCard({ w, op, refs, roll }: RollProps & { w: SheetWeapon }) {
+export function WeaponCard({ w, op, refs, roll }: RollProps & { w: SheetWeapon }) {
   const set = (patch: Partial<Omit<SheetWeapon, 'id'>>) => op({ op: 'patch', list: 'weapons', id: w.id, patch })
   return (
     <article className="sheet-card weapon" data-name={w.name}>
@@ -53,7 +53,7 @@ function WeaponCard({ w, op, refs, roll }: RollProps & { w: SheetWeapon }) {
   )
 }
 
-function SkillCard({ s, op, refs, roll }: RollProps & { s: SheetSkill }) {
+export function SkillCard({ s, op, refs, roll }: RollProps & { s: SheetSkill }) {
   const set = (patch: Partial<Omit<SheetSkill, 'id'>>) => op({ op: 'patch', list: 'skills', id: s.id, patch })
   return (
     <article className="sheet-card skill" data-name={s.name}>

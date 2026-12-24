@@ -79,7 +79,7 @@ function NumberCard({ item, list, locked, op, mod, onRoll }: { item: SheetAttr |
 }
 
 // barra extra (Proteção, Sanidade...): nome, atual/máximo, cor e tirar (sem botões de somar: digita o número)
-function ExtraBar({ bar, op }: { bar: SheetBar; op: PageProps['op'] }) {
+export function ExtraBar({ bar, op }: { bar: SheetBar; op: PageProps['op'] }) {
   const set = (patch: Partial<Omit<SheetBar, 'id'>>) => op({ op: 'patch', list: 'bars', id: bar.id, patch })
   const pct = Math.max(0, Math.min(100, (bar.cur / Math.max(1, bar.max)) * 100))
   const nextColor = BAR_COLORS[(BAR_COLORS.indexOf(bar.color) + 1) % BAR_COLORS.length]
