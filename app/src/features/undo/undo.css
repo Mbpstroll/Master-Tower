@@ -1,0 +1,6 @@
+/* desfazer e refazer (B-69), embaixo da barra de ferramentas */
+.undo-col { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+.undo-btn { width: 40px; height: 36px; display: grid; place-items: center; color: var(--ink); background: transparent; border: 0; border-radius: 8px; cursor: pointer; padding: 0; }
+.undo-btn:hover:not(:disabled) { background: rgba(255, 245, 225, 0.08); }
+.undo-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.undo-btn:disabled { opacity: 0.3; cursor: default; }

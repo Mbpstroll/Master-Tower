@@ -199,7 +199,7 @@ test('névoa: ligar, revelar e cobrir entre mestre e jogador (B-30)', async ({ b
   await host.locator('.fog-reset').click()
   check('Cobrir tudo pede confirmação', (await host.locator('.fog-reset-yes').count()) === 1 && (await fogOf(host)) === '41')
   await host.locator('.fog-reset-yes').click()
-  check('Cobrir tudo zera', await both('0'))
+  check('Cobrir tudo zera', await both('0'), `mestre ${await fogOf(host)}, jogador ${await fogOf(player)}, versões ${await host.locator('.ver').innerText()} e ${await player.locator('.ver').innerText()}`)
   // celular do jogador
   await player.setViewportSize({ width: 390, height: 800 })
   await player.waitForTimeout(500) // fixa de propósito: a tela se ajeita antes do print

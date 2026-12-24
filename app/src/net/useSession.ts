@@ -34,6 +34,7 @@ import { cleanAction, parseSession } from '../table/validate'
 import { isOpen, playerView, shownDrag, tokenShown } from '../table/fog'
 import { applySession, boardOf, boardView, defaultSession, normalizeSession, playerSession, sessionForPlayers } from '../table/session'
 import { openingAt } from '../table/openings'
+import { record, takeStep, type History } from '../table/undo'
 import { canDoSession } from '../table/permissions'
 import { resolveRoll } from '../table/dice'
 import type { Action, Pos, Role, SessionState, WallEdge } from '../table/types'
@@ -86,6 +87,10 @@ export function useSession(baseRt: Runtime) {
   const cleanup = useRef<(() => void)[]>([])
   const saver = useRef<{ busy: boolean; dirty: boolean; timer: ReturnType<typeof setTimeout> | null }>({ busy: false, dirty: false, timer: null })
   const caster = useRef<{ timer: ReturnType<typeof setTimeout> | null; last: number }>({ timer: null, last: 0 })
+  // desfazer do cenário (B-69), só no mestre: a ref vale na hora, o estado é pros botões
+  const history = useRef<History>({})
+  const [steps, setSteps] = useState<History>({})
+  const keepSteps = useCallback((h: History) => { history.current = h; setSteps(h) }, [])
   const clockOffset = useRef(0) // hora do mestre - hora daqui, em ms (B-04); no mestre é sempre 0
 
   // a mesa onde estou, vista por dentro. Se ela sumiu (o mestre escondeu ou apagou), volto pra primeira
@@ -165,6 +170,7 @@ export function useSession(baseRt: Runtime) {
     const next = applySession(cur, action)
     if (next === cur) return
     const withRev = { ...next, rev: (cur.rev || 0) + 1 }
+    if (action.type !== 'restore') keepSteps(record(history.current, cur, withRev, action, Date.now()))
     store(withRev)
     setRev(withRev.rev)
     // manda só a ação (já sorteada e com o nome certo); se for grande demais (ou mexeu nas mesas), a sessão inteira
@@ -177,7 +183,7 @@ export function useSession(baseRt: Runtime) {
       const ns = netStats(); ns.actBytes += json.length; ns.actCount++
     } else scheduleCast()
     scheduleSave()
-  }, [scheduleSave, scheduleCast, store])
+  }, [scheduleSave, scheduleCast, store, keepSteps])
 
   const leave = useCallback(async () => {
     cleanup.current.forEach(f => { try { f() } catch { /* ok */ } })
@@ -332,7 +338,7 @@ export function useSession(baseRt: Runtime) {
 
   // direct: conexão direta (WebRTC) em vez do transporte padrão (página do Claude ou abas)
   const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId, useDirect = false) => {
-    setPhase('joining'); setError(null)
+    setPhase('joining'); setError(null); keepSteps({})
     try {
       const rt = useDirect ? webrtcRuntime(asRole) : baseRt
       setRt(rt); setDirect(useDirect); setFileSource(rt.files?.get ?? null)
@@ -364,11 +370,19 @@ export function useSession(baseRt: Runtime) {
       setError(message && !errCode(e) ? message : 'Não consegui entrar na mesa. Tente de novo em alguns segundos.')
       setPhase('lobby')
     }
-  }, [baseRt, startHost, startPlayer])
+  }, [baseRt, startHost, startPlayer, keepSteps])
 
   useEffect(() => () => { cleanup.current.forEach(f => { try { f() } catch { /* ok */ } }) }, [])
 
   // ---- a porta única pra mudar a mesa: o mestre aplica, o jogador pede ----
+  // desfazer e refazer o cenário da mesa onde o mestre está (B-69)
+  const undo = useCallback((dir: 'undo' | 'redo') => {
+    const b = boardRef.current ?? stateRef.current?.boards[0]?.id
+    const step = roleRef.current === 'mestre' && b ? takeStep(history.current, b, dir) : null
+    if (!step) return
+    keepSteps(step.history)
+    hostApply({ type: 'restore', b, set: step.set })
+  }, [hostApply, keepSteps])
   const dispatch = useCallback((action: Action) => {
     if (action.type === 'roll' || action.type === 'say') action = { ...action, nick: nickRef.current }
     if (action.type === 'music') action = { ...action, by: nickRef.current.trim().slice(0, 30) || 'Sem nome' }
@@ -494,6 +508,7 @@ export function useSession(baseRt: Runtime) {
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,
+    undo, canUndo: !!(myBoard && steps[myBoard]?.past.length), canRedo: !!(myBoard && steps[myBoard]?.future.length), // B-69
     session, board: myBoard, setBoard, // várias mesas (B-36)
     setRuler, setSketch, ping, look, knock, onPing, onLook, onKnock, myColor, hostNow,
   }

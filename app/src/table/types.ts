@@ -182,6 +182,8 @@ export interface BoardPart {
   fog: Fog // névoa de guerra (B-30), igual pra todos os jogadores: ver table/fog.ts
   combat: Combat | null // combate com ordem de iniciativa (B-16)
 }
+// o que o Ctrl+Z do mestre desfaz (B-69): ver table/undo.ts
+export type Scenery = Pick<BoardPart, 'walls' | 'openings' | 'floors' | 'assets' | 'map'>
 // uma mesa da sessão. open = liberada pros jogadores (a primeira está sempre liberada)
 export interface Board extends BoardPart { id: string; name: string; open: boolean }
 // o que o mestre guarda no banco e manda pros jogadores (o jogador recebe só as mesas liberadas)
@@ -247,6 +249,7 @@ export type Action = (
   | { type: 'fogOn'; on: boolean } // só o mestre, como as outras duas
   | { type: 'fogArea'; rect: FloorRect; open: boolean } // revela (open) ou cobre
   | { type: 'fogReset' } // cobre tudo de novo
+  | { type: 'restore'; set: Partial<Scenery> } // só o mestre: desfazer e refazer (table/undo.ts)
   | { type: 'view'; set: Partial<TableState> } // só do mestre pros jogadores, com a névoa ligada: o que mudou no que eles veem
   | SayAction
   | MusicAction

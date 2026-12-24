@@ -139,6 +139,7 @@ export function applyAction(s: TableState, a: Action): TableState {
     }
     case 'fogReset':
       return s.fog.open.length ? { ...s, fog: { ...s.fog, open: [] } } : s
+    case 'restore':
     case 'view':
       return { ...s, ...a.set }
     case 'putOpening':

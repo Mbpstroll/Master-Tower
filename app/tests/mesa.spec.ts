@@ -308,7 +308,7 @@ test('banco sem aviso em tempo real (como pode acontecer no Claude)', async ({ b
 
 test('mapa .glb enviado pelo mestre', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
-  await host.locator('input[type=file]').nth(0).setInputFiles(path.join(FIXTURES, 'teste_mapa.glb'))
+  await host.locator('input[accept=".glb"]').first().setInputFiles(path.join(FIXTURES, 'teste_mapa.glb'))
   await until(() => host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.map?.kind === 'glb'), 15000)
   await synced(host, player)
   await player.screenshot({ path: path.join(OUT, 'glb_jogador.png') })

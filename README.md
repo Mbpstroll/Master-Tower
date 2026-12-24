@@ -60,6 +60,7 @@ app/
       build/             paredes, portas, janelas e chão (useBuildTool, BuildOptions), portas no Selecionar (useDoors) e
                          visualização das paredes (useWallView, WallViewButton)
       fog/               névoa (useFogTool, FogOptions)
+      undo/              botões de desfazer e refazer o cenário (B-69); as regras ficam em table/undo.ts e o histórico no useSession
       chat/              chat com rolagens e caixa de dados
       dice/              dados 3D (B-17): useDice3d, Dice3d (a camada), formatos, física (cannon-es), faces e a camada por cima da tela
       music/             música (B-04): useMusic (player) e useMusicControls (botões e topo), MusicPanel, onde a faixa deveria estar (sync.ts), players do YouTube e
@@ -90,6 +91,7 @@ app/
       floors.ts          chão em blocos (B-54): juntar em retângulos, pôr, apagar, alturas e limite
       fog.ts             névoa (B-30): o que está revelado, a mesa como o jogador pode receber (playerView) e o que mandar a cada ação
       openings.ts        portas e janelas (B-35): pôr, mover, tirar, abrir, e em que parede cabem
+      undo.ts            desfazer e refazer do cenário (B-69): que ação vira passo, o que conta como um gesto só e o limite
       combat.ts          turnos e iniciativa (B-16): ordem, vez, rodada e como cada sistema tira a iniciativa
     net/                 rede trocável
       types.ts           formato dos transportes e das mensagens da sala

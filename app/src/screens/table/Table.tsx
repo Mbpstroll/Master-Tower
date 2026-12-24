@@ -201,6 +201,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const calm = !!sheetToken && (sheetHover || narrow)
   const hostHere = peers.some(p => p.presence?.role === 'mestre')
 
+  const undo = useStable((dir: 'undo' | 'redo') => session.undo(dir))
   const removeSel = useCallback(() => {
     if (!selected.length || !isHost) return
     for (const it of selected) dispatch({ type: 'remove', kind: it.type, id: it.id })
@@ -209,7 +210,18 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) return
+      const el = document.activeElement
+      // desfazer e refazer (B-69): antes da regra dos campos, porque depois de arrastar um controle o foco fica nele.
+      // Em campo de texto o Ctrl+Z é do texto; no meio de um arrasto na mesa, espera soltar
+      const key = e.key.toLowerCase()
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'z' || key === 'y')) {
+        const typing = el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !/^(range|color|checkbox)$/.test(el.type))
+        if (!isHost || typing || stage.pressed() || (sheetToken && (sheetHover || el?.closest('.sheet')))) return
+        e.preventDefault()
+        undo(key === 'y' || e.shiftKey ? 'redo' : 'undo')
+        return
+      }
+      if (/INPUT|TEXTAREA/.test(el?.tagName ?? '')) return
       // Esc fecha a ficha, a não ser no meio de um arrasto na mesa (aí ele cancela o arrasto)
       if (sheetToken && !(e.key === 'Escape' && stage.pressed())) {
         if (e.key === 'Escape') { closeSheet(); return }
@@ -346,7 +358,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
-      {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} />}
+      {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo} />}
 
       {!leftOpen && (
         <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
