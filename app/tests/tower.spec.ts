@@ -3,6 +3,9 @@ import { test, type Page } from '@playwright/test'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { check, FIXTURES, openPair, openSheet, OUT, readResult, results, savedSheet, typeInto, until } from './helpers'
+import { parseFormula, sheetRefs } from '../src/sheet/formula'
+import { newSheet } from '../src/sheet/create'
+import { getSystem } from '../src/system'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
 import { cleanAction, parseState } from '../src/table/validate'
@@ -21,6 +24,85 @@ test('Tower Uno: magia, efeito e tipo (sem navegador)', () => {
   // ficha salva antes desta etapa: magia sem efeito nem tipo, e um atributo criado no tempo do Livre
   s = { ...s, sheets: { t1: { ...s.sheets.t1, attrs: [...s.sheets.t1.attrs, { id: 'x1', name: 'Sorte', value: 7 }] } } }
   check('ficha antiga abre sem perder nada', isDeepStrictEqual(parseState(JSON.parse(JSON.stringify(s)))?.sheets, s.sheets))
+})
+
+test('Tower Uno: item (sem navegador)', () => {
+  const sys = getSystem('free'), sheet = newSheet(sys)
+  sheet.nums = sheet.nums.map(n => (n.name === 'Dano físico' ? { ...n, value: 5 } : n))
+  const r = parseFormula('4d12+6+DF', sheetRefs(sheet, sys))
+  check('4d12 + 6 + DF usa o Dano físico', r.ok && r.roll.dice.join() === '12,12,12,12' && r.roll.bonus === 11, JSON.stringify(r))
+  const put = (patch: object) => cleanAction({ type: 'sheet', tokenId: 't1', op: { op: 'patch', list: 'items', id: 'k', patch } })
+  const ok = put({ img: 'a'.repeat(64), rarity: 'Raro', dice: '4d12' })
+  check('imagem, raridade e dados aceitos', ok?.type === 'sheet' && ok.op.op === 'patch' && isDeepStrictEqual(ok.op.patch, { img: 'a'.repeat(64), rarity: 'Raro', dice: '4d12' }))
+  check('endereço de fora não entra como imagem', put({ img: 'https://exemplo.com/x.png' }) === null)
+})
+
+test('Tower Uno: cartão de item entre mestre e jogador', async ({ browser }) => {
+  test.setTimeout(300_000)
+  const { ctx, host, player, errors } = await openPair(browser)
+  await openSheet(player, 'Kira'); await openSheet(host, 'Kira')
+  await typeInto(player, '[aria-label="Dano físico"]', '5')
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("Inventário")')
+  await typeInto(player, '.sheet [aria-label="Moedas"]', '30')
+  await player.click('button:has-text("+ Item")')
+  await player.locator('.tw-item[data-name="Novo item"]').waitFor()
+  check('item novo já abre, como Comum', (await player.locator('.tw-item-body').count()) === 1 && (await player.locator('.tw-rarity').inputValue()) === 'Comum')
+  await typeInto(player, '[aria-label="Nome do item"]', 'Mod: Abre-portas')
+  const N = 'Mod: Abre-portas'
+  await typeInto(player, '[aria-label="Tipo do item"]', 'Contundente')
+  await typeInto(player, '[aria-label="Usos do item"]', 'Ilimitado em RP')
+  await typeInto(player, `[aria-label="Descrição de ${N}"]`, 'Um mecanismo que concentra gás pressurizado do traje junto a mana para fornecer uma grande potencia momentânea em um soco, usado pelas equipes Berthianas para abrir portas e forçar passagem', { delay: 1 })
+  await typeInto(player, '[aria-label="Nome do efeito"]', 'Abrir passagem')
+  await typeInto(player, `[aria-label="Efeito de ${N}"]`, 'Possui (VANTAGEM) em testes de (FORÇA) que envolvam destruição fora de combates', { delay: 1 })
+  await typeInto(player, `[aria-label="Dados de ${N}"]`, '4d12')
+  await typeInto(player, `[aria-label="Dano de ${N}"]`, '+6 + DF')
+  await player.locator('.tw-pic input[type=file]').setInputFiles(path.join(FIXTURES, 'retrato.png'))
+  check('imagem do item aparece pros dois', await until(async () => (await player.locator('.tw-pic img').count()) === 1 && (await savedSheet(host, 't3')).items?.[0] !== undefined && !!((await savedSheet(host, 't3')).items![0] as { img?: string }).img, 20_000))
+  // na tela do mestre o cartão chegou fechado: abre
+  await host.click(`[aria-label="Abrir ${N}"]`)
+  check('mestre vê o cartão inteiro', await until(async () => (await host.locator('.tw-pic img').count()) === 1 && (await host.locator('[aria-label="Tipo do item"]').inputValue()) === 'Contundente'
+    && (await host.locator('[aria-label="Usos do item"]').inputValue()) === 'Ilimitado em RP' && (await host.locator('.tw-marked mark').allInnerTexts()).join() === 'VANTAGEM,FORÇA,DF'), (await host.locator('.tw-marked mark').allInnerTexts()).join())
+  await player.click(`[aria-label="Rolar ${N}"]`)
+  await host.waitForSelector('.panel.chat li.entry')
+  const r = await readResult(host)
+  check('dado do item rola 4d12 + 6 + Dano físico', r.values.length === 4 && r.values[0][0] === 12 && r.bonus === 11, JSON.stringify(r))
+  await player.locator('.sheet-toast .x').click()
+  await typeInto(player, `[aria-label="Dano de ${N}"]`, '+2+DM')
+  check('com DM o rótulo vira Dano mágico', await until(async () => (await player.locator('.tw-roll-box b').last().innerText()).toLowerCase() === 'dano mágico'))
+  await typeInto(player, `[aria-label="Dano de ${N}"]`, '+6 + DF')
+
+  // arma do formato de antes vira item
+  await player.evaluate(() => { const n = (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet
+    n.emit('sheet', { tokenId: 't3', b: 'm1', op: { op: 'add', list: 'weapons', id: 'w1' } })
+    n.emit('sheet', { tokenId: 't3', b: 'm1', op: { op: 'patch', list: 'weapons', id: 'w1', patch: { name: 'Adaga', damageType: 'cortante', attack: '1d20+2', damage: '1d4+DF' } } }) })
+  await player.click('button:has-text("Passar a arma antiga")')
+  const list = async () => ((await savedSheet(host, 't3')).items ?? []) as unknown as Record<string, unknown>[]
+  check('arma antiga vira cartão, sem perder nada', await until(async () => { const w = (await list()).find(i => i.name === 'Adaga'); return w?.kind === 'cortante' && w.dice === '1d4+DF' && w.effect === 'Ataque: 1d20+2' && !(await savedSheet(host, 't3')).weapons?.length }), JSON.stringify(await list()))
+
+  // fechar, arrastar e tirar
+  await player.click('[aria-label="Fechar Adaga"]')
+  check('fechar esconde o corpo só desse cartão', (await player.locator('.tw-item-body').count()) === 1)
+  const from = (await player.locator('[aria-label="Arrastar Adaga"]').boundingBox())!, to = (await player.locator('.tw-item').first().boundingBox())!
+  await player.mouse.move(from.x + 8, from.y + 16); await player.mouse.down(); await player.mouse.move(to.x + 20, to.y + to.height / 2, { steps: 10 }); await player.mouse.up()
+  check('arrastar muda a ordem na mesa', await until(async () => (await list())[0].name === 'Adaga'))
+
+  // prints e larguras
+  const box = (w: number, h: number) => player.locator('.sheet').evaluate((el, [w, h]) => { el.style.transform = 'translate(80px,20px)'; el.style.width = `${w}px`; el.style.height = `${h}px` }, [w, h])
+  const fits = () => player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1)
+  await player.mouse.move(5, 5)
+  await box(1100, 700); await player.screenshot({ path: path.join(OUT, 'tower_itens.png') })
+  for (const w of [1100, 760, 640, 380]) { await box(w, 700); check(`inventário cabe em ${w} px`, await fits()) }
+  await player.setViewportSize({ width: 390, height: 1000 })
+  check('inventário cabe no celular', await fits())
+  await player.locator(`.tw-item[data-name="${N}"]`).scrollIntoViewIfNeeded()
+  check('nome do item inteiro no celular', await player.locator(`.tw-item[data-name="${N}"] .tw-item-name`).evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await player.screenshot({ path: path.join(OUT, 'tower_itens_celular.png') })
+  await player.setViewportSize({ width: 1280, height: 800 })
+
+  for (let i = 0; i < 2; i++) await player.locator('.tw-item').filter({ has: player.locator('.tw-item-body') }).locator('.sheet-remove').first().click()
+  check('tirar pede dois cliques e tira o item', await until(async () => (await list()).length === 1))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
 })
 
 test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser }) => {
@@ -82,19 +164,12 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
   await player.locator('.sheet').evaluate(el => { el.style.transform = 'translate(80px,20px)'; el.style.width = '1100px'; el.style.height = '1060px' })
   await player.screenshot({ path: path.join(OUT, 'tower_ficha.png') })
 
-  // ---- inventário (provisório) e larguras ----
+  // ---- larguras ----
   const fits = () => player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1)
   for (const w of [1100, 1050, 1000, 800, 640, 380]) { await player.locator('.sheet').evaluate((el, w) => { el.style.width = `${w}px` }, w); check(`ficha cabe em ${w} px`, await fits()); if (w === 800) await player.screenshot({ path: path.join(OUT, 'tower_media.png') }) }
   await player.locator('.sheet').evaluate(el => { el.style.width = '1050px' })
   check('defesas não invadem os atributos na largura mais apertada', await player.evaluate(() => document.querySelector('.tw-defenses')!.lastElementChild!.getBoundingClientRect().right <= document.querySelector('.tw-sep')!.getBoundingClientRect().left))
-  await player.locator('.sheet').evaluate(el => { el.style.width = '380px' })
-  await player.click('.sheet-tab:has-text("Inventário")')
-  await player.click('button:has-text("+ Arma")')
-  check('armas continuam disponíveis no Inventário', await until(async () => (await player.locator('.sheet-card.weapon').count()) === 1))
-  check('inventário cabe na janela mínima', await fits())
   await player.setViewportSize({ width: 390, height: 844 })
-  check('inventário cabe no celular', await fits())
-  await player.screenshot({ path: path.join(OUT, 'tower_inventario_celular.png') })
   await player.click('.sheet-tab:has-text("Ficha")')
   check('ficha cabe no celular', await fits())
   await player.screenshot({ path: path.join(OUT, 'tower_celular.png') })

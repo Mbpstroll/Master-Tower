@@ -50,13 +50,14 @@ interface Props {
   waitingInit: boolean // está no combate e ainda não tem iniciativa
   hostHere: boolean // tem mestre na mesa pra sortear?
   onPortrait?: (id: string, f: File) => void // sem isso, a pessoa não pode enviar arquivo
+  onItemImage?: (tokenId: string, id: string, f: File) => void
   busy: boolean
   full: boolean // celular: tela cheia
   onHover: (over: boolean) => void // mouse em cima da ficha: a cena 3D descansa
   onClose: () => void
 }
 
-function SheetWindow({ token, system, saved, log, rolling, waitingInit, dispatch, hostHere, onPortrait, busy, full, onHover, onClose }: Props) {
+function SheetWindow({ token, system, saved, log, rolling, waitingInit, dispatch, hostHere, onPortrait, onItemImage, busy, full, onHover, onClose }: Props) {
   const skin = SKINS[system] ?? baseSkin
   const { ref, start } = useFloating(!full, skin.rectKey, skin.width)
   // abriu já embaixo do mouse parado: o pointerenter não vem
@@ -85,6 +86,7 @@ function SheetWindow({ token, system, saved, log, rolling, waitingInit, dispatch
       return id
     },
     onPortrait: onPortrait && (f => onPortrait(token.id, f)),
+    onItemImage: onItemImage && ((id, f) => onItemImage(token.id, id, f)),
     busy,
     patchToken: (p: TokenPatch) => dispatch({ type: 'patchToken', id: token.id, patch: p }),
     refs,

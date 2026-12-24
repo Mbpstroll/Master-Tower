@@ -2,7 +2,7 @@
 // No programa do mestre (B-05) só este arquivo muda (pasta local). O resto do app só usa loadLibrary/saveLibrary.
 import { z } from 'zod'
 import { FullSheetSchema } from '../sheet/validate'
-import { isAssetId } from '../table/validate'
+import { isAssetId } from '../table/assetId'
 import { MAX_EACH, type LibraryEntry } from './library'
 
 const KEY = 'mesa-library' // está na lista PREFS (ui/storage.ts)

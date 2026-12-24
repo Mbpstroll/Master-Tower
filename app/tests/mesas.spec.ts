@@ -1,7 +1,7 @@
 // Testes das várias mesas na sessão (B-36): regras sem navegador e o que vai pros jogadores.
 import path from 'node:path'
 import { test, type Page } from '@playwright/test'
-import { BoardFileSchema, importAction, toBoardFile, type BoardFile } from '../src/table/boardFile'
+import { BoardFileSchema, importAction, toBoardFile, type BoardFile, mapFiles } from '../src/table/boardFile'
 import { PLAIN } from '../src/table/openings'
 import { canDoSession } from '../src/table/permissions'
 import { applySession, boardView, defaultSession, MAX_BOARDS, normalizeSession, playerSession, sessionForPlayers } from '../src/table/session'
@@ -265,6 +265,10 @@ test('mesa em arquivo: o que entra e o que sai (B-37, sem navegador)', () => {
     { type: 'fogOn', on: true }, { type: 'fogArea', rect: { x: 0, z: 0, w: 2, l: 2 }, open: true },
     { type: 'combat', c: { op: 'start', ids: ['t1', 't5'] } },
     { type: 'sheet', tokenId: 't1', op: { op: 'text', field: 'alignment', value: 'Leal' } } as unknown as Action)
+  const seen: string[] = []
+  const withItem = run(s, { type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'items', id: 'k' } } as unknown as Action, { type: 'sheet', tokenId: 't1', op: { op: 'patch', list: 'items', id: 'k', patch: { img: 'd'.repeat(64) } } } as unknown as Action)
+  const moved = mapFiles(toBoardFile(withItem, 'm1', true)!, (src, kind) => { seen.push(src.id[0] + kind); return { ...src, id: 'e'.repeat(64) } })
+  check('imagem de item também vai no arquivo', seen.join() === 'aimage,bimage,cglb,cglb,dimage' && moved.sheets.t1.items[0].img === 'e'.repeat(64), seen.join())
   const file = toBoardFile(s, 'm1', true)!
   const back = BoardFileSchema.safeParse(JSON.parse(JSON.stringify(file)))
   check('o arquivo passa na conferência de quem importa', back.success)

@@ -30,13 +30,17 @@ export function toBoardFile(s: SessionState, b: string, withPlayers: boolean): B
 }
 
 // passa por todo arquivo que a mesa usa e troca pelo que f devolver. who = de quem é (pro aviso de arquivo que sumiu)
-export function mapFiles(b: BoardPart, f: (src: AssetRef, kind: FileKind, who: string) => AssetRef): BoardPart {
-  return {
+export function mapFiles(file: BoardFile, f: (src: AssetRef, kind: FileKind, who: string) => AssetRef): BoardFile {
+  const b = file.board
+  const image = (id: string, who: string) => f({ id, enc: 'raw' }, 'image', who).id
+  const board = {
     ...b,
     map: b.map.kind === 'placeholder' ? b.map : { ...b.map, src: f(b.map.src, b.map.kind, b.map.name) },
-    tokens: b.tokens.map(t => (t.img ? { ...t, img: f({ id: t.img, enc: 'raw' }, 'image', t.name).id } : t)),
+    tokens: b.tokens.map(t => (t.img ? { ...t, img: image(t.img, t.name) } : t)),
     assets: b.assets.map(a => (a.src ? { ...a, src: f(a.src, 'glb', a.name) } : a)),
   }
+  const sheets = Object.fromEntries(Object.entries(file.sheets).map(([id, s]) => [id, { ...s, items: s.items.map(it => (it.img ? { ...it, img: image(it.img, it.name) } : it)) }]))
+  return { ...file, board, sheets }
 }
 
 // a mesa do arquivo vira a ação que cria a mesa. Tudo ganha id novo: o mesmo arquivo pode entrar duas vezes na sessão

@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { LEN, LEVEL, MAX_ITEMS, NUM, QTY, SKILL_KINDS } from './limits'
 import { ADJ_IDS, CIRCLES, HIT_DICE, MAX_SLOTS, MAX_SPELLS, PROF_IDS } from './dnd'
+import { isAssetId } from '../table/assetId'
 import type { SheetOp } from './types'
 
 const int = (lo: number, hi: number) => z.number().transform(n => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo))))
@@ -34,7 +35,11 @@ const PATCH = {
     rechargeOn: maybe(z.boolean()), recharge: maybe(text(LEN.short)),
     usesOn: maybe(z.boolean()), uses: maybe(text(LEN.short)),
   }),
-  items: patchOf({ name, qty: maybe(int(QTY.min, QTY.max)), desc: maybe(text(LEN.desc)) }),
+  items: patchOf({
+    name, qty: maybe(int(QTY.min, QTY.max)), desc: maybe(text(LEN.desc)),
+    img: maybe(z.string().refine(isAssetId).nullable()), rarity: name, kind: name, uses: name, effectName: name,
+    effect: maybe(text(LEN.desc)), dice: maybe(text(LEN.formula)), dmg: maybe(text(LEN.formula)),
+  }),
 }
 const List = z.enum(['attrs', 'nums', 'bars', 'weapons', 'skills', 'items', 'coins'])
 
@@ -103,7 +108,11 @@ export const FullSheetSchema = z.object({
     effect: S(LEN.skillDesc).optional(), kind: z.enum(SKILL_KINDS).optional(),
     costOn: z.boolean(), cost: S(LEN.short), rechargeOn: z.boolean(), recharge: S(LEN.short), usesOn: z.boolean(), uses: S(LEN.short),
   }), MAX_ITEMS.skills),
-  items: many(z.object({ id: SId, name: S(LEN.name), qty: N, desc: S(LEN.desc) }), MAX_ITEMS.items),
+  items: many(z.object({
+    id: SId, name: S(LEN.name), qty: N, desc: S(LEN.desc),
+    img: z.string().refine(isAssetId).nullable().optional(), rarity: S(LEN.name).optional(), kind: S(LEN.name).optional(), uses: S(LEN.name).optional(), effectName: S(LEN.name).optional(),
+    effect: S(LEN.desc).optional(), dice: S(LEN.formula).optional(), dmg: S(LEN.formula).optional(),
+  }), MAX_ITEMS.items),
   dnd: z.object({
     className: S(LEN.name), race: S(LEN.name), background: S(LEN.name), speed: S(LEN.name),
     traits: S(LEN.desc), ideals: S(LEN.desc), bonds: S(LEN.desc), flaws: S(LEN.desc), langs: S(LEN.langs),

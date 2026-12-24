@@ -33,6 +33,8 @@ export function sheetRefs(sheet: Sheet, sys: SystemDef): FormulaRef[] {
   return [
     ...sheet.attrs.map(a => ({ name: a.name, value: sys.modifier ? sys.modifier(a.value) : a.value })),
     ...sheet.nums.map(n => ({ name: n.name, value: n.value })),
+    // Tower Uno: DF = Dano físico, DM = Dano mágico, DC = crítico, DA = adicional
+    ...(sys.id === 'free' ? sheet.nums.filter(n => n.name.startsWith('Dano ')).map(n => ({ name: 'D' + n.name[5].toUpperCase(), value: n.value })) : []),
   ]
 }
 

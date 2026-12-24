@@ -19,7 +19,7 @@ const PackSchema = BoardFileSchema.extend({
 
 export async function packBoard(file: BoardFile): Promise<Blob> {
   const used = new Map<string, { src: AssetRef; kind: FileKind; who: string }>()
-  mapFiles(file.board, (src, kind, who) => { if (!used.has(src.id)) used.set(src.id, { src, kind, who }); return src })
+  mapFiles(file, (src, kind, who) => { if (!used.has(src.id)) used.set(src.id, { src, kind, who }); return src })
   const blobs: Blob[] = [], files: { id: string; kind: FileKind; size: number }[] = []
   for (const { src, kind, who } of used.values()) {
     let blob: Blob
@@ -52,7 +52,7 @@ export async function openPack(pack: Blob): Promise<{ file: BoardFile; blobs: Ma
     at += f.size
   }
   if (at !== pack.size) throw new Error(BAD)
-  mapFiles(file.board as BoardFile['board'], (src, kind) => { if (blobs.get(src.id)?.kind !== kind) throw new Error(BAD); return src })
+  mapFiles(file as BoardFile, (src, kind) => { if (blobs.get(src.id)?.kind !== kind) throw new Error(BAD); return src })
   return { file: file as BoardFile, blobs }
 }
 
@@ -63,5 +63,5 @@ export async function storePack(rt: Runtime, { file, blobs }: Awaited<ReturnType
     refs.set(id, kind === 'glb' ? await uploadGlb(rt, new File([blob], 'modelo.glb'))
       : { id: (await rt.assets!.upload(blob, { type: blob.type })).id, enc: 'raw' })
   }
-  return { ...file, board: mapFiles(file.board, src => refs.get(src.id)!) }
+  return mapFiles(file, src => refs.get(src.id)!)
 }

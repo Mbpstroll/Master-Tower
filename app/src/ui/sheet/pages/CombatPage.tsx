@@ -24,7 +24,7 @@ export default function CombatPage({ sheet, op, add, refs, roll }: PageProps) {
   )
 }
 
-export function Weapons({ sheet, op, add, refs, roll }: Pick<PageProps, 'sheet' | 'op' | 'add' | 'refs' | 'roll'>) {
+function Weapons({ sheet, op, add, refs, roll }: Pick<PageProps, 'sheet' | 'op' | 'add' | 'refs' | 'roll'>) {
   return (
     <Section title="Armas" count={sheet.weapons.length} max={MAX_ITEMS.weapons} onAdd={() => add('weapons')} addLabel="Arma">
       {!sheet.weapons.length && <p className="sheet-empty">Nenhuma arma ainda.</p>}

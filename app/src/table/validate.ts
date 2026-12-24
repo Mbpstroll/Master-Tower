@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import { MAX_DICE, MAX_BONUS, MAX_LOG, MAX_MSG, isDieSides } from './dice'
 import { FullSheetSchema, SheetOpSchema } from '../sheet/validate'
+import { isAssetId } from './assetId'
 import { isSystemId, type SystemId } from '../system'
 import { MAX_AREA_SIZE, MAX_AREAS, MAX_STROKE_PTS, MAX_STROKES } from './actions'
 import { MAX_COMBAT } from './combat'
@@ -17,8 +18,6 @@ import { MAX_WALL_CELLS, MAX_WALL_COORD, WALL_MAX_H } from './walls'
 import { MAX_BOARD_NAME, MAX_BOARDS, SESSION_KEYS } from './session'
 import type { Action, DieSides, PlayerAction, SessionState, TableState, TokenPatch } from './types'
 
-// id de arquivo no estado: asset da página do Claude ou blob: URL no modo local
-export const isAssetId = (s: unknown): s is string => typeof s === 'string' && (/^[A-Za-z0-9]{16,64}$/.test(s) || s.startsWith('blob:'))
 
 const clamp = (lo: number, hi: number) => z.number().transform(n => Math.max(lo, Math.min(hi, n)))
 const clampInt = (lo: number, hi: number) => clamp(lo, hi).transform(n => Math.round(n))

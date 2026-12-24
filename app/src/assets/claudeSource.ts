@@ -46,7 +46,13 @@ export async function uploadPortrait(rt: Runtime, file: File): Promise<string> {
   return r.id
 }
 
-async function resizeImage(file: File, maxW: number, maxH: number, type: string, q: number, cover: boolean): Promise<{ blob: Blob; w: number; h: number }> {
+// Imagem de item (cartão do Tower Uno): inteira, até 512 px. Fundo na cor do cartão: JPEG não tem transparência
+export async function uploadItemImage(rt: Runtime, file: File): Promise<string> {
+  const { blob } = await resizeImage(file, 512, 512, 'image/jpeg', 0.88, false, '#353841')
+  return (await uploads(rt).upload(blob, { type: 'image/jpeg' })).id
+}
+
+async function resizeImage(file: File, maxW: number, maxH: number, type: string, q: number, cover: boolean, bg?: string): Promise<{ blob: Blob; w: number; h: number }> {
   const url = URL.createObjectURL(file)
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Não consegui abrir essa imagem. Use PNG, JPEG ou WebP (foto .heic do celular não abre no navegador).')); i.src = url })
@@ -61,7 +67,9 @@ async function resizeImage(file: File, maxW: number, maxH: number, type: string,
     }
     const c = document.createElement('canvas')
     c.width = w; c.height = h
-    c.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, w, h)
+    const g = c.getContext('2d')!
+    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h) }
+    g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h)
     const blob = await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Imagem inválida'))), type, q))
     return { blob, w, h }
   } finally { URL.revokeObjectURL(url) }

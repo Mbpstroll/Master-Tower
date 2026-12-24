@@ -38,7 +38,21 @@ export interface SheetSkill {
   uses: string
 }
 
-export interface SheetItem { id: string; name: string; qty: number; desc: string }
+export interface SheetItem {
+  id: string
+  name: string
+  qty: number
+  desc: string
+  // só no cartão de item do Tower Uno
+  img?: string | null
+  rarity?: string // vazio = Comum
+  kind?: string // Contundente, Cortante...
+  uses?: string // Ilimitado em RP...
+  effectName?: string
+  effect?: string
+  dice?: string // 4d12
+  dmg?: string // o que soma: +6+DF
+}
 
 // Parte só do D&D 5e. prof: 0 nada, 1 proficiente, 2 dobrada; adj: ajuste manual (chaves em sheet/dnd.ts).
 export interface DndSheet {

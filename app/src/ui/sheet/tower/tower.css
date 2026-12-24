@@ -8,8 +8,8 @@
 .tower :is(h2, h3, input, textarea, button, .sheet-input, .btn) { font-family: inherit; }
 .tower h3 { font-weight: 700; }
 .tower .sheet-body section { margin-top: 0; border-top: 0; } /* sem a linha que o app põe entre seções */
-.tower .sheet-scroll { display: block; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
-.tower .sheet-body { overflow: visible; padding: 17px; }
+.tower .sheet-scroll { display: flex; flex-direction: column; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.tower .sheet-body { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; overflow: visible; padding: 17px; }
 .tower .sheet-bar { background: var(--panel); padding: 10px 17px 0; }
 .tower .sheet-tabs { margin-right: auto; width: auto; order: 0; gap: 4px; }
 .tower .sheet-tab { font: 700 14px/1.2 Inter, system-ui, sans-serif; min-height: 44px; padding: 0 18px; color: var(--ink); border: 0; border-radius: 12px 12px 0 0; }
@@ -116,6 +116,77 @@ button.tw-num-head:hover { color: var(--gold); }
 .tw-credit { grid-column: 1 / -1; margin: 0 17px 0 0; font-size: 12px; color: var(--dim); }
 .tw-credit a { color: inherit; }
 
+/* aba Inventário: o cartão de item do "Mod: Abre-portas" */
+.tower .sheet-body:has(.tw-inv) { padding: 0; align-content: stretch; background: #340201; }
+.tw-inv { --aco: #747884; --bloco: #353841; --prata: #c9cbd1; --ciano: #12d6e6; padding-bottom: 20px; }
+.tw-strip { display: flex; align-items: center; gap: 14px; margin: 20px 0; padding: 8px 20px; background: #4a0000; }
+.tw-strip h2 { margin: 0 auto 0 0; font-size: 18px; font-weight: 700; text-transform: uppercase; }
+.tw-strip label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.tower .tw-strip .sheet-input { width: 76px; font-size: 15px; font-weight: 700; color: var(--gold); }
+.tw-inv > :is(.sheet-empty, .sheet-sortable, .tw-old) { margin: 0 20px; }
+.tw-inv > .tw-old { display: block; margin-bottom: 18px; }
+.tw-inv .sheet-sortable.columns, .tw-inv .sheet-sortable.columns > ol { gap: 18px; }
+.tw-item { container: item / inline-size; padding: 14px 18px 18px; border-radius: 12px; background: var(--aco); }
+.tw-inv li.lifted .tw-item { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 0 2px var(--gold); }
+.tw-item > header { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.tw-item .sheet-handle { width: 20px; margin-left: -10px; color: #fff; opacity: .65; }
+.tw-item .sheet-handle:hover { opacity: 1; background: none; }
+.tower .tw-item .tw-item-name { flex: 1; width: 0; margin-left: 0; font-size: 20px; line-height: 1.3; font-weight: 700; color: var(--gold); text-transform: uppercase; text-overflow: ellipsis; }
+.tw-times { font-weight: 700; }
+.tower .tw-item .sheet-input.tw-rarity { flex: none; width: 104px; min-height: 0; margin: 0; padding: 5px 14px; border-radius: 9px; background: linear-gradient(90deg, #8c8c8c, #c6c6c6 50%, #8c8c8c); color: #262626; font-size: 16px; line-height: 1.2; font-weight: 700; text-align: center; text-transform: uppercase; }
+@supports (field-sizing: content) { .tower .tw-item .sheet-input.tw-rarity { field-sizing: content; width: auto; min-width: 60px; max-width: 45%; } }
+.tw-toggle { flex: none; width: 40px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.tw-toggle svg { display: block; margin: auto; transition: transform .15s; }
+.tw-toggle[aria-expanded='false'] svg { transform: rotate(180deg); }
+.tw-item-body { display: grid; gap: 12px; margin-top: 12px; }
+.tw-pair { display: grid; grid-template-columns: minmax(0, 551fr) minmax(0, 415fr); gap: 11px; }
+.tw-block { padding: 16px 14px; border-radius: 11px; background: var(--bloco); color: var(--prata); }
+.tower .tw-block .sheet-input::placeholder { color: var(--prata); opacity: .55; }
+.tower .tw-block .tw-block-title { margin-bottom: 4px; font-size: 15px; line-height: 1.35; font-weight: 700; color: var(--gold); text-transform: uppercase; }
+.tower .tw-block .tw-uses { margin-bottom: 6px; font-weight: 700; color: #fff; text-transform: uppercase; }
+.tw-pic { position: relative; min-height: 200px; border-radius: 11px; overflow: hidden; background: var(--bloco); display: grid; place-items: center; }
+.tw-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tw-pic-btn { min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: #340201; color: var(--gold); font-size: 13px; font-weight: 700; cursor: pointer; }
+.tw-pic:has(img) .tw-pic-btn { position: absolute; bottom: 10px; }
+@media (hover: hover) { .tw-pic:has(img) .tw-pic-btn { opacity: 0; } .tw-pic:is(:hover, :focus-within) .tw-pic-btn { opacity: 1; } }
+/* texto com trechos coloridos: por cima do campo enquanto ninguém digita nele */
+.tw-marked { display: grid; }
+.tw-marked > * { grid-area: 1 / 1; min-width: 0; }
+.tw-marked > span { pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tw-marked:focus-within > span { display: none; }
+.tower .tw-marked:not(:focus-within) > .sheet-input { color: transparent; }
+.tw-marked mark { background: none; color: var(--teal); font-weight: 700; }
+.tw-rolls { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.tw-rolls > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 12px; min-width: 0; }
+.tw-rolls .tw-icon { flex: none; width: 60px; height: 60px; }
+.tw-die { flex: none; padding: 0; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; }
+.tw-die:hover:not(:disabled) { color: var(--gold); }
+.tw-die:disabled { cursor: default; }
+.tw-roll-box { flex: 1; max-width: 150px; min-width: 0; text-align: center; }
+.tw-roll-box b { display: block; margin-bottom: 7px; font-size: 14px; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
+.tower .tw-roll-box .sheet-input { height: 46px; padding: 0 6px; border-radius: 11px; background: var(--bloco); color: var(--prata); font-size: 22px; font-weight: 400; text-align: center; }
+.tower .tw-roll-box .sheet-input::placeholder { color: var(--prata); opacity: .45; }
+.tw-roll-box .tw-marked > span { align-self: center; font-size: 22px; color: var(--prata); white-space: nowrap; overflow: hidden; }
+.tw-roll-box mark { color: var(--ciano); }
+.tw-item-foot { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; }
+.tw-item-foot label { display: flex; align-items: center; gap: 8px; }
+.tower .tw-item-foot .sheet-input { width: 58px; min-height: 32px; background: var(--bloco); }
+.tw-item .tw-bad { padding: 6px 10px; border-radius: 8px; background: var(--bloco); }
+.tower .tw-item .sheet-remove { color: #fff; }
+@container item (max-width: 400px) {
+  .tw-pair { grid-template-columns: minmax(0, 1fr); }
+  .tw-pic { order: -1; min-height: 180px; }
+  .tw-pic:not(:has(img)) { min-height: 90px; }
+  .tw-rolls, .tw-rolls > div { gap: 8px; }
+  .tw-rolls .tw-icon { width: 44px; height: 44px; }
+  .tw-roll-box b { font-size: 12px; }
+  .tower .tw-roll-box .sheet-input, .tw-roll-box .tw-marked > span { font-size: 18px; }
+  .tw-item > header { gap: 4px; }
+  .tw-item .sheet-handle { width: 26px; }
+  .tower .tw-item .tw-item-name { font-size: 17px; }
+  .tower .tw-item .sheet-input.tw-rarity { padding: 5px 10px; font-size: 14px; }
+}
+
 /* janela média: atributos embaixo, em duas linhas */
 @container sheet (max-width: 1040px) {
   .tw-main { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin-right: 0; }
@@ -133,6 +204,9 @@ button.tw-num-head:hover { color: var(--gold); }
 /* janela estreita e celular: uma coluna, na ordem de quem joga */
 @container sheet (max-width: 700px) {
   .tower .sheet-body { padding: 14px; }
+  .tw-strip { margin: 14px 0; padding: 8px 14px; }
+  .tw-inv > :is(.sheet-empty, .sheet-sortable, .tw-old) { margin-inline: 12px; }
+  .tw-item { padding: 10px 14px 14px; }
   .tw-main { display: flex; flex-direction: column; gap: 16px; }
   .tw-left, .tw-mid { display: contents; }
   .tw-who { order: 1; } .tw-bars { order: 2; } .tw-defenses { order: 3; } .tw-attrs { order: 4; align-self: stretch; } .tw-damages { order: 5; } .tw-magics { order: 6; } .tw-credit { order: 7; }
@@ -155,4 +229,6 @@ button.tw-num-head:hover { color: var(--gold); }
   .tw-kind { width: 40px; height: 40px; }
   .tw-bar, .tower .tw-bar .sheet-input { height: 36px; border-radius: 18px; }
   .tower .sheet-input.tw-fact { min-height: 40px; min-width: 44px; }
+  .tw-item .sheet-handle { min-height: 40px; }
+  .tower .tw-item-foot :is(.sheet-input, .sheet-remove) { min-height: 40px; }
 }

@@ -13,6 +13,7 @@ export interface PageProps {
   op: (o: SheetOp) => void // manda uma mudança da ficha (vira ação 'sheet' da mesa)
   add: (list: ListKey) => string // item novo no fim da lista; devolve o id dele
   onPortrait?: (f: File) => void // envia e troca o retrato do token; sem isso, a pessoa não pode enviar arquivo
+  onItemImage?: (id: string, f: File) => void // o mesmo pra imagem de um item
   busy: boolean // tem arquivo sendo enviado
   patchToken: (p: TokenPatch) => void // nome, vida e mana são os do token
   refs: FormulaRef[] // nomes que as fórmulas entendem (atributos e outros números)

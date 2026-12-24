@@ -26,7 +26,7 @@ import type { LabelRefs } from '../../scene/Labels'
 import { MAX_PEOPLE, newId, tokenDefaults } from '../../table/state'
 import { MissingFile } from '../../assets/src'
 import MapProgress from '../../ui/MapProgress'
-import { uploadAudio, uploadGlb, uploadMapImage, uploadPortrait } from '../../assets/claudeSource'
+import { uploadAudio, uploadGlb, uploadItemImage, uploadMapImage, uploadPortrait } from '../../assets/claudeSource'
 import { useMusic, useMusicControls } from '../../features/music/useMusic'
 import MusicPanel from '../../features/music/MusicPanel'
 import CombatPanel, { TurnBanner } from '../../features/combat/CombatPanel'
@@ -309,6 +309,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     const id = await upload('Enviando imagem…', () => uploadPortrait(rt, f))
     if (id) dispatch({ type: 'patchToken', id: tokenId, patch: { img: id } })
   })
+  const sendItemImage = useStable(async (tokenId: string, id: string, f: File) => {
+    const img = await upload('Enviando imagem…', () => uploadItemImage(rt, f))
+    if (img) dispatch({ type: 'sheet', tokenId, op: { op: 'patch', list: 'items', id, patch: { img } } })
+  })
   const onPortrait = useStable((f: File) => { if (token) void sendPortrait(token.id, f) })
 
   const patchTok = useStable((id: string, p: TokenPatch) => dispatch({ type: 'patchToken', id, patch: p }))
@@ -401,7 +405,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} open={chatOpen} setOpen={setChatOpen} />
 
-      {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} waitingInit={state.combat?.list.some(e => e.id === sheetToken.id && e.init === null) ?? false} dispatch={dispatch} hostHere={hostHere} onPortrait={rt.assets ? sendPortrait : undefined} busy={!!busy} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
+      {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} waitingInit={state.combat?.list.some(e => e.id === sheetToken.id && e.init === null) ?? false} dispatch={dispatch} hostHere={hostHere} onPortrait={rt.assets ? sendPortrait : undefined} onItemImage={rt.assets ? sendItemImage : undefined} busy={!!busy} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
 
       <Dice3d dice={dice} />
 

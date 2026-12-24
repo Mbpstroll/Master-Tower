@@ -775,6 +775,15 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   await openToken(host, 'Aria')
   await host.locator('.panel.right input[type=file]').setInputFiles(path.join(FIXTURES, 'retrato.png'))
   await until(async () => !!(await boards(host))[0].tokens.find(t => t.name === 'Aria')!.img)
+  // e um item com imagem na ficha dela
+  await host.click('.open-sheet')
+  await host.click('.sheet-tab:has-text("Inventário")')
+  await host.click('button:has-text("+ Item")')
+  await host.locator('.tw-pic input[type=file]').setInputFiles(path.join(FIXTURES, 'retrato.png'))
+  const itemImg = (p: Page) => p.evaluate(() => Object.values((globalThis as unknown as { __mesaNet: { session: { sheets: Record<string, { items: { img?: string }[] }> } } }).__mesaNet.session.sheets).find(s => s.items[0]?.img)?.items[0].img ?? '')
+  await until(async () => !!(await itemImg(host)))
+  const item = await itemImg(host)
+  await host.click('[aria-label="Fechar ficha"]')
   await host.keyboard.press('Escape')
 
   const download = async (name: string, players: boolean) => {
@@ -792,7 +801,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   const full = await download('completa.mesa', true)
   const bare = await download('sem_personagens.mesa', false)
   const from = (await boards(host))[0], glb = from.assets.find(a => a.kind === 'glb')!.src!.id
-  const used = [from.map.src!.id, glb, from.tokens.find(t => t.name === 'Aria')!.img!]
+  const used = [from.map.src!.id, glb, from.tokens.find(t => t.name === 'Aria')!.img!, item]
   const sizes = await Promise.all(used.map(id => size(host, id)))
   const bytes = readFileSync(full)
   check('o .glb usado duas vezes entra uma vez só', bytes.length < sizes.reduce((a, b) => a + b, 0) + 20_000, `${bytes.length} e ${sizes}`)
@@ -821,6 +830,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   await other.locator('.board-open').click()
   await ana.locator('.board-tab[role=tab]').nth(1).click()
   check('liberada: o mapa importado chega no jogador', await until(async () => (await size(ana, used[0])) === sizes[0], 20_000))
+  check('a imagem do item também chega nele', (await itemImg(ana)) === item && (await size(ana, item)) === sizes[3], String(sizes[3]))
   await other.screenshot({ path: path.join(OUT, 'mesa_importada.png') })
 
   // outro sistema de RPG
