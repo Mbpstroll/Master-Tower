@@ -5,7 +5,7 @@
 import { test } from '@playwright/test'
 import path from 'node:path'
 import { PENDING_MS, settle } from '../src/screens/table/useLivePositions'
-import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, until } from './helpers'
+import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, openToken, until } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -325,5 +325,48 @@ test('mapa .glb enviado pelo mestre', async ({ browser }) => {
   check('parede nasce na altura do chão do mapa', y > 0.5, String(y))
   await host.screenshot({ path: path.join(OUT, 'parede_glb.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+// B-68: o campo do painel mostra o que a pessoa digita, não o que o mestre ainda não respondeu
+test('painel do token: jogador digita rápido e nada se perde (B-68)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const token = async (id: string) => (await savedTokens(host)).find(t => t.id === id)!
+  const kira = (await savedTokens(host)).find(t => t.name === 'Kira')!.id
+  const ins = player.locator('.panel.right')
+  // tecla em cima de tecla dentro da página: a resposta do mestre nunca chega no meio
+  const type = (sel: string, text: string) => player.evaluate(([sel, text]) => {
+    const el = document.querySelector<HTMLInputElement>(sel)!
+    el.focus()
+    if (el.type !== 'number') el.setSelectionRange(el.value.length, el.value.length)
+    for (const c of text) document.execCommand('insertText', false, c)
+  }, [sel, text])
+
+  await openToken(player, 'Kira')
+  await type('.panel.right input.name', ' da Lua')
+  check('nome: aparece inteiro na hora', (await ins.locator('input.name').inputValue()) === 'Kira da Lua', await ins.locator('input.name').inputValue())
+  check('nome: chega inteiro no mestre', await until(async () => (await token(kira)).name === 'Kira da Lua'), (await token(kira)).name)
+
+  for (const [label, key, text, want] of [['Vida atual', 'hp', '17', 17], ['Mana atual', 'mp', '13', 13]] as const) {
+    await ins.locator(`[aria-label="${label}"]`).fill('')
+    await type(`.panel.right [aria-label="${label}"]`, text)
+    check(`${label}: chega certo no mestre`, await until(async () => (await token(kira))[key] === want), String((await token(kira))[key]))
+  }
+
+  // troca de token no meio da digitação: o texto fica no token de onde saiu
+  await type('.panel.right input.name', ' Nova')
+  const [x, y] = await tagPos(player, 'Aria')
+  await player.mouse.click(x + 52, y + 100)
+  check('outro token: o painel mostra o nome dele', await until(async () => (await ins.locator('input.name').inputValue()) === 'Aria'))
+  check('outro token: o texto vai pro token certo', await until(async () => (await token(kira)).name === 'Kira da Lua Nova'), (await token(kira)).name)
+  // com a ficha aberta, painel e ficha são do mesmo token: não pode aparecer painel repetido
+  await player.click('.open-sheet')
+  await player.waitForSelector('.sheet')
+  await ins.locator('[aria-label="Vida atual"]').fill('19')
+  await until(async () => (await token('t1')).hp === 19)
+  check('com a ficha aberta: um painel só', (await ins.count()) === 1, String(await ins.count()))
+  check('outro token: o nome dele não muda', (await token('t1')).name === 'Aria')
+  await player.screenshot({ path: path.join(OUT, 'painel_token.png') })
+  check('sem erro na página', errors.length === 0, errors.join(' | '))
   await ctx.close()
 })

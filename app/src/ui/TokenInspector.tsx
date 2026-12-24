@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import Stat from './Stat'
+import { useDraft } from './sheet/fields/useDraft'
 import type { SheetBar } from '../sheet/types'
 import FileButton from './FileButton'
 import { COLORS } from '../table/state'
@@ -12,9 +13,9 @@ interface Props {
   isHost: boolean
   canUpload: boolean
   busy: string | null
-  patch: (p: TokenPatch) => void
+  patchToken: (id: string, p: TokenPatch) => void // com o id: o rascunho pode ser mandado depois de trocar de token (B-68)
   extraBars: SheetBar[] // barras extras da ficha (ficam acima da vida); inimigo não tem
-  patchBar: (id: string, p: { cur?: number; max?: number }) => void
+  patchBar: (tokenId: string, id: string, p: { cur?: number; max?: number }) => void
   onPortrait: (f: File) => void
   onOpenSheet: () => void
   onRemove: () => void
@@ -27,19 +28,21 @@ interface Props {
 
 // Painel do token selecionado: nome, vida, mana, imagem e cor. O tipo não muda depois de criado.
 // Inimigo aberto por um jogador: tudo só pra leitura. Token de jogador tem o botão da ficha (B-02).
-function TokenInspector({ token, isHost, canUpload, busy, patch, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose, boards, onToBoard, libLabel, onSaveLib }: Props) {
+function TokenInspector({ token, isHost, canUpload, busy, patchToken, extraBars, patchBar, onPortrait, onOpenSheet, onRemove, onClose, boards, onToBoard, libLabel, onSaveLib }: Props) {
+  const patch = (p: TokenPatch) => patchToken(token.id, p)
+  const name = useDraft(token.name, v => patch({ name: v }))
   const enemy = isEnemy(token)
   const locked = enemy && !isHost
   return (
     <aside className={`panel right ${enemy ? 'enemy' : ''}`}>
       <div className="ins-head">
-        <input className="name" value={token.name} disabled={locked} onChange={e => patch({ name: e.target.value.slice(0, 40) })} aria-label="Nome" />
+        <input className="name" value={name.shown} disabled={locked} onChange={e => name.change(e.target.value.slice(0, 40))} onBlur={name.end} aria-label="Nome" />
         <button className="x" onClick={onClose} aria-label="Fechar">×</button>
       </div>
       {!enemy && <button className="btn primary wide open-sheet" onClick={onOpenSheet}>Abrir ficha</button>}
       {extraBars.map(b => (
-        <Stat key={b.id} label={b.name} kind="extra" color={b.color} cur={b.cur} max={b.max} readOnly={locked}
-          onCur={v => patchBar(b.id, { cur: Math.min(v, b.max) })} onMax={v => patchBar(b.id, { max: v, cur: Math.min(b.cur, v) })} />
+        <Stat key={b.id} label={b.name} kind="extra" color={b.color} cur={b.cur} max={b.max} curMax={b.max} readOnly={locked}
+          onCur={v => patchBar(token.id, b.id, { cur: v })} onMax={v => patchBar(token.id, b.id, { max: v, cur: Math.min(b.cur, v) })} />
       ))}
       <Stat label="Vida" kind="hp" cur={token.hp} max={token.hpMax} readOnly={locked}
         onCur={v => patch({ hp: v })} onMax={v => patch({ hpMax: v, hp: Math.min(token.hp, v) })} />

@@ -30,7 +30,7 @@ export const isOpen = (fog: Fog, p: { x: number; z: number }) =>
 // token de jogador nunca some (senão a pessoa perde o próprio personagem); inimigo some no quadrado coberto
 export const tokenShown = (fog: Fog, t: Pick<Token, 'kind' | 'x' | 'z'>) => t.kind === 'player' || isOpen(fog, t)
 // objeto pode ficar em cima de uma linha: aparece se algum canto dele está à vista
-const assetShown = (fog: Fog, a: Pick<TableAsset, 'x' | 'z'>) =>
+export const assetShown = (fog: Fog, a: Pick<TableAsset, 'x' | 'z'>) =>
   [-0.45, 0.45].some(i => [-0.45, 0.45].some(j => isOpen(fog, { x: a.x + i, z: a.z + j })))
 
 const cache = new WeakMap<TableState, TableState>() // a mesma mesa é consultada a cada movimento do mouse num arrasto

@@ -1,7 +1,8 @@
 // Sons que a mesa pede quando muda: compara a mesa de antes com a de depois.
 // Funciona igual no mestre e no jogador, com ação, com a visão da névoa ou com a mesa inteira,
 // porque só olha o resultado. Puro, testado sem navegador (tests/sons.spec.ts).
-import type { TableState } from '../../table/types'
+import type { Fog, TableState } from '../../table/types'
+import { assetShown, isOpen } from '../../table/fog'
 import type { SfxName } from './catalog'
 
 export interface ChangeCtx {
@@ -12,13 +13,15 @@ export interface ChangeCtx {
 export function soundsFor(prev: TableState, next: TableState, ctx: ChangeCtx): SfxName[] {
   const out: SfxName[] = []
 
-  // token ou objeto que trocou de lugar (só a altura mudando é o 'settle', sem som)
-  const moved = (a: { id: string; x: number; z: number }[], b: { id: string; x: number; z: number }[]) => {
+  // token ou objeto que trocou de lugar (só a altura mudando é o 'settle', sem som).
+  // Quem para na parte coberta pela névoa não faz som pra ninguém, nem token de jogador (B-66)
+  type Item = { id: string; x: number; z: number }
+  const moved = (a: Item[], b: Item[], shown: (fog: Fog, i: Item) => boolean) => {
     if (a === b) return false
     const at = new Map(a.map(i => [i.id, i]))
-    return b.some(i => { const o = at.get(i.id); return !!o && (o.x !== i.x || o.z !== i.z) })
+    return b.some(i => { const o = at.get(i.id); return !!o && (o.x !== i.x || o.z !== i.z) && shown(next.fog, i) })
   }
-  if (moved(prev.tokens, next.tokens) || moved(prev.assets, next.assets)) out.push('token.drop')
+  if (moved(prev.tokens, next.tokens, isOpen) || moved(prev.assets, next.assets, assetShown)) out.push('token.drop')
 
   if (prev.openings !== next.openings) {
     const key = (o: { d: string; x: number; z: number }) => `${o.d}:${o.x}:${o.z}`

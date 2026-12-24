@@ -265,7 +265,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   // ação grande demais (anotações longas) vai como mesa inteira
   await host.keyboard.press('Escape')
   await zeroNet(host)
-  await openSheet(player, 'Aria')
+  await openSheet(player, 'Bram') // a Aria fica atrás dos tokens novos nesta altura
   await player.click('.sheet-tab:has-text("Anotações")')
   const long = 'Diário da campanha. '.repeat(200)
   await player.locator('[aria-label="Anotações"]').fill(long)

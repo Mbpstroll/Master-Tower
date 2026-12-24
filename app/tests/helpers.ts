@@ -98,7 +98,7 @@ export async function dragOnto(page: Page, name: string, target: string, steps =
 }
 
 // tokens salvos da primeira mesa (modo local), lidos do localStorage da aba
-export async function savedTokens(page: Page): Promise<{ id: string; name: string; x: number; z: number }[]> {
+export async function savedTokens(page: Page): Promise<{ id: string; name: string; x: number; z: number; hp: number; mp: number }[]> {
   return page.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.tokens ?? [])
 }
 

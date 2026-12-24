@@ -296,8 +296,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     if (id && token) dispatch({ type: 'patchToken', id: token.id, patch: { img: id } })
   })
 
-  const patchTok = useStable((p: TokenPatch) => { if (token) dispatch({ type: 'patchToken', id: token.id, patch: p }) })
-  const patchBar = useStable((id: string, p: Partial<SheetBar>) => { if (token) dispatch({ type: 'sheet', tokenId: token.id, op: { op: 'patch', list: 'bars', id, patch: p } }) })
+  const patchTok = useStable((id: string, p: TokenPatch) => dispatch({ type: 'patchToken', id, patch: p }))
+  const patchBar = useStable((tokenId: string, id: string, p: Partial<SheetBar>) => dispatch({ type: 'sheet', tokenId, op: { op: 'patch', list: 'bars', id, patch: p } }))
   const openSheet = useStable(() => { if (token) { setSheetFor(token.id); sfx('ui.open') } })
   const removeSelS = useStable(removeSel)
   const toBoard = useStable((to: string) => { if (token) boards.toBoard(token.id, to) })
@@ -369,8 +369,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onAdd={addToken} onCancel={() => setNewTok(false)} />
       )}
       {token && !newTok && (
-        <TokenInspector token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
-          patch={patchTok} extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : NO_BARS}
+        <TokenInspector key={`ins-${token.id}`} token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
+          patchToken={patchTok} extraBars={token.kind === 'player' ? (state.sheets?.[token.id] ?? blankSheet).bars : NO_BARS}
           patchBar={patchBar} onPortrait={onPortrait} onOpenSheet={openSheet} onRemove={removeSelS} onClose={clearSel}
           boards={boards.targetsFor(token)} onToBoard={toBoard} libLabel={library.saveLabel(token)} onSaveLib={saveLib} />
       )}

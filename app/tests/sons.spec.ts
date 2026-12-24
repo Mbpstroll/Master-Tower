@@ -25,6 +25,20 @@ test('sons: o que a mesa pede (sem navegador)', () => {
   check('só a altura mudando (settle): sem som', soundsFor(s0, settled, none).length === 0, soundsFor(s0, settled, none).join())
   check('mesma mesa: sem som', soundsFor(s0, s0, none).length === 0)
 
+  // névoa (B-66): quem termina o movimento num quadrado coberto não faz som pra ninguém, nem pro mestre
+  const foggy: TableState = { ...s0, fog: { on: true, open: [{ x: 0, z: 0, w: 2, l: 2 }] } }
+  const enemy = s0.tokens.find(t => t.kind === 'enemy')!.id
+  const go = (id: string, x: number, from = foggy) => applyAction(from, { type: 'moveToken', id, pos: { x, y: 0, z: 0.5 } })
+  for (const [who, id] of [['de jogador', 't1'], ['inimigo', enemy]]) {
+    check(`token ${who} que anda na névoa: sem som`, soundsFor(foggy, go(id, 8.5), none).length === 0)
+    check(`token ${who} que sai da névoa: som de soltar`, soundsFor(foggy, go(id, 0.5), none).join() === 'token.drop')
+    check(`token ${who} que entra na névoa: sem som`, soundsFor(go(id, 0.5), go(id, 8.5, go(id, 0.5)), none).length === 0)
+    const off = { ...foggy, fog: { ...foggy.fog, on: false } }
+    check(`token ${who} com a névoa desligada: som normal`, soundsFor(off, go(id, 8.5, off), none).join() === 'token.drop')
+  }
+  const crate = (x: number): TableState => ({ ...foggy, assets: [{ id: 'cx', kind: 'crate', name: 'Caixa', x, y: 0, z: 0.5 } as TableState['assets'][number]] })
+  check('objeto na névoa: sem som; na parte revelada: com som', soundsFor(crate(5.5), crate(8.5), none).length === 0 && soundsFor(crate(5.5), crate(0.5), none).join() === 'token.drop')
+
   const door = (open: boolean): Opening => ({ d: 'x', x: 0, z: 0, kind: 'door', open, wide: false, metal: false, color: '#7a5230', locked: false })
   const closed: TableState = { ...s0, openings: [door(false)] }, opened: TableState = { ...s0, openings: [door(true)] }
   check('porta abre e fecha', soundsFor(closed, opened, none).join() === 'door.open' && soundsFor(opened, closed, none).join() === 'door.close')

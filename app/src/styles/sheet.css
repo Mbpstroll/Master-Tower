@@ -69,6 +69,7 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .extra-bar .stat-head { gap: 8px; }
 .extra-bar .bar-name { flex: 1; font-weight: 500; min-height: 30px; padding: 2px 6px; }
 .extra-bar .stat-head { align-items: center; }
+.stat:not(.extra-bar) .stat-num .sheet-input { min-height: 0; text-align: right; } /* vida e mana: tamanho de sempre */
 .extra-bar .stat-num .sheet-input { width: 56px; min-height: 30px; padding: 2px 4px; }
 .sheet-color { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; flex: none; align-self: center; }
 
