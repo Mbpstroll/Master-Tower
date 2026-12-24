@@ -11,7 +11,6 @@ export const dnd5e: SystemDef = {
   nums: [{ name: 'Classe de Armadura', value: 10 }], // o resto é calculado ou fica em sheet.dnd (sheet/dnd.ts)
   bars: [],
   coins: ['PC', 'PP', 'PE', 'PO', 'PL'],
-  locked: true,
   mana: false,
   modifier: abilityMod,
   // teste: 1d20 + modificador

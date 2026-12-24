@@ -18,6 +18,7 @@ import CombatPage from './pages/CombatPage'
 import InventoryPage from './pages/InventoryPage'
 import NotesPage from './pages/NotesPage'
 import { dndSkin } from './dnd5e'
+import { towerSkin } from './tower'
 import { store } from '../storage'
 import type { PageProps, SheetSkin } from './types'
 import type { ListKey, Sheet, SheetOp } from '../../sheet/types'
@@ -36,7 +37,7 @@ const baseSkin: SheetSkin = {
   width: 520,
 }
 // cada sistema pode ter telas e visual próprios (B-71); quem não tem usa o básico
-const SKINS: Partial<Record<SystemId, SheetSkin>> = { dnd5e: dndSkin }
+const SKINS: Partial<Record<SystemId, SheetSkin>> = { dnd5e: dndSkin, free: towerSkin }
 const THEME_KEY = 'mesa-sheet-theme'
 
 interface Props {
@@ -108,9 +109,9 @@ function SheetWindow({ token, system, saved, log, rolling, waitingInit, dispatch
   return (
     <section ref={ref} className={`sheet ${skin.className} ${skin.themes ? (light ? 'claro' : 'escuro') : ''}`} role="dialog" aria-label={`Ficha de ${token.name}`} onPointerEnter={() => onHover(true)} onPointerLeave={() => onHover(false)}>
       <div className="sheet-scroll">
-        {skin.Header
+        {skin.className
           ? <>
-            <header className="sheet-hero-top" onPointerDown={start('move')}><skin.Header {...props} /></header>
+            {skin.Header && <header className="sheet-hero-top" onPointerDown={start('move')}><skin.Header {...props} /></header>}
             <div className="sheet-bar" onPointerDown={start('move')}>
               {tabs}
               {skin.themes && <button className="sheet-theme" onClick={flip}>

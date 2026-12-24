@@ -8,7 +8,6 @@ import RemoveButton from '../fields/RemoveButton'
 import Section from '../fields/Section'
 import SortableList, { type SortLayout } from '../fields/SortableList'
 import { store } from '../../storage'
-import { isLockedList } from '../../../sheet/ops'
 import { LEN, MAX_ITEMS, NUM, QTY } from '../../../sheet/limits'
 import type { SheetItem } from '../../../sheet/types'
 import type { PageProps } from '../types'
@@ -16,24 +15,17 @@ import type { PageProps } from '../types'
 const VIEW_KEY = 'mesa-inv-view'
 const VIEWS: { id: SortLayout; label: string }[] = [{ id: 'list', label: 'Lista' }, { id: 'grid', label: 'Blocos' }]
 
-export default function InventoryPage({ sheet, sys, op, add }: PageProps) {
+export default function InventoryPage({ sheet, op, add }: PageProps) {
   const [view, setView] = useState<SortLayout>(() => (store.get(VIEW_KEY) === 'grid' ? 'grid' : 'list'))
   const pickView = (v: SortLayout) => { setView(v); store.set(VIEW_KEY, v) }
   const isList = view !== 'grid'
-  const lockedCoins = isLockedList(sys, 'coins')
   return (
     <div className="sheet-page inventory">
-      <Section title="Bolsa" count={lockedCoins ? undefined : sheet.coins.length} max={lockedCoins ? undefined : MAX_ITEMS.coins}
-        onAdd={lockedCoins ? undefined : () => add('coins')} addLabel="Moeda">
+      <Section title="Bolsa">
         <div className="sheet-grid coins">
           {sheet.coins.map(c => (
             <div key={c.id} className="sheet-card coin" data-name={c.name}>
-              {lockedCoins
-                ? <span className="num-card-name">{c.name}</span>
-                : <div className="num-card-row">
-                    <TextField className="num-card-name" value={c.name} max={LEN.name} label="Nome da moeda" onCommit={v => op({ op: 'patch', list: 'coins', id: c.id, patch: { name: v } })} />
-                    <RemoveButton label={c.name} onRemove={() => op({ op: 'remove', list: 'coins', id: c.id })} />
-                  </div>}
+              <span className="num-card-name">{c.name}</span>
               <NumField className="num-card-value" value={c.value} min={0} max={NUM.max} label={c.name} onCommit={v => op({ op: 'patch', list: 'coins', id: c.id, patch: { value: v } })} />
             </div>
           ))}

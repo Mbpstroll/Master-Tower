@@ -2,7 +2,7 @@
 // Mesmas regras do table/validate.ts: número fora do limite vira o limite, texto longo é cortado,
 // campo inválido de patch é ignorado e mudança sem nada aproveitável vira null.
 import { z } from 'zod'
-import { LEN, LEVEL, MAX_ITEMS, NUM, QTY } from './limits'
+import { LEN, LEVEL, MAX_ITEMS, NUM, QTY, SKILL_KINDS } from './limits'
 import { ADJ_IDS, CIRCLES, HIT_DICE, MAX_SLOTS, MAX_SPELLS, PROF_IDS } from './dnd'
 import type { SheetOp } from './types'
 
@@ -29,6 +29,7 @@ const PATCH = {
   }),
   skills: patchOf({
     name, level: maybe(int(LEVEL.min, LEVEL.max)), attack: maybe(text(LEN.formula)), damage: maybe(text(LEN.formula)), desc: maybe(text(LEN.skillDesc)),
+    effect: maybe(text(LEN.skillDesc)), kind: maybe(z.enum(SKILL_KINDS)),
     costOn: maybe(z.boolean()), cost: maybe(text(LEN.short)),
     rechargeOn: maybe(z.boolean()), recharge: maybe(text(LEN.short)),
     usesOn: maybe(z.boolean()), uses: maybe(text(LEN.short)),
@@ -99,6 +100,7 @@ export const FullSheetSchema = z.object({
   weapons: many(z.object({ id: SId, name: S(LEN.name), damageType: S(LEN.short), attack: S(LEN.formula), damage: S(LEN.formula), desc: S(LEN.desc) }), MAX_ITEMS.weapons),
   skills: many(z.object({
     id: SId, name: S(LEN.name), level: N, attack: S(LEN.formula), damage: S(LEN.formula).optional(), desc: S(LEN.skillDesc),
+    effect: S(LEN.skillDesc).optional(), kind: z.enum(SKILL_KINDS).optional(),
     costOn: z.boolean(), cost: S(LEN.short), rechargeOn: z.boolean(), recharge: S(LEN.short), usesOn: z.boolean(), uses: S(LEN.short),
   }), MAX_ITEMS.skills),
   items: many(z.object({ id: SId, name: S(LEN.name), qty: N, desc: S(LEN.desc) }), MAX_ITEMS.items),

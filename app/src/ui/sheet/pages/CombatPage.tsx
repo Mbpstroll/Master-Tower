@@ -13,12 +13,7 @@ import type { PageProps } from '../types'
 export default function CombatPage({ sheet, op, add, refs, roll }: PageProps) {
   return (
     <div className="sheet-page combat">
-      <Section title="Armas" count={sheet.weapons.length} max={MAX_ITEMS.weapons} onAdd={() => add('weapons')} addLabel="Arma">
-        {!sheet.weapons.length && <p className="sheet-empty">Nenhuma arma ainda.</p>}
-        <div className="sheet-cards">
-          {sheet.weapons.map(w => <WeaponCard key={w.id} w={w} op={op} refs={refs} roll={roll} />)}
-        </div>
-      </Section>
+      <Weapons sheet={sheet} op={op} add={add} refs={refs} roll={roll} />
       <Section title="Habilidades e magias" count={sheet.skills.length} max={MAX_ITEMS.skills} onAdd={() => add('skills')} addLabel="Habilidade">
         {!sheet.skills.length && <p className="sheet-empty">Nenhuma habilidade ou magia ainda.</p>}
         <div className="sheet-cards">
@@ -26,6 +21,17 @@ export default function CombatPage({ sheet, op, add, refs, roll }: PageProps) {
         </div>
       </Section>
     </div>
+  )
+}
+
+export function Weapons({ sheet, op, add, refs, roll }: Pick<PageProps, 'sheet' | 'op' | 'add' | 'refs' | 'roll'>) {
+  return (
+    <Section title="Armas" count={sheet.weapons.length} max={MAX_ITEMS.weapons} onAdd={() => add('weapons')} addLabel="Arma">
+      {!sheet.weapons.length && <p className="sheet-empty">Nenhuma arma ainda.</p>}
+      <div className="sheet-cards">
+        {sheet.weapons.map(w => <WeaponCard key={w.id} w={w} op={op} refs={refs} roll={roll} />)}
+      </div>
+    </Section>
   )
 }
 

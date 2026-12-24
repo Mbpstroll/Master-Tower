@@ -24,8 +24,8 @@ export interface PageProps {
 // O que muda na janela da ficha de um sistema pra outro (B-71)
 export interface SheetSkin {
   pages: readonly { id: string; label: string; Page: ComponentType<PageProps> }[]
-  Header?: ComponentType<PageProps> // topo próprio; sem isso, retrato pequeno e nome
-  className: string
+  className: string // vazio = visual básico, com retrato pequeno e nome no topo
+  Header?: ComponentType<PageProps> // topo próprio, em cima das abas
   themes: boolean // tem modo claro e escuro
   rectKey: PrefKey // lugar e tamanho da janela
   width: number // largura na primeira vez

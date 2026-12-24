@@ -26,11 +26,14 @@ export const LEN = {
   spell: 300, // a mesa inteira é reenviada de tempo em tempo, e são até 60 magias por ficha
 } as const
 
+// tipos de magia do Tower Uno ('' = sem tipo). Faltam uns 5, que o Miguel ainda vai passar
+export const SKILL_KINDS = ['', 'vida'] as const
+
 export const NUM = { min: -9999, max: 99999 } as const
 export const LEVEL = { min: 0, max: 99 } as const
 export const QTY = { min: 0, max: 9999 } as const
 
-// listas que vêm fixas do modelo nos sistemas prontos (no Livre, o jogador mexe)
+// listas que vêm fixas do modelo do sistema: só o valor muda
 export const TEMPLATE_LISTS: ReadonlySet<ListKey> = new Set<ListKey>(['attrs', 'nums', 'coins'])
 
 // nome da lista pra mostrar na tela

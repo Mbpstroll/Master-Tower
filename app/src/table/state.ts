@@ -61,7 +61,7 @@ export function newToken(id: string, init: TokenInit): Token {
 const clampInt = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo)))
 
 // mesa salva antes do B-01: token sem tipo conta como jogador
-// mesa salva antes do B-02: sem sistema vira Livre, sem fichas
+// mesa salva antes do B-02: sem sistema vira o padrão (Tower Uno), sem fichas
 export function normalizeState(s: TableState): TableState {
   return {
     ...s,

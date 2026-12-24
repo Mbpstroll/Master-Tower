@@ -6,7 +6,6 @@ import RemoveButton from '../fields/RemoveButton'
 import Section from '../fields/Section'
 import { useFileUrl } from '../../../assets/src'
 import { formatMod } from '../../../system'
-import { isLockedList } from '../../../sheet/ops'
 import { BAR_COLORS } from '../../../sheet/create'
 import { LEN, LEVEL, MAX_ITEMS, NUM } from '../../../sheet/limits'
 import type { SheetAttr, SheetBar, SheetNum } from '../../../sheet/types'
@@ -14,7 +13,6 @@ import type { PageProps } from '../types'
 
 export default function CharacterPage({ token, sheet, sys, op, add, patchToken, roll }: PageProps) {
   const img = useFileUrl(token.img).url
-  const locked = isLockedList(sys, 'attrs')
   return (
     <div className="sheet-page char">
       <div className="sheet-hero">
@@ -41,18 +39,16 @@ export default function CharacterPage({ token, sheet, sys, op, add, patchToken, 
         </div>
       </Section>
 
-      <Section title="Atributos" count={locked ? undefined : sheet.attrs.length} max={locked ? undefined : MAX_ITEMS.attrs}
-        onAdd={locked ? undefined : () => add('attrs')} addLabel="Atributo">
+      <Section title="Atributos">
         <div className="sheet-grid attrs">
-          {sheet.attrs.map(a => <NumberCard key={a.id} item={a} list="attrs" locked={locked} op={op} mod={sys.modifier}
+          {sheet.attrs.map(a => <NumberCard key={a.id} item={a} list="attrs" op={op} mod={sys.modifier}
             onRoll={() => roll(sys.check(a.value), a.name)} />)}
         </div>
       </Section>
 
-      <Section title="Outros números" count={locked ? undefined : sheet.nums.length} max={locked ? undefined : MAX_ITEMS.nums}
-        onAdd={locked ? undefined : () => add('nums')} addLabel="Número">
+      <Section title="Outros números">
         <div className="sheet-grid nums">
-          {sheet.nums.map(n => <NumberCard key={n.id} item={n} list="nums" locked={locked} op={op} />)}
+          {sheet.nums.map(n => <NumberCard key={n.id} item={n} list="nums" op={op} />)}
         </div>
       </Section>
     </div>
@@ -61,15 +57,10 @@ export default function CharacterPage({ token, sheet, sys, op, add, patchToken, 
 
 // atributo ou "outro número": nome, valor e (no D&D) o modificador
 // onRoll: só atributo rola teste (clicar em "Rolar")
-function NumberCard({ item, list, locked, op, mod, onRoll }: { item: SheetAttr | SheetNum; list: 'attrs' | 'nums'; locked: boolean; op: PageProps['op']; mod?: (v: number) => number; onRoll?: () => void }) {
+function NumberCard({ item, list, op, mod, onRoll }: { item: SheetAttr | SheetNum; list: 'attrs' | 'nums'; op: PageProps['op']; mod?: (v: number) => number; onRoll?: () => void }) {
   return (
     <div className="sheet-card num-card" data-name={item.name}>
-      {locked
-        ? <span className="num-card-name">{item.name}</span>
-        : <div className="num-card-row">
-            <TextField className="num-card-name" value={item.name} max={LEN.name} label="Nome" onCommit={v => op({ op: 'patch', list, id: item.id, patch: { name: v } })} />
-            <RemoveButton label={item.name} onRemove={() => op({ op: 'remove', list, id: item.id })} />
-          </div>}
+      <span className="num-card-name">{item.name}</span>
       <NumField className="num-card-value" value={item.value} min={NUM.min} max={NUM.max} label={item.name}
         onCommit={v => op({ op: 'patch', list, id: item.id, patch: { value: v } })} />
       {mod && <span className="num-card-mod" aria-label={`Modificador de ${item.name}`}>{formatMod(mod(item.value))}</span>}

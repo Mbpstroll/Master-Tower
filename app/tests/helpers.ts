@@ -118,7 +118,7 @@ export interface Pair {
 // musicFake: player falso do YouTube (B-04) nas duas abas; playerFake: o mesmo só no jogador (sobrepõe)
 // playerSkew: adianta o relógio do jogador em ms (testa o acerto de relógio da música)
 interface PairOpts { slowDb?: boolean; system?: string; dice3d?: boolean; bigSheet?: boolean; musicFake?: object; playerFake?: object; playerSkew?: number }
-export async function openPair(browser: Browser, { slowDb = false, system = 'Livre', dice3d = false, bigSheet = true, musicFake, playerFake, playerSkew = 0 }: PairOpts = {}): Promise<Pair> {
+export async function openPair(browser: Browser, { slowDb = false, system = 'Tower Uno', dice3d = false, bigSheet = true, musicFake, playerFake, playerSkew = 0 }: PairOpts = {}): Promise<Pair> {
   const ctx = await browser.newContext()
   const host = await ctx.newPage(), player = await ctx.newPage()
   if (musicFake) await host.addInitScript(f => { (globalThis as unknown as { __mesaMusicFake: object }).__mesaMusicFake = f }, musicFake)
@@ -129,7 +129,7 @@ export async function openPair(browser: Browser, { slowDb = false, system = 'Liv
   await host.goto('./')
   await host.evaluate(() => localStorage.clear())
   // ficha grande e centralizada: os cenários da ficha conferem o arranjo largo das páginas. bigSheet: false abre no lugar padrão (B-59)
-  if (bigSheet) await host.evaluate(() => { for (const k of ['mesa-sheet-rect', 'mesa-sheet-rect-dnd']) localStorage.setItem(k, JSON.stringify({ x: 150, y: 40, w: 980, h: 720 })) })
+  if (bigSheet) await host.evaluate(() => { for (const k of ['mesa-sheet-rect', 'mesa-sheet-rect-dnd', 'mesa-sheet-rect-tower']) localStorage.setItem(k, JSON.stringify({ x: 150, y: 40, w: 980, h: 720 })) })
   if (!dice3d) await host.evaluate(() => localStorage.setItem('mesa-dice3d', '0'))
   if (slowDb) await host.evaluate(() => localStorage.setItem('mesa-test-nosnap', '1'))
   await host.fill('.field input', 'Mestre')

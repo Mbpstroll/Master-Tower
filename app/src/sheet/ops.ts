@@ -2,7 +2,7 @@
 // Quem chama é table/actions.ts (ação 'sheet'), sempre no mestre.
 // Regras daqui valem pra todo mundo, inclusive o mestre:
 //  - limite de itens por lista (sheet/limits.ts);
-//  - nos sistemas prontos, atributos, números e moedas vêm do modelo: não dá pra criar, tirar, mover nem renomear.
+//  - atributos, números e moedas vêm do modelo do sistema: não dá pra criar, tirar, mover nem renomear.
 import { blankItem } from './create'
 import { applySpell, dndOf, patchDnd } from './dnd'
 import { MAX_ITEMS, TEMPLATE_LISTS } from './limits'
@@ -10,9 +10,6 @@ import type { SystemDef } from '../system'
 import type { ListKey, Sheet, SheetLists, SheetOp } from './types'
 
 type AnyItem = SheetLists[ListKey]
-
-// a lista está presa ao modelo neste sistema?
-export const isLockedList = (sys: SystemDef, list: ListKey) => sys.locked && TEMPLATE_LISTS.has(list)
 
 export function applySheetOp(sheet: Sheet, op: SheetOp, sys: SystemDef): Sheet {
   switch (op.op) {
@@ -33,14 +30,14 @@ export function applySheetOp(sheet: Sheet, op: SheetOp, sys: SystemDef): Sheet {
 
     case 'add': {
       const list: AnyItem[] = sheet[op.list]
-      if (isLockedList(sys, op.list) || list.length >= MAX_ITEMS[op.list] || list.some(it => it.id === op.id)) return sheet
+      if (TEMPLATE_LISTS.has(op.list) || list.length >= MAX_ITEMS[op.list] || list.some(it => it.id === op.id)) return sheet
       return { ...sheet, [op.list]: [...list, blankItem(op.list, op.id)] }
     }
 
     case 'patch': {
       const list: AnyItem[] = sheet[op.list]
       const patch: Record<string, unknown> = { ...op.patch }
-      if (isLockedList(sys, op.list)) delete patch.name
+      if (TEMPLATE_LISTS.has(op.list)) delete patch.name
       if (!Object.keys(patch).length) return sheet
       let changed = false
       const next = list.map(it => {
@@ -57,7 +54,7 @@ export function applySheetOp(sheet: Sheet, op: SheetOp, sys: SystemDef): Sheet {
 
     case 'remove': {
       const list: AnyItem[] = sheet[op.list]
-      if (isLockedList(sys, op.list) || !list.some(it => it.id === op.id)) return sheet
+      if (TEMPLATE_LISTS.has(op.list) || !list.some(it => it.id === op.id)) return sheet
       return { ...sheet, [op.list]: list.filter(it => it.id !== op.id) }
     }
 
@@ -66,7 +63,7 @@ export function applySheetOp(sheet: Sheet, op: SheetOp, sys: SystemDef): Sheet {
       const list: AnyItem[] = sheet[op.list]
       const from = list.findIndex(it => it.id === op.id)
       const to = Math.max(0, Math.min(list.length - 1, Math.round(op.to)))
-      if (isLockedList(sys, op.list) || from < 0 || from === to) return sheet
+      if (TEMPLATE_LISTS.has(op.list) || from < 0 || from === to) return sheet
       const next = [...list]
       const [it] = next.splice(from, 1)
       next.splice(to, 0, it)

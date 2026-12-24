@@ -765,7 +765,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
 
   // computador 1: mapa de imagem, retrato e o mesmo .glb duas vezes
   const H = await openDirect(browser), host = H.page
-  await create(host, 'Livre')
+  await create(host, 'Tower Uno')
   await host.locator('input[type=file][accept="image/*"]').first().setInputFiles(path.join(FIXTURES, 'retrato.png'))
   await until(async () => (await boards(host))[0].map.kind === 'image')
   for (const n of [1, 2]) {
@@ -800,7 +800,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
 
   // computador 2, sem nenhum arquivo guardado
   const C = await openDirect(browser), other = C.page
-  await create(other, 'Livre')
+  await create(other, 'Tower Uno')
   await importIn(other, { name: 'x.mesa', mimeType: '', buffer: bytes.subarray(0, bytes.length - 50) })
   check('arquivo cortado é recusado com aviso', await until(async () => (await textOf(other.locator('.toast'))).includes('incompleto')) && (await boards(other)).length === 1)
   await importIn(other, full)

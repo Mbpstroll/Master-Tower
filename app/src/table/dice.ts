@@ -4,7 +4,7 @@ import type { DieSides, ResolvedRoll, RollRequest } from './types'
 
 export const DICE: readonly DieSides[] = [4, 6, 8, 10, 12, 20, 100] // d100 pro Call of Cthulhu
 export const MAX_DICE = 20
-export const MAX_BONUS = 999 // atributos do Livre e números da ficha podem passar de 99
+export const MAX_BONUS = 999 // atributos do Tower Uno e números da ficha podem passar de 99
 export const MAX_LOG = 150 // entradas guardadas no chat, rolagens e mensagens juntas (B-22, pedido do Miguel)
 export const MAX_MSG = 500 // caracteres por mensagem de texto
 

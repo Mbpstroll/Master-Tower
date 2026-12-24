@@ -25,7 +25,7 @@ export function initiativePlan(system: SystemId, sheet: Sheet | null): InitPlan 
   if (!sheet) return { kind: 'roll', dice: [20], bonus: 0 }
   if (system === 'dnd5e') return { kind: 'roll', dice: [20], bonus: dndTotals(sheet).init } // 1d20 + modificador de Destreza + ajuste da ficha
   if (system === 'coc7') return { kind: 'fixed', value: findVal(sheet.attrs, 'DES') ?? 50 } // ordem pela DES, sem rolar
-  return { kind: 'roll', dice: [20], bonus: findVal(sheet.nums, 'Iniciativa') ?? 0 } // Livre: 1d20 + número "Iniciativa"
+  return { kind: 'roll', dice: [20], bonus: findVal(sheet.nums, 'Iniciativa') ?? 0 } // Tower Uno: 1d20 + número "Iniciativa"
 }
 
 // ficha do token de jogador (em branco do sistema se ainda não foi mexida); inimigo não tem

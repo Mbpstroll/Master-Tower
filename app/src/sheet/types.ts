@@ -1,4 +1,7 @@
 import type { DndPatch } from './dnd'
+import type { SKILL_KINDS } from './limits'
+
+export type SkillKind = (typeof SKILL_KINDS)[number]
 
 // Formato da ficha de personagem. É JSON simples: vai dentro do estado da mesa (state.sheets[tokenId]).
 // Nome, retrato, vida e mana NÃO ficam aqui: são os do token (table/types.ts Token).
@@ -25,6 +28,8 @@ export interface SheetSkill {
   attack: string
   damage: string // dados de dano (B-02 b); ficha antiga pode não ter
   desc: string
+  effect?: string // Tower Uno: o que a magia faz (desc é o texto de história)
+  kind?: SkillKind // Tower Uno: tipo da magia
   costOn: boolean
   cost: string
   rechargeOn: boolean

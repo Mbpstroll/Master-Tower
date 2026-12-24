@@ -35,10 +35,11 @@ test('regras da ficha (sem navegador)', () => {
   s = run(s, { type: 'sheet', tokenId: 't1', op: { op: 'patch', list: 'attrs', id: 'at0', patch: { name: 'Hack', value: 16 } } })
   check('D&D: o valor do atributo muda (o nome não)', sheetOf(s).attrs[0].value === 16 && sheetOf(s).attrs[0].name === 'Força')
 
-  let f = run(defaultState('free'), { type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'attrs', id: 'x1' } },
-    { type: 'sheet', tokenId: 't1', op: { op: 'patch', list: 'attrs', id: 'x1', patch: { name: 'Sorte' } } },
-    { type: 'sheet', tokenId: 't1', op: { op: 'remove', list: 'attrs', id: 'at0' } })
-  check('Livre: jogador cria, renomeia e tira atributo', sheetOf(f).attrs.some(a => a.name === 'Sorte') && !sheetOf(f).attrs.some(a => a.id === 'at0'))
+  // as listas do modelo são fixas em todo sistema
+  let f = run(defaultState('free'), { type: 'sheet', tokenId: 't1', op: { op: 'text', field: 'title', value: 'x' } })
+  const f0 = sheetOf(f)
+  f = run(f, { type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'attrs', id: 'x1' } }, { type: 'sheet', tokenId: 't1', op: { op: 'remove', list: 'nums', id: 'nu0' } })
+  check('Tower Uno: atributos e números fixos', sheetOf(f) === f0)
 
   for (let i = 0; i < 25; i++) f = run(f, { type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'items', id: 'i' + i } })
   check('inventário para em 20 itens', sheetOf(f).items.length === 20)
@@ -64,7 +65,7 @@ test('regras da ficha (sem navegador)', () => {
     && cleanAction({ type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'senhas', id: 'a' } }) === null)
 })
 
-// a ficha básica, usada pelo Call of Cthulhu e pelo Livre. A do D&D tem telas próprias: dnd.spec.ts
+// a ficha básica, usada pelo Call of Cthulhu. D&D e Tower Uno têm telas próprias: dnd.spec.ts e tower.spec.ts
 test('ficha básica entre mestre e jogador', async ({ browser }) => {
   test.setTimeout(600_000) // cenário longo, com a cena 3D renderizando por software
   const { ctx, host, player, errors } = await openPair(browser, { system: 'Call of Cthulhu' })
@@ -198,19 +199,8 @@ test('ficha básica entre mestre e jogador', async ({ browser }) => {
   await ctx.close()
 })
 
-test('ficha no sistema Livre e d100', async ({ browser }) => {
-  const { ctx, host, player, errors } = await openPair(browser)
-  await openSheet(player, 'Kira')
-  check('Livre começa com os atributos do Miguel', (await player.locator('.sheet-grid.attrs .num-card').count()) === 8 && (await player.locator('.sheet-grid.attrs .num-card[data-name="Vontade"]').count()) === 1)
-  check('Livre não mostra modificador', (await player.locator('.num-card-mod').count()) === 0)
-  await player.click('button:has-text("+ Atributo")')
-  await until(async () => (await player.locator('.sheet-grid.attrs .num-card').count()) === 9)
-  await typeInto(player, '.sheet-grid.attrs .num-card:last-child [aria-label="Nome"]', 'Sorte')
-  await openSheet(host, 'Kira')
-  check('atributo criado no Livre chega no mestre', await until(async () => (await host.locator('.sheet-grid.attrs .num-card').count()) === 9 && (await host.locator('.sheet-grid.attrs .num-card[data-name="Sorte"]').count()) === 1))
-  await player.screenshot({ path: path.join(OUT, 'ficha_livre.png') })
-  await player.keyboard.press('Escape'); await host.keyboard.press('Escape')
-
+test('chat: d100', async ({ browser }) => {
+  const { ctx, player, errors } = await openPair(browser)
   const chat = player.locator('.panel.chat')
   await chat.locator('[aria-label="Adicionar d100"]').click()
   await chat.locator("button:has-text('Rolar')").click()
@@ -222,7 +212,7 @@ test('ficha no sistema Livre e d100', async ({ browser }) => {
 })
 
 test('mobile: ficha ocupa a tela', async ({ browser }) => {
-  const { ctx, player, errors } = await openPair(browser)
+  const { ctx, player, errors } = await openPair(browser, { system: 'Call of Cthulhu' })
   await openSheet(player, 'Bram') // abre no tamanho normal (no celular o painel de baixo cobre os tokens)
   await player.setViewportSize({ width: 390, height: 800 })
   const sheetFits = async () => { const b = await player.locator('.sheet').boundingBox(); return !!b && b.width <= 391 && b.x >= -1 }
@@ -242,11 +232,11 @@ test('mobile: ficha ocupa a tela', async ({ browser }) => {
 
 test('ficha: cards de combate, inventário em blocos e barra extra no token', async ({ browser }) => {
   test.setTimeout(480_000)
-  const { ctx, host, player, errors } = await openPair(browser)
+  const { ctx, host, player, errors } = await openPair(browser, { system: 'Call of Cthulhu' })
   const click = (pg: typeof host, sel: string) => pg.locator(sel).first().evaluate(el => (el as HTMLElement).click())
 
   // ---- barra extra no token ----
-  check('Livre: barra Proteção do modelo já aparece na etiqueta do token', (await host.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Proteção"]').count()) === 1)
+  check('barra Sanidade do modelo já aparece na etiqueta do token', (await host.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Sanidade"]').count()) === 1)
   check('inimigo não ganha barra extra', (await host.locator('.tag.enemy .bar.extra').count()) === 0)
   await openSheet(player, 'Kira')
   const extraBars = player.locator('.sheet .extra-bar')
@@ -259,15 +249,15 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   check('barra nova aparece no token pro jogador e pro mestre', await until(async () => (await kiraTag(player).count()) === 1 && (await kiraTag(host).count()) === 1))
   check('barra do token usa a cor e o valor da ficha', (await kiraTag(host).innerText()) === '10/10')
   const tagOrder = await host.locator('.tag', { hasText: 'Kira' }).locator('.bar').evaluateAll(els => els.map(e => e.classList.contains('extra') ? e.getAttribute('data-name') : e.classList.contains('hp') ? 'vida' : 'mana').join(','))
-  check('no token, barras extras ficam acima da vida', tagOrder === 'Proteção,Fôlego,vida,mana', tagOrder)
+  check('no token, barras extras ficam acima da vida', tagOrder === 'Sanidade,Fôlego,vida,mana', tagOrder)
   const sheetOrder = await player.locator('.sheet-bars .stat').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
-  check('na ficha, barras extras ficam acima da vida', sheetOrder === 'Proteção,Fôlego,Vida,Mana', sheetOrder)
+  check('na ficha, barras extras ficam acima da vida', sheetOrder === 'Sanidade,Fôlego,Vida,Mana', sheetOrder)
   check('sem botões de somar/subtrair nas barras da ficha', (await player.locator('.sheet .steps').count()) === 0)
   await player.keyboard.press('Escape')
   await until(async () => (await player.locator('.sheet').count()) === 0)
   const ins = player.locator('.panel.right')
   const insOrder = await ins.locator('.stat').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
-  check('painel do token mostra as barras extras acima da vida', insOrder === 'Proteção,Fôlego,Vida,Mana', insOrder)
+  check('painel do token mostra as barras extras acima da vida', insOrder === 'Sanidade,Fôlego,Vida,Mana', insOrder)
   check('painel do token sem botões de somar/subtrair', (await ins.locator('.steps').count()) === 0)
   await ins.locator('[aria-label="Fôlego atual"]').fill('4')
   check('mudar a barra extra no painel atualiza o token pro mestre', await until(async () => (await kiraTag(host).innerText()) === '4/10'))
@@ -353,7 +343,7 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
 
 test('ficha flutuante (B-59): mesa continua funcionando com ela aberta', async ({ browser }) => {
   test.setTimeout(300_000)
-  const { ctx, host, player, errors } = await openPair(browser, { bigSheet: false })
+  const { ctx, host, player, errors } = await openPair(browser, { bigSheet: false, system: 'Call of Cthulhu' })
   const sheet = host.locator('.sheet')
   const boxOf = async () => (await sheet.boundingBox())!
   const loop = () => host.locator('.stage').getAttribute('data-calm')
@@ -488,9 +478,9 @@ test('fórmulas da ficha (sem navegador)', () => {
   const free = getSystem('free')
   const fr = sheetRefs(newSheet(free), free)
   const fl = (f: string) => { const r = parseFormula(f, fr); return r.ok ? `${r.roll.dice.join(',')}|${r.roll.bonus}` : `ERRO ${r.error}` }
-  check('Livre: FOR serve pra Força e Fortitude, pede o nome inteiro', fl('1d20+FOR').includes('Força e Fortitude'), fl('1d20+FOR'))
-  check('Livre: Força pelo nome inteiro funciona', fl('1d20+Força') === '20|0')
-  check('teste de atributo: D&D 1d20+mod, Cthulhu 1d100 com alvo, Livre 1d20+valor',
+  check('Tower Uno: FOR serve pra Força e Fortitude, pede o nome inteiro', fl('1d20+FOR').includes('Força e Fortitude'), fl('1d20+FOR'))
+  check('Tower Uno: Força pelo nome inteiro funciona', fl('1d20+Força') === '20|0')
+  check('teste de atributo: D&D 1d20+mod, Cthulhu 1d100 com alvo, Tower Uno 1d20+valor',
     JSON.stringify(dnd.check(16)) === '{"dice":[20],"bonus":3}'
     && JSON.stringify(getSystem('coc7').check(55)) === '{"dice":[100],"bonus":0,"target":55}'
     && JSON.stringify(free.check(4)) === '{"dice":[20],"bonus":4}')

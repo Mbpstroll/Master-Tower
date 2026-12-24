@@ -3,7 +3,7 @@
 
 import type { DieSides } from '../table/types'
 
-export type SystemId = 'dnd5e' | 'coc7' | 'free'
+export type SystemId = 'dnd5e' | 'coc7' | 'free' // 'free' = Tower Uno
 
 // teste de atributo (clicar no atributo da ficha): dados, bônus e, se tiver, o alvo pra passar
 // (Call of Cthulhu: passa se o resultado for menor ou igual ao alvo)
@@ -14,14 +14,11 @@ export interface SystemDef {
   name: string // nome completo (tela de entrada)
   short: string // nome curto (barra do topo)
   blurb: string // uma linha explicando o modelo
-  // listas iniciais da ficha
+  // listas iniciais da ficha. Atributos, números e moedas são fixos: na ficha só o valor muda
   attrs: { name: string; value: number }[]
   nums: { name: string; value: number }[]
   bars: { name: string; cur: number; max: number; color: string }[]
   coins: string[]
-  // true: atributos, números e moedas vêm fixos do modelo (só o valor muda).
-  // false (Livre): o jogador cria, renomeia e tira.
-  locked: boolean
   mana: boolean // false (D&D): a barra de mana não aparece em lugar nenhum
   // modificador mostrado ao lado do atributo (D&D). Sem isso, mostra só o valor.
   modifier?: (value: number) => number

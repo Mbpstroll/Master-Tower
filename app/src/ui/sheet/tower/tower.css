@@ -1,0 +1,158 @@
+/* Ficha do Tower Uno (B-72). Cores medidas na ficha do Vittorio, da maquete aprovada pelo Miguel em 24/12.
+   As variáveis do app mudam aqui dentro: os campos e cards comuns acompanham sozinhos. */
+.sheet.tower {
+  color-scheme: dark; --page: #5d0201; --panel: #340203; --card: #460203; --field: #360000;
+  --gold: #ffd278; --ink: #fff; --dim: #dcc3c3; --line: rgba(255, 210, 120, 0.3); --teal: #14b8a0; --bad: #ff8a80;
+  background: var(--page); color: var(--ink); border: 3px solid var(--gold); font: 400 14px/1.4 Inter, system-ui, sans-serif;
+}
+.tower :is(h2, h3, input, textarea, button, .sheet-input, .btn) { font-family: inherit; }
+.tower h3 { font-weight: 700; }
+.tower .sheet-body section { margin-top: 0; border-top: 0; } /* sem a linha que o app põe entre seções */
+.tower .sheet-scroll { display: block; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.tower .sheet-body { overflow: visible; padding: 17px; }
+.tower .sheet-bar { background: var(--panel); padding: 10px 17px 0; }
+.tower .sheet-tabs { margin-right: auto; width: auto; order: 0; gap: 4px; }
+.tower .sheet-tab { font: 700 14px/1.2 Inter, system-ui, sans-serif; min-height: 44px; padding: 0 18px; color: var(--ink); border: 0; border-radius: 12px 12px 0 0; }
+.tower .sheet-tab.on { background: var(--page); color: var(--gold); }
+.tower .sheet-bar .x { align-self: center; color: var(--ink); }
+.tower :is(button, a):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* campos e cards comuns (Inventário e Anotações) */
+.tower .sheet-input { background: var(--field); border-color: transparent; border-radius: 8px; }
+.tower .sheet-input:hover { border-color: var(--line); }
+.tower .sheet-input:focus { border-color: var(--gold); }
+.tower .sheet-input::placeholder { color: var(--dim); opacity: .7; }
+.tower .sheet-input.plain { font: inherit; color: inherit; background: none; border-radius: 6px; padding: 0 4px; margin: 0 -5px; width: calc(100% + 10px); min-height: 0; }
+.tower textarea.sheet-input.plain { field-sizing: content; display: block; resize: none; min-height: 1.35em; }
+.tower :is(.sheet-card, .sheet-item) { background: var(--panel); border-color: transparent; }
+.tower .sheet-sortable li.lifted .sheet-item { background: var(--card); }
+.tower :is(.tw-add, .sheet-add) { background: var(--gold); border: 0; border-radius: 10px; color: var(--panel); font-weight: 700; font-size: 14px; min-height: 36px; padding: 0 14px !important; cursor: pointer; }
+.tower :is(.tw-add, .sheet-add):disabled { opacity: .5; cursor: not-allowed; }
+.tower .sheet-count { display: none; }
+.tower .sheet-toast { background: var(--panel); border-color: var(--gold); }
+.tower :is(.sheet-remove:hover, .sheet-remove.armed) { color: var(--bad); }
+
+/* três colunas nas proporções da ficha original */
+.tw-main { display: grid; grid-template-columns: minmax(0, 400fr) minmax(0, 530fr) 12px minmax(0, 196fr); gap: 17px; margin-right: -17px; }
+.tw-left, .tw-mid { display: flex; flex-direction: column; gap: 17px; min-width: 0; }
+.tw-panel { background: var(--panel); border-radius: 12px; }
+.tw-sep { background: var(--panel); border-radius: 6px; }
+
+.tw-who { display: grid; gap: 6px; padding: 14px 17px 17px; }
+.tower .tw-who .tw-name { font-size: 28px; line-height: 1.2; font-weight: 700; color: var(--gold); text-align: center; }
+.tower .tw-who .tw-title { font-size: 16px; line-height: 1.3; font-weight: 600; font-style: italic; text-align: center; }
+.tw-face { position: relative; margin-top: 4px; aspect-ratio: 362 / 600; border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
+.tw-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tw-face span { font-size: 96px; font-weight: 700; }
+.tw-face-btn { position: absolute; bottom: 12px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--panel); color: var(--gold); font-weight: 700; cursor: pointer; }
+@media (hover: hover) { .tw-face:has(img) .tw-face-btn { opacity: 0; } .tw-face:is(:hover, :focus-within) .tw-face-btn { opacity: 1; } }
+
+/* ícone, nome e número */
+.tw-num { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.tw-num-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); }
+button.tw-num-head { cursor: pointer; border-radius: 8px; }
+button.tw-num-head:hover { color: var(--gold); }
+.tw-label { font-size: 12px; font-weight: 700; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
+.tw-icon { width: 54px; height: 54px; }
+.tower .sheet-input.tw-box { font-size: 32px; font-weight: 700; line-height: 1; color: var(--gold); border-radius: 12px; padding: 0; height: 62px; }
+.tw-damages, .tw-defenses { padding: 0; }
+.tw-damages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tw-damages .tw-label { font-size: clamp(9.5px, 1cqw, 11px); letter-spacing: -.02em; }
+.tower .damage .tw-box { height: 52px; }
+.tw-defenses { display: grid; grid-template-columns: repeat(3, minmax(0, 70px)) 1fr repeat(3, minmax(0, 70px)); gap: 10px; }
+.defense .tw-label { font-size: 11.5px; }
+.tw-defenses > :nth-child(n + 4) { grid-row: 1; }
+.tw-defenses > :nth-child(4) { grid-column: 5; } .tw-defenses > :nth-child(5) { grid-column: 6; } .tw-defenses > :nth-child(6) { grid-column: 7; }
+.tower .defense .tw-box { width: 100%; max-width: 62px; }
+.tw-attrs { align-self: start; display: grid; gap: max(12px, calc(9cqw - 74px)); min-width: 0; }
+.tw-num.attr { display: grid; grid-template-columns: 1fr 96px; gap: 10px; }
+.attr .tw-label { font-size: 11.5px; }
+.attr .tw-icon { width: 58px; height: 58px; }
+.tower .attr .tw-box { height: 77px; border-radius: 12px 0 0 12px; }
+
+/* barras */
+.tw-bars { position: relative; display: grid; gap: 12px; padding: 15px 16px 17px; }
+.tw-bar-row { display: grid; gap: 6px; }
+.tw-bars h3, .tower .tw-bar-edit .sheet-input { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.2; color: var(--gold); text-transform: uppercase; }
+.tw-bar-edit { display: flex; align-items: center; gap: 8px; }
+.tower .tw-bar-edit .sheet-input { flex: 1; margin-left: -5px; }
+.tw-bar { position: relative; height: 26px; border-radius: 13px; overflow: hidden; background: var(--field); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; }
+.tw-bar i { position: absolute; inset: 0 auto 0 0; background: #515151; transition: width .2s; }
+.tw-bar.hp i { background: #c91111; }
+.tw-bar.mp i { background: #008979; }
+.tower .tw-bar .sheet-input { position: relative; width: 58px; min-height: 0; height: 26px; padding: 0 5px; background: none; border-radius: 13px; font: inherit; }
+.tower .tw-bar .sheet-input:first-of-type { text-align: right; }
+.tower .tw-bar .sheet-input:last-of-type { text-align: left; }
+.tw-bar { z-index: 0; } .tw-bar i { z-index: -1; }
+.tw-add-bar { position: absolute; top: 8px; right: 12px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--dim); font-size: 13px; font-weight: 600; cursor: pointer; }
+.tw-add-bar:hover { background: var(--field); color: var(--gold); }
+.tw-add-bar:disabled { opacity: .5; cursor: not-allowed; }
+
+/* magias */
+.tw-magics { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 16px; }
+.tw-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.tw-head h2 { grid-column: 2; margin: 0; font-size: 14px; font-weight: 700; text-transform: uppercase; }
+.tw-head .tw-add { justify-self: end; }
+.tw-magic { display: grid; gap: 7px; padding: 12px; background: var(--card); border-radius: 8px; }
+.tw-magic header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tower .tw-magic .tw-magic-name { flex: 1 1 150px; width: auto; font-size: 21px; line-height: 1.25; font-weight: 700; color: var(--gold); }
+.tw-stars { display: flex; padding: 4px 7px; border-radius: 14px; background: var(--field); }
+.tw-stars button { width: 22px; height: 20px; padding: 0 1px; border: 0; background: none; color: #6b6666; cursor: pointer; }
+.tw-stars button.on { color: var(--gold); }
+.tw-stars svg { display: block; width: 20px; height: 20px; }
+.tw-kind { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: #8a6060; cursor: pointer; }
+.tw-kind.vida { color: #7ae32f; }
+.tw-kind svg { display: block; width: 100%; height: 100%; }
+.tower .tw-magic .tw-lore { font-size: 13px; line-height: 1.35; color: var(--dim); }
+.tower .tw-magic .tw-effect { font-size: 14px; line-height: 1.35; font-weight: 700; }
+.tw-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; font-weight: 700; color: var(--gold); }
+.tw-facts label { display: flex; align-items: center; gap: 7px; }
+.tower .sheet-input.tw-fact { width: 74px; field-sizing: content; min-height: 28px; padding: 3px 9px; font-size: 13px; font-weight: 500; font-style: italic; color: var(--teal); text-align: center; }
+@supports (field-sizing: content) { .tower .sheet-input.tw-fact { width: auto; min-width: 34px; max-width: 260px; } }
+.tw-dmg { display: flex; align-items: center; gap: 7px; }
+.tw-roll { min-height: 28px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--gold); font-size: 13px; font-weight: 700; cursor: pointer; }
+.tw-roll:hover { background: var(--field); }
+.tw-bad { font-size: 12px; color: var(--bad); }
+.tw-credit { grid-column: 1 / -1; margin: 0 17px 0 0; font-size: 12px; color: var(--dim); }
+.tw-credit a { color: inherit; }
+
+/* janela média: atributos embaixo, em duas linhas */
+@container sheet (max-width: 1040px) {
+  .tw-main { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin-right: 0; }
+  .tw-sep { display: none; }
+  .tw-attrs { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; }
+  .tw-num.attr { grid-template-columns: 1fr minmax(0, 72px); }
+  .tower .attr .tw-box { height: 72px; border-radius: 12px; }
+  .tw-damages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tw-damages .tw-label { font-size: 12px; }
+  .tw-defenses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tw-defenses > :nth-child(n) { grid-area: auto; }
+  .tower .defense .tw-box { max-width: none; }
+  .defense .tw-label { font-size: 11px; }
+}
+/* janela estreita e celular: uma coluna, na ordem de quem joga */
+@container sheet (max-width: 700px) {
+  .tower .sheet-body { padding: 14px; }
+  .tw-main { display: flex; flex-direction: column; gap: 16px; }
+  .tw-left, .tw-mid { display: contents; }
+  .tw-who { order: 1; } .tw-bars { order: 2; } .tw-defenses { order: 3; } .tw-attrs { order: 4; align-self: stretch; } .tw-damages { order: 5; } .tw-magics { order: 6; } .tw-credit { order: 7; }
+  .tw-face { aspect-ratio: 1; }
+  .tw-face img { object-position: 50% 12%; }
+  .tw-defenses { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
+  .tw-attrs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tower .tw-magic .tw-magic-name { flex-basis: 100%; }
+  .tw-stars { margin-right: auto; }
+}
+/* celular e telas de toque: alvos perto de 40 px */
+@media (max-width: 760px), (pointer: coarse) {
+  .sheet.tower { border-width: 2px; }
+  .tower .sheet-bar { padding: 8px 6px 0; }
+  .tower .sheet-tab { padding: 0 11px; }
+  .tower :is(.tw-add, .sheet-add, .tw-add-bar, .tw-roll) { min-height: 40px; }
+  .tw-add-bar { top: 2px; }
+  .tw-stars button { width: 36px; height: 36px; padding: 6px 7px; }
+  .tw-stars svg { width: 22px; height: 24px; }
+  .tw-kind { width: 40px; height: 40px; }
+  .tw-bar, .tower .tw-bar .sheet-input { height: 36px; border-radius: 18px; }
+  .tower .sheet-input.tw-fact { min-height: 40px; min-width: 44px; }
+}

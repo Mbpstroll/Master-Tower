@@ -74,7 +74,7 @@ test('combate: regras (sem navegador)', () => {
   const free = defaultState('free')
   const fr = { ...free, sheets: { t1: { ...sheetFor(free, 't1')!, nums: sheetFor(free, 't1')!.nums.map(n => n.name === 'Iniciativa' ? { ...n, value: 4 } : n) } } }
   const p2 = initiativePlan('free', sheetFor(fr, 't1'))
-  check('Livre: 1d20 + número "Iniciativa"', p2.kind === 'roll' && p2.bonus === 4, JSON.stringify(p2))
+  check('Tower Uno: 1d20 + número "Iniciativa"', p2.kind === 'roll' && p2.bonus === 4, JSON.stringify(p2))
   check('inimigo: 1d20 puro', JSON.stringify(initiativePlan('free', sheetFor(free, 't5'))) === JSON.stringify({ kind: 'roll', dice: [20], bonus: 0 }))
   let coc = defaultState('coc7')
   coc = applyAction(coc, cb({ op: 'start', ids: ['t1', 't2'] }))
