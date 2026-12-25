@@ -26,8 +26,8 @@ export const LEN = {
   spell: 300, // a mesa inteira é reenviada de tempo em tempo, e são até 60 magias por ficha
 } as const
 
-// tipos de magia do Tower Uno ('' = sem tipo). Faltam uns 5, que o Miguel ainda vai passar
-export const SKILL_KINDS = ['', 'vida'] as const
+// disciplinas de magia do Tower Uno ('' = sem disciplina; 'vida' = Nostrosangue). Nome, cor e símbolo em ui/sheet/tower/disciplines.ts
+export const SKILL_KINDS = ['', 'corpus', 'arcanum', 'enxame', 'hortus', 'vida', 'necroflame', 'anima', 'localis', 'bonerica'] as const
 
 export const NUM = { min: -9999, max: 99999 } as const
 export const LEVEL = { min: 0, max: 99 } as const

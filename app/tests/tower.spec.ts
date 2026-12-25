@@ -6,6 +6,7 @@ import { check, FIXTURES, openPair, openSheet, OUT, readResult, results, savedSh
 import { parseFormula, sheetRefs } from '../src/sheet/formula'
 import { newSheet } from '../src/sheet/create'
 import { getSystem } from '../src/system'
+import { SKILL_KINDS } from '../src/sheet/limits'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
 import { cleanAction, parseState } from '../src/table/validate'
@@ -19,6 +20,7 @@ test('Tower Uno: magia, efeito e tipo (sem navegador)', () => {
   const put = (patch: object) => cleanAction({ type: 'sheet', tokenId: 't1', op: { op: 'patch', list: 'skills', id: 'k', patch } })
   const good = put({ effect: 'x'.repeat(900), kind: 'vida' })
   check('efeito cortado no limite e tipo aceito', good?.type === 'sheet' && good.op.op === 'patch' && JSON.stringify(good.op.patch) === JSON.stringify({ effect: 'x'.repeat(500), kind: 'vida' }))
+  check('todas as disciplinas aceitas', SKILL_KINDS.every(kind => put({ kind }) !== null) && SKILL_KINDS.length === 10)
   check('tipo que não existe é ignorado', put({ kind: 'forjado' }) === null)
   let s = applyAction(defaultState('free'), { type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'skills', id: 'k' } })
   // ficha salva antes desta etapa: magia sem efeito nem tipo, e um atributo criado no tempo do Livre
@@ -146,9 +148,13 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
   await typeInto(player, '[aria-label="Dano da magia"]', '2d6+Dano mágico')
   await player.click('.tw-stars [aria-label="Nível 3"]')
   await player.click('.tw-kind')
+  check('as 9 disciplinas pra escolher', (await player.locator('.tw-kinds button').allInnerTexts()).join() === 'Corpus,Arcanum,Enxame,Hortus Vit,Nostrosangue,Necroflame,Ânima,Localis,Bonerica')
+  await player.screenshot({ path: path.join(OUT, 'tower_disciplinas.png') })
+  await player.click('.tw-kinds button:has-text("Nostrosangue")')
+  check('escolher fecha a lista', (await player.locator('.tw-kinds').count()) === 0)
   const skill = async () => (await savedSheet(host, id)).skills?.[0] as Record<string, unknown> | undefined
   check('magia inteira gravada no mestre', await until(async () => { const k = await skill(); return k?.name === 'Drenar vitae' && k.level === 3 && k.kind === 'vida' && k.cost === '12 Mana + 2 Cargas de sangue' && k.damage === '2d6+Dano mágico' && String(k.effect).startsWith('Causa') }), JSON.stringify(await skill()))
-  check('mestre vê 3 estrelas acesas e o tipo', await until(async () => (await host.locator('.tw-stars button.on').count()) === 3 && (await host.locator('.tw-kind.vida').count()) === 1))
+  check('mestre vê 3 estrelas acesas e o tipo', await until(async () => (await host.locator('.tw-stars button.on').count()) === 3 && (await host.locator('.tw-kind[data-kind="vida"]').count()) === 1))
   await player.click('.tw-stars [aria-label="Nível 3"]')
   check('clicar na última estrela tira uma', await until(async () => (await host.locator('.tw-stars button.on').count()) === 2))
   await player.click('[aria-label="Rolar Drenar vitae: Dano"]')

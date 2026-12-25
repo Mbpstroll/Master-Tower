@@ -29,7 +29,7 @@ export interface SheetSkill {
   damage: string // dados de dano (B-02 b); ficha antiga pode não ter
   desc: string
   effect?: string // Tower Uno: o que a magia faz (desc é o texto de história)
-  kind?: SkillKind // Tower Uno: tipo da magia
+  kind?: SkillKind // Tower Uno: disciplina da magia
   costOn: boolean
   cost: string
   rechargeOn: boolean

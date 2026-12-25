@@ -101,8 +101,12 @@ button.tw-num-head:hover { color: var(--gold); }
 .tw-stars button.on { color: var(--gold); }
 .tw-stars svg { display: block; width: 20px; height: 20px; }
 .tw-kind { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: #8a6060; cursor: pointer; }
-.tw-kind.vida { color: #7ae32f; }
 .tw-kind svg { display: block; width: 100%; height: 100%; }
+.tw-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; padding: 8px; border-radius: 10px; background: var(--field); }
+.tw-kinds button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--ink); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.tw-kinds button:hover { background: var(--card); }
+.tw-kinds button[aria-pressed='true'] { border-color: var(--gold); }
+.tw-kinds svg { flex: none; width: 28px; height: 28px; }
 .tower .tw-magic .tw-lore { font-size: 13px; line-height: 1.35; color: var(--dim); }
 .tower .tw-magic .tw-effect { font-size: 14px; line-height: 1.35; font-weight: 700; }
 .tw-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; font-weight: 700; color: var(--gold); }
