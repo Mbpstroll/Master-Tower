@@ -6,6 +6,7 @@ import { check, FIXTURES, openPair, openSheet, OUT, readResult, results, savedSh
 import { parseFormula, sheetRefs } from '../src/sheet/formula'
 import { newSheet } from '../src/sheet/create'
 import { getSystem } from '../src/system'
+import { SPELLS } from '../src/ui/sheet/tower/spells'
 import { SKILL_KINDS } from '../src/sheet/limits'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
@@ -26,6 +27,51 @@ test('Tower Uno: magia, efeito e tipo (sem navegador)', () => {
   // ficha salva antes desta etapa: magia sem efeito nem tipo, e um atributo criado no tempo do Livre
   s = { ...s, sheets: { t1: { ...s.sheets.t1, attrs: [...s.sheets.t1.attrs, { id: 'x1', name: 'Sorte', value: 7 }] } } }
   check('ficha antiga abre sem perder nada', isDeepStrictEqual(parseState(JSON.parse(JSON.stringify(s)))?.sheets, s.sheets))
+})
+
+test('Tower Uno: lista de magias (sem navegador)', () => {
+  const sys = getSystem('free'), refs = sheetRefs(newSheet(sys), sys)
+  const count = SPELLS.reduce<Record<string, number>>((n, s) => ({ ...n, [s.kind]: (n[s.kind] ?? 0) + 1 }), {})
+  check('80 magias, 10 por disciplina, sem a Necroflame', SPELLS.length === 80 && Object.keys(count).length === 8 && Object.values(count).every(n => n === 10) && !count.necroflame, JSON.stringify(count))
+  check('nenhum nome repetido', new Set(SPELLS.map(s => s.name)).size === 80)
+  // o que passa cortado pela conferência do mestre chegaria diferente na ficha
+  const cut = SPELLS.filter(s => { const a = cleanAction({ type: 'sheet', tokenId: 't1', op: { op: 'patch', list: 'skills', id: 'k', patch: s } }); return !(a?.type === 'sheet' && a.op.op === 'patch' && isDeepStrictEqual(a.op.patch, s)) })
+  check('todas entram inteiras na ficha', !cut.length, cut.map(s => s.name).join())
+  const bad = SPELLS.filter(s => s.damage && !parseFormula(s.damage, refs).ok)
+  check('todos os dados rolam', !bad.length && SPELLS.filter(s => s.damage).length === 37, `${bad.map(s => s.name).join()} / ${SPELLS.filter(s => s.damage).length}`)
+})
+
+test('Tower Uno: escolher magia da lista, entre mestre e jogador', async ({ browser }) => {
+  test.setTimeout(240_000)
+  const { ctx, host, player, errors } = await openPair(browser)
+  await openSheet(player, 'Kira'); await openSheet(host, 'Kira')
+  const names = (p: Page) => p.locator('.tw-magic').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join())
+  await player.click('.tw-add')
+  const rows = player.locator('.tw-spells button')
+  check('abre com todas', (await rows.count()) === 80)
+  await player.screenshot({ path: path.join(OUT, 'tower_lista.png') })
+  await player.click('.tw-filter [aria-label="Localis"]')
+  check('filtro por disciplina', (await rows.count()) === 10)
+  await player.fill('[aria-label="Buscar magia"]', 'ancora')
+  check('busca sem ligar pra acento', (await rows.evaluateAll(els => els.map(e => e.getAttribute('data-name')).join())) === 'Âncora,Marcar âncora')
+  await player.fill('[aria-label="Buscar magia"]', ''); await player.click('.tw-filter [aria-label="Localis"]')
+  await player.click('.tw-spells [data-name="Laço hemofílico"]')
+  await player.click('.tw-spells [data-name="Investida de compressão"]')
+  check('as duas chegam no mestre preenchidas', await until(async () => {
+    const k = ((await savedSheet(host, 't3')).skills ?? []) as unknown as Record<string, unknown>[]
+    return k.length === 2 && k[0].level === 2 && k[0].kind === 'vida' && k[0].cost === '12 Mana + 2 Cargas de sangue' && k[0].recharge === '10' && k[1].damage === '3d10 + Dano físico + Fortitude' && String(k[1].effect).startsWith('Avança')
+  }) && (await names(host)) === 'Laço hemofílico,Investida de compressão', await names(host))
+  check('a que já está na ficha não entra de novo', await player.locator('.tw-spells [data-name="Laço hemofílico"]').isDisabled())
+  // mudar a da ficha não mexe na lista
+  await typeInto(player, '.tw-magic[data-name="Investida de compressão"] [aria-label="Custo"]', '9')
+  await until(async () => JSON.stringify((await savedSheet(host, 't3')).skills ?? '').includes('"cost":"9"'))
+  check('a lista continua com o custo original', (await player.locator('.tw-spells [data-name="Investida de compressão"] small').innerText()).endsWith('custo 14'))
+  await player.setViewportSize({ width: 390, height: 844 })
+  await player.locator('.tw-picker').scrollIntoViewIfNeeded()
+  check('lista cabe no celular', await player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await player.screenshot({ path: path.join(OUT, 'tower_lista_celular.png') })
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
 })
 
 test('Tower Uno: item (sem navegador)', () => {
@@ -140,12 +186,14 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
 
   // ---- magia ----
   await player.click('.tw-add')
+  await player.click('.tw-own')
   await player.locator('.tw-magic[data-name="Nova magia"]').waitFor()
+  check('criar magia própria fecha a lista', (await player.locator('.tw-picker').count()) === 0)
   await typeInto(player, '[aria-label="Nome da magia"]', 'Drenar vitae')
   await typeInto(player, '[aria-label="História da magia"]', 'Puxa violentamente o sangue em sua direção, drenando o sangue de seus inimigos pelos poros, feridas e ofícios', { delay: 2 })
   await typeInto(player, '[aria-label="Efeito da magia"]', 'Causa 2d6 + Dano mágico e adiciona uma carga de sangue ao orbe', { delay: 2 })
   await typeInto(player, '[aria-label="Custo"]', '12 Mana + 2 Cargas de sangue', { delay: 5 })
-  await typeInto(player, '[aria-label="Dano da magia"]', '2d6+Dano mágico')
+  await typeInto(player, '[aria-label="Dados da magia"]', '2d6+Dano mágico')
   await player.click('.tw-stars [aria-label="Nível 3"]')
   await player.click('.tw-kind')
   check('as 9 disciplinas pra escolher', (await player.locator('.tw-kinds button').allInnerTexts()).join() === 'Corpus,Arcanum,Enxame,Hortus Vit,Nostrosangue,Necroflame,Ânima,Localis,Bonerica')
@@ -157,7 +205,7 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
   check('mestre vê 3 estrelas acesas e o tipo', await until(async () => (await host.locator('.tw-stars button.on').count()) === 3 && (await host.locator('.tw-kind[data-kind="vida"]').count()) === 1))
   await player.click('.tw-stars [aria-label="Nível 3"]')
   check('clicar na última estrela tira uma', await until(async () => (await host.locator('.tw-stars button.on').count()) === 2))
-  await player.click('[aria-label="Rolar Drenar vitae: Dano"]')
+  await player.click('[aria-label="Rolar Drenar vitae"]')
   check('dano da magia rola 2d6 + dano mágico', await until(async () => { const r = await readResult(host); return r.values.length === 2 && r.values[0][0] === 6 && r.bonus === 3 }))
 
   // ---- retrato ----

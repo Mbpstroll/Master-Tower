@@ -154,8 +154,7 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   check('no fim da lista a rodada sobe e volta pro primeiro', await until(async () => /Rodada 2/.test(await banner(player).innerText()) && (await banner(player).innerText()).includes('Chefe Goblin')), await banner(player).innerText())
 
   // token da vez apagado da mesa: a vez passa
-  const s = await savedState(host) as unknown as TableState
-  check('mesa salva tem o combate', s.combat?.round === 2 && s.combat.turn === 't6')
+  check('mesa salva tem o combate', await until(async () => { const c = (await savedState(host) as unknown as TableState).combat; return c?.round === 2 && c.turn === 't6' }))
   await row(host, 'Chefe Goblin').locator('.init-remove').click()
   check('tirar o token da vez passa a vez pro próximo', await until(async () => (await banner(player).innerText()).includes('Vez de Thalos') && (await listNames(player)).length === 5), await banner(player).innerText())
 

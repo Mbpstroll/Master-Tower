@@ -107,6 +107,25 @@ button.tw-num-head:hover { color: var(--gold); }
 .tw-kinds button:hover { background: var(--card); }
 .tw-kinds button[aria-pressed='true'] { border-color: var(--gold); }
 .tw-kinds svg { flex: none; width: 28px; height: 28px; }
+/* escolher magia da lista */
+.tw-picker { display: grid; gap: 10px; padding: 12px; border-radius: 8px; background: var(--field); }
+.tower .tw-picker .sheet-input { background: var(--card); min-height: 40px; }
+.tw-own { min-height: 40px; border: 1px dashed var(--gold); border-radius: 8px; background: none; color: var(--gold); font-size: 14px; font-weight: 700; cursor: pointer; }
+.tw-own:hover:not(:disabled) { background: var(--card); }
+.tw-filter { display: flex; flex-wrap: wrap; gap: 4px; }
+.tw-filter button { width: 40px; height: 40px; padding: 5px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.tw-filter button:hover { background: var(--card); }
+.tw-filter button[aria-pressed='true'] { border-color: var(--gold); background: var(--card); }
+.tw-filter svg { display: block; width: 100%; height: 100%; }
+.tw-spells { display: grid; gap: 6px; max-height: 420px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.tw-spells button { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: var(--card); color: var(--ink); text-align: left; cursor: pointer; }
+.tw-spells button:hover:not(:disabled) { background: var(--page); }
+.tw-spells button:disabled { cursor: default; opacity: .65; }
+.tw-spells svg { flex: none; width: 28px; height: 28px; }
+.tw-spells button > span { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; line-height: 1.35; }
+.tw-spells b { font-size: 15px; color: var(--gold); }
+.tw-spells small { font-size: 12px; color: var(--dim); }
+.tw-spells em { flex: none; align-self: center; font-style: normal; font-size: 13px; font-weight: 700; color: var(--gold); }
 .tower .tw-magic .tw-lore { font-size: 13px; line-height: 1.35; color: var(--dim); }
 .tower .tw-magic .tw-effect { font-size: 14px; line-height: 1.35; font-weight: 700; }
 .tw-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; font-weight: 700; color: var(--gold); }

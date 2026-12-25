@@ -34,8 +34,8 @@ export default function MagicCard({ s, op, refs, roll }: Pick<PageProps, 'op' | 
       <TextField multiline rows={2} className="plain tw-effect" value={s.effect ?? ''} max={LEN.skillDesc} label="Efeito da magia" placeholder="O que ela faz" onCommit={v => set({ effect: v })} />
       <div className="tw-facts">
         {FACTS.map(([k, label]) => <label key={k}>{label}:<TextField className="tw-fact" value={s[k]} max={LEN.short} label={label} placeholder="x" onCommit={v => set({ [k]: v })} /></label>)}
-        <div className="tw-dmg"><label>Dano:<TextField className="tw-fact" value={s.damage ?? ''} max={LEN.formula} label="Dano da magia" placeholder="2d6+Dano mágico" onCommit={v => set({ damage: v })} /></label>
-          {dmg.ok && <button className="tw-roll" aria-label={`Rolar ${s.name}: Dano`} title={`Rolar ${formula(dmg.roll.dice, dmg.roll.bonus)}`} onClick={() => roll(dmg.roll, `${s.name}: Dano`)}>Rolar</button>}</div>
+        <div className="tw-dmg"><label>Dados:<TextField className="tw-fact" value={s.damage ?? ''} max={LEN.formula} label="Dados da magia" placeholder="2d6+Dano mágico" onCommit={v => set({ damage: v })} /></label>
+          {dmg.ok && <button className="tw-roll" aria-label={`Rolar ${s.name}`} title={`Rolar ${formula(dmg.roll.dice, dmg.roll.bonus)}`} onClick={() => roll(dmg.roll, s.name)}>Rolar</button>}</div>
       </div>
       {!dmg.ok && dmg.error && <span className="tw-bad" role="alert">{dmg.error}</span>}
     </article>
