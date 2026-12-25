@@ -30,7 +30,7 @@ const PATCH = {
   }),
   skills: patchOf({
     name, level: maybe(int(LEVEL.min, LEVEL.max)), attack: maybe(text(LEN.formula)), damage: maybe(text(LEN.formula)), desc: maybe(text(LEN.skillDesc)),
-    effect: maybe(text(LEN.skillDesc)), kind: maybe(z.enum(SKILL_KINDS)),
+    effect: maybe(text(LEN.skillDesc)), kind: maybe(z.enum(SKILL_KINDS)), quick: maybe(z.boolean()),
     costOn: maybe(z.boolean()), cost: maybe(text(LEN.short)),
     rechargeOn: maybe(z.boolean()), recharge: maybe(text(LEN.short)),
     usesOn: maybe(z.boolean()), uses: maybe(text(LEN.short)),
@@ -51,6 +51,7 @@ const TextOp = z.discriminatedUnion('field', [
 const NumberOp = z.discriminatedUnion('field', [
   z.object({ op: z.literal('number'), field: z.literal('level'), value: int(LEVEL.min, LEVEL.max) }),
   z.object({ op: z.literal('number'), field: z.literal('xp'), value: int(0, 9_999_999) }),
+  z.object({ op: z.literal('number'), field: z.literal('magicPoints'), value: int(0, NUM.max) }),
 ])
 const PatchOp = z.discriminatedUnion('list', [
   z.object({ op: z.literal('patch'), list: z.literal('attrs'), id: Id, patch: PATCH.attrs }),
@@ -97,7 +98,7 @@ const N = z.number()
 const SId = z.string().min(1).max(64)
 const many = <T extends z.ZodType>(item: T, max: number) => z.array(item).max(max)
 export const FullSheetSchema = z.object({
-  title: S(LEN.title), alignment: S(LEN.short), level: N, xp: N, notes: S(LEN.notes),
+  title: S(LEN.title), alignment: S(LEN.short), level: N, xp: N, notes: S(LEN.notes), magicPoints: N.optional(),
   attrs: many(z.object({ id: SId, name: S(LEN.name), value: N }), MAX_ITEMS.attrs),
   nums: many(z.object({ id: SId, name: S(LEN.name), value: N }), MAX_ITEMS.nums),
   coins: many(z.object({ id: SId, name: S(LEN.name), value: N }), MAX_ITEMS.coins),
@@ -105,7 +106,7 @@ export const FullSheetSchema = z.object({
   weapons: many(z.object({ id: SId, name: S(LEN.name), damageType: S(LEN.short), attack: S(LEN.formula), damage: S(LEN.formula), desc: S(LEN.desc) }), MAX_ITEMS.weapons),
   skills: many(z.object({
     id: SId, name: S(LEN.name), level: N, attack: S(LEN.formula), damage: S(LEN.formula).optional(), desc: S(LEN.skillDesc),
-    effect: S(LEN.skillDesc).optional(), kind: z.enum(SKILL_KINDS).optional(),
+    effect: S(LEN.skillDesc).optional(), kind: z.enum(SKILL_KINDS).optional(), quick: z.boolean().optional(),
     costOn: z.boolean(), cost: S(LEN.short), rechargeOn: z.boolean(), recharge: S(LEN.short), usesOn: z.boolean(), uses: S(LEN.short),
   }), MAX_ITEMS.skills),
   items: many(z.object({

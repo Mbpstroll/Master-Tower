@@ -30,6 +30,7 @@ export interface SheetSkill {
   desc: string
   effect?: string // Tower Uno: o que a magia faz (desc é o texto de história)
   kind?: SkillKind // Tower Uno: disciplina da magia
+  quick?: boolean // Tower Uno: aparece no uso rápido da aba Ficha
   costOn: boolean
   cost: string
   rechargeOn: boolean
@@ -112,6 +113,7 @@ export interface Sheet {
   items: SheetItem[] // a ordem é a que o jogador arrumou
   coins: SheetCoin[]
   notes: string
+  magicPoints?: number // só no Tower Uno, digitado pela pessoa
   dnd?: DndSheet // só no D&D, e só depois de mexida (sheet/dnd.ts dndOf)
 }
 
@@ -129,7 +131,7 @@ export type ListKey = keyof SheetLists
 export type ItemPatch<K extends ListKey> = Partial<Omit<SheetLists[K], 'id'>>
 
 export type TextField = 'title' | 'alignment' | 'notes'
-export type NumberField = 'level' | 'xp'
+export type NumberField = 'level' | 'xp' | 'magicPoints'
 
 // Uma mudança na ficha. Vai dentro da ação da mesa { type: 'sheet', tokenId, op }.
 export type SheetOp =

@@ -1,14 +1,11 @@
-// Aba "Ficha" do Tower Uno: retrato, barras, defesas, atributos, danos e magias, como na ficha do Vittorio.
-import { useState } from 'react'
+// Aba "Ficha" do Tower Uno: retrato, barras, defesas, atributos, danos e uso rápido de magias, como na ficha do Vittorio.
 import TextField from '../fields/TextField'
 import FileButton from '../../FileButton'
-import MagicCard from './MagicCard'
-import SpellPicker from './SpellPicker'
+import QuickMagics from './QuickMagics'
 import { Bar, Num, SheetBarRow } from './parts'
 import { useFileUrl } from '../../../assets/src'
 import { LEN, MAX_ITEMS } from '../../../sheet/limits'
 import type { PageProps } from '../types'
-import type { SheetSkill } from '../../../sheet/types'
 
 const DEFENSES = ['Armadura', 'Robustez', 'Espírito', 'Esquiva', 'Iniciativa', 'Alas']
 const DAMAGES = ['Dano físico', 'Dano mágico', 'Dano crítico', 'Dano adicional']
@@ -19,9 +16,7 @@ export default function MainPage({ token, sheet, sys, op, add, patchToken, refs,
   // ficha feita no tempo do Livre pode ter número a mais ou sem par: só entram os do modelo
   const nums = (names: string[], className: string) => sheet.nums.filter(n => names.includes(n.name)).map(n =>
     <Num key={n.id} item={n} className={className} onCommit={v => op({ op: 'patch', list: 'nums', id: n.id, patch: { value: v } })} />)
-  const [picking, setPicking] = useState(false)
-  const newMagic = (patch: Partial<Omit<SheetSkill, 'id'>>) => { const id = add('skills'); op({ op: 'patch', list: 'skills', id, patch }) }
-  const full = (list: 'bars' | 'skills') => sheet[list].length >= MAX_ITEMS[list]
+  const barsFull = sheet.bars.length >= MAX_ITEMS.bars
   return (
     <div className="tw-main">
       <div className="tw-left">
@@ -41,16 +36,10 @@ export default function MainPage({ token, sheet, sys, op, add, patchToken, refs,
           {sheet.bars.map(b => <SheetBarRow key={b.id} bar={b} op={op} />)}
           <div className="tw-bar-row" data-name="Vitalidade"><h3>Vitalidade</h3><Bar name="Vida" kind="hp" cur={token.hp} max={token.hpMax} top={MAX} onCur={v => patchToken({ hp: v })} onMax={v => patchToken({ hpMax: v, hp: Math.min(token.hp, v) })} /></div>
           <div className="tw-bar-row" data-name="Mana"><h3>Mana</h3><Bar name="Mana" kind="mp" cur={token.mp} max={token.mpMax} top={MAX} onCur={v => patchToken({ mp: v })} onMax={v => patchToken({ mpMax: v, mp: Math.min(token.mp, v) })} /></div>
-          <button className="tw-add-bar" disabled={full('bars')} title={full('bars') ? `O limite é ${MAX_ITEMS.bars} barras` : undefined} onClick={() => add('bars')}>+ Barra</button>
+          <button className="tw-add-bar" disabled={barsFull} title={barsFull ? `O limite é ${MAX_ITEMS.bars} barras` : undefined} onClick={() => add('bars')}>+ Barra</button>
         </section>
         <section className="tw-defenses" aria-label="Defesas e movimento">{nums(DEFENSES, 'defense')}</section>
-        <section className="tw-panel tw-magics" aria-label="Magias">
-          <div className="tw-head"><h2>Magias</h2>
-            <button className="tw-add" aria-expanded={picking} disabled={!picking && full('skills')} title={full('skills') ? `O limite é ${MAX_ITEMS.skills} magias` : undefined} onClick={() => setPicking(!picking)}>{picking ? 'Fechar' : '+ Magia'}</button></div>
-          {picking && <SpellPicker skills={sheet.skills} full={full('skills')} onPick={newMagic} onOwn={() => { newMagic({ name: 'Nova magia' }); setPicking(false) }} />}
-          {!sheet.skills.length && <p className="sheet-empty">Nenhuma magia ainda.</p>}
-          {sheet.skills.map(s => <MagicCard key={s.id} s={s} op={op} refs={refs} roll={roll} />)}
-        </section>
+        <QuickMagics sheet={sheet} op={op} refs={refs} roll={roll} />
       </div>
 
       <div className="tw-sep" />

@@ -88,6 +88,24 @@ button.tw-num-head:hover { color: var(--gold); }
 .tw-add-bar:hover { background: var(--field); color: var(--gold); }
 .tw-add-bar:disabled { opacity: .5; cursor: not-allowed; }
 
+/* aba Magia */
+.tw-learned { display: grid; gap: 17px; }
+.tw-learned-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--panel); }
+.tw-learned-head .tw-add { justify-self: start; }
+.tw-learned-head h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--gold); text-transform: uppercase; }
+.tw-learned-head label { justify-self: end; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: var(--gold); text-transform: uppercase; }
+.tower .tw-learned-head .sheet-input { background: #1f0001; width: 70px; font-size: 18px; font-weight: 700; text-align: center; }
+.tw-magic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tw-magic-grid .tw-magic { align-content: start; }
+/* nome comprido não corta: as estrelas descem uma linha */
+.tower .tw-magic-grid .tw-magic .tw-magic-name { font-size: 18px; }
+@supports (field-sizing: content) { .tower .tw-magic-grid .tw-magic .tw-magic-name { flex-basis: auto; field-sizing: content; max-width: 100%; } }
+.tw-learned .tw-picker { background: var(--panel); }
+.tw-learned .tw-spells { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.tw-pin { min-height: 28px; margin-left: auto; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--gold); font-size: 13px; font-weight: 700; cursor: pointer; }
+.tw-pin:hover { background: var(--field); }
+.tw-pin[aria-pressed='true'] { background: var(--gold); color: var(--panel); }
+
 /* magias */
 .tw-magics { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 16px; }
 .tw-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
@@ -98,6 +116,7 @@ button.tw-num-head:hover { color: var(--gold); }
 .tower .tw-magic .tw-magic-name { flex: 1 1 150px; width: auto; font-size: 21px; line-height: 1.25; font-weight: 700; color: var(--gold); }
 .tw-stars { display: flex; padding: 4px 7px; border-radius: 14px; background: var(--field); }
 .tw-stars button { width: 22px; height: 20px; padding: 0 1px; border: 0; background: none; color: #6b6666; cursor: pointer; }
+.tw-stars button:disabled { cursor: default; }
 .tw-stars button.on { color: var(--gold); }
 .tw-stars svg { display: block; width: 20px; height: 20px; }
 .tw-kind { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: #8a6060; cursor: pointer; }
@@ -127,6 +146,9 @@ button.tw-num-head:hover { color: var(--gold); }
 .tw-spells small { font-size: 12px; color: var(--dim); }
 .tw-spells em { flex: none; align-self: center; font-style: normal; font-size: 13px; font-weight: 700; color: var(--gold); }
 .tower .tw-magic .tw-lore { font-size: 13px; line-height: 1.35; color: var(--dim); }
+.tw-magic p, .tw-magic h3 { margin: 0; overflow-wrap: anywhere; }
+span.tw-kind { cursor: default; }
+.tw-facts i { font-weight: 500; color: var(--teal); }
 .tower .tw-magic .tw-effect { font-size: 14px; line-height: 1.35; font-weight: 700; }
 .tw-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; font-weight: 700; color: var(--gold); }
 .tw-facts label { display: flex; align-items: center; gap: 7px; }
@@ -230,6 +252,9 @@ button.tw-num-head:hover { color: var(--gold); }
   .tw-strip { margin: 14px 0; padding: 8px 14px; }
   .tw-inv > :is(.sheet-empty, .sheet-sortable, .tw-old) { margin-inline: 12px; }
   .tw-item { padding: 10px 14px 14px; }
+  .tw-learned-head { grid-template-columns: auto 1fr; }
+  .tw-learned-head h2 { grid-column: 1 / -1; grid-row: 1; justify-self: center; font-size: 16px; }
+  .tw-magic-grid { grid-template-columns: minmax(0, 1fr); }
   .tw-main { display: flex; flex-direction: column; gap: 16px; }
   .tw-left, .tw-mid { display: contents; }
   .tw-who { order: 1; } .tw-bars { order: 2; } .tw-defenses { order: 3; } .tw-attrs { order: 4; align-self: stretch; } .tw-damages { order: 5; } .tw-magics { order: 6; } .tw-credit { order: 7; }
@@ -245,7 +270,7 @@ button.tw-num-head:hover { color: var(--gold); }
   .sheet.tower { border-width: 2px; }
   .tower .sheet-bar { padding: 8px 6px 0; }
   .tower .sheet-tab { padding: 0 11px; }
-  .tower :is(.tw-add, .sheet-add, .tw-add-bar, .tw-roll) { min-height: 40px; }
+  .tower :is(.tw-add, .sheet-add, .tw-add-bar, .tw-roll, .tw-pin) { min-height: 40px; }
   .tw-add-bar { top: 2px; }
   .tw-stars button { width: 36px; height: 36px; padding: 6px 7px; }
   .tw-stars svg { width: 22px; height: 24px; }

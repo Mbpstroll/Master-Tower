@@ -26,6 +26,9 @@ test('Tower Uno: magia, efeito e tipo (sem navegador)', () => {
   let s = applyAction(defaultState('free'), { type: 'sheet', tokenId: 't1', op: { op: 'add', list: 'skills', id: 'k' } })
   // ficha salva antes desta etapa: magia sem efeito nem tipo, e um atributo criado no tempo do Livre
   s = { ...s, sheets: { t1: { ...s.sheets.t1, attrs: [...s.sheets.t1.attrs, { id: 'x1', name: 'Sorte', value: 7 }] } } }
+  s = applyAction(s, { type: 'sheet', tokenId: 't1', op: { op: 'number', field: 'magicPoints', value: 10 } })
+  s = applyAction(s, { type: 'sheet', tokenId: 't1', op: { op: 'patch', list: 'skills', id: 'k', patch: { quick: true } } })
+  check('pontos e uso rápido gravados', s.sheets.t1.magicPoints === 10 && s.sheets.t1.skills[0].quick === true)
   check('ficha antiga abre sem perder nada', isDeepStrictEqual(parseState(JSON.parse(JSON.stringify(s)))?.sheets, s.sheets))
 })
 
@@ -45,6 +48,7 @@ test('Tower Uno: escolher magia da lista, entre mestre e jogador', async ({ brow
   test.setTimeout(240_000)
   const { ctx, host, player, errors } = await openPair(browser)
   await openSheet(player, 'Kira'); await openSheet(host, 'Kira')
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("Magia")')
   const names = (p: Page) => p.locator('.tw-magic').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join())
   await player.click('.tw-add')
   const rows = player.locator('.tw-spells button')
@@ -66,7 +70,31 @@ test('Tower Uno: escolher magia da lista, entre mestre e jogador', async ({ brow
   await typeInto(player, '.tw-magic[data-name="Investida de compressão"] [aria-label="Custo"]', '9')
   await until(async () => JSON.stringify((await savedSheet(host, 't3')).skills ?? '').includes('"cost":"9"'))
   check('a lista continua com o custo original', (await player.locator('.tw-spells [data-name="Investida de compressão"] small').innerText()).endsWith('custo 14'))
+
+  // ---- pontos de magia e uso rápido ----
+  await typeInto(player, '[aria-label="Pontos de magia"]', '10')
+  await player.click('.tw-learned .tw-add')
+  await player.click('.tw-magic[data-name="Laço hemofílico"] .tw-pin')
+  await player.waitForTimeout(300) // só pro print
+  await player.screenshot({ path: path.join(OUT, 'tower_magia.png') })
+  check('pontos chegam no mestre', await until(async () => (await host.locator('[aria-label="Pontos de magia"]').inputValue()) === '10'))
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("Ficha")')
+  check('só a marcada aparece no uso rápido, pros dois', await until(async () => (await names(host)) === 'Laço hemofílico' && (await names(player)) === 'Laço hemofílico'))
+  check('no uso rápido não se edita', (await player.locator('.tw-magics :is(input, textarea)').count()) === 0 && await player.locator('.tw-magics .tw-stars button').first().isDisabled())
+  await player.click('.tw-magics .tw-add')
+  check('o + mostra só as que faltam', (await player.locator('.tw-magics .tw-spells button').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join())) === 'Investida de compressão')
+  await player.click('.tw-spells [data-name="Investida de compressão"]')
+  check('entra também pelo +', await until(async () => (await names(host)) === 'Laço hemofílico,Investida de compressão'))
+  await player.click('[aria-label="Rolar Investida de compressão"]')
+  check('rola pelo uso rápido', await until(async () => (await readResult(host)).values.length === 3))
+  await player.click('[aria-label="Tirar Laço hemofílico do uso rápido"]')
+  check('o X tira só do atalho', await until(async () => (await names(host)) === 'Investida de compressão') && (await savedSheet(host, 't3')).skills?.length === 2)
+  await player.locator('.tw-magics').scrollIntoViewIfNeeded(); await player.screenshot({ path: path.join(OUT, 'tower_rapido.png') })
+  await player.click('.sheet-tab:has-text("Magia")')
   await player.setViewportSize({ width: 390, height: 844 })
+  await player.screenshot({ path: path.join(OUT, 'tower_magia_celular.png') })
+  check('aba Magia cabe no celular', await player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await player.click('.tw-learned .tw-add')
   await player.locator('.tw-picker').scrollIntoViewIfNeeded()
   check('lista cabe no celular', await player.locator('.sheet-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   await player.screenshot({ path: path.join(OUT, 'tower_lista_celular.png') })
@@ -159,7 +187,7 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
   await openSheet(player, 'Kira'); await openSheet(host, 'Kira')
   const id = 't3', val = (p: Page, label: string) => p.locator(`.sheet [aria-label="${label}"]`).inputValue()
   const names = (sel: string) => player.locator(`${sel} .tw-num`).evaluateAll(els => els.map(e => e.getAttribute('data-name')).join())
-  check('abas do Tower Uno', (await player.locator('.sheet-tab').allInnerTexts()).join() === 'Ficha,Inventário,Anotações')
+  check('abas do Tower Uno', (await player.locator('.sheet-tab').allInnerTexts()).join() === 'Ficha,Magia,Inventário,Anotações')
   check('8 atributos, 6 defesas e 4 danos', (await names('.tw-attrs')) === 'Força,Agilidade,Destreza,Intelecto,Carisma,Percepção,Fortitude,Vontade'
     && (await names('.tw-defenses')) === 'Armadura,Robustez,Espírito,Esquiva,Iniciativa,Alas' && (await names('.tw-damages')) === 'Dano físico,Dano mágico,Dano crítico,Dano adicional')
 
@@ -185,6 +213,8 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
   check('proteção não tem botão de tirar', (await player.locator('.tw-bar-row[data-name="Proteção"] .sheet-remove').count()) === 0)
 
   // ---- magia ----
+  check('sem magia, o uso rápido aponta pra aba Magia', (await player.locator('.tw-magics').innerText()).includes('aba Magia') && (await player.locator('.tw-magics .tw-add').count()) === 0)
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("Magia")')
   await player.click('.tw-add')
   await player.click('.tw-own')
   await player.locator('.tw-magic[data-name="Nova magia"]').waitFor()
@@ -207,6 +237,8 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
   check('clicar na última estrela tira uma', await until(async () => (await host.locator('.tw-stars button.on').count()) === 2))
   await player.click('[aria-label="Rolar Drenar vitae"]')
   check('dano da magia rola 2d6 + dano mágico', await until(async () => { const r = await readResult(host); return r.values.length === 2 && r.values[0][0] === 6 && r.bonus === 3 }))
+  for (const p of [host, player]) await p.click('.sheet-tab:has-text("Ficha")')
+  await player.click('.tw-magics .tw-add'); await player.click('.tw-spells [data-name="Drenar vitae"]')
 
   // ---- retrato ----
   await player.locator('.tw-face input[type=file]').setInputFiles(path.join(FIXTURES, 'retrato.png'))

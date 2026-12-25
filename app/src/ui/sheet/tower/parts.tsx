@@ -54,12 +54,12 @@ export function SheetBarRow({ bar, op }: { bar: SheetBar; op: PageProps['op'] })
   )
 }
 
-// nível em 5 estrelas: clicar numa põe o nível nela; na última acesa, tira uma
-export function Stars({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+// nível em 5 estrelas: clicar numa põe o nível nela; na última acesa, tira uma. Sem onChange, só mostra
+export function Stars({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
   return (
     <div className="tw-stars" role="group" aria-label={`Nível ${value} de 5`}>
       {[1, 2, 3, 4, 5].map(n => (
-        <button key={n} className={n <= value ? 'on' : ''} aria-label={`Nível ${n}`} aria-pressed={n <= value} onClick={() => onChange(n === value ? n - 1 : n)}>
+        <button key={n} className={n <= value ? 'on' : ''} aria-label={`Nível ${n}`} aria-pressed={n <= value} disabled={!onChange} onClick={() => onChange?.(n === value ? n - 1 : n)}>
           <svg viewBox="50 50 412 412" aria-hidden="true">
             <path d="M110 110h292v292H110zM256 49.500 462.500 256 256 462.500 49.500 256z" fill="none" stroke="currentColor" strokeWidth="16" opacity=".75" />
             <circle cx="256" cy="256" r="122" fill="currentColor" />
