@@ -185,8 +185,8 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
   const common = { mapRef, snap, setDragging, interactive }
   return (
     <>
-      <color attach="background" args={['#120f0d']} />
-      <fog attach="fog" args={['#120f0d', 30 * k, 70 * k]} />
+      <color attach="background" args={['#1e202c']} />
+      <fog attach="fog" args={['#1e202c', 30 * k, 70 * k]} />
       <hemisphereLight args={['#c9d4ff', '#2a1d12', 0.55]} />
       <directionalLight key={k} castShadow position={[8 * k, 18 * k, 10 * k]} intensity={1.6}
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}

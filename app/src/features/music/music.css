@@ -9,12 +9,12 @@
 .music-unlock { margin-bottom: 8px; }
 .music-seek { grid-template-columns: 1fr auto; margin: 4px 0 10px; }
 .music-seek b { min-width: 0; font-size: 13px; }
-.music-link input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--ink); background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.music-link input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 .music-link input.bad { border-color: var(--hp); }
 .music-link > .btn { flex: 0 0 auto; padding-inline: 14px; }
 .music-vol { align-items: center; }
 .music-vol .btn.sm { flex: 0 0 76px; }
 .music-vol input { flex: 1; min-width: 0; accent-color: var(--gold); }
 .music-vol b { font-size: 13px; font-weight: 500; min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
-.pill.music-pill { color: var(--gold); border-color: rgba(242, 193, 78, 0.45); pointer-events: auto; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill.music-pill { color: var(--gold); border-color: var(--btn-edge); pointer-events: auto; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill.music-pill .mini { margin-left: 6px; }

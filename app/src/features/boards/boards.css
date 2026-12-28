@@ -2,7 +2,7 @@
 .board-tabs { position: absolute; top: 12px; right: 16px; z-index: 2; display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .board-row, .board-actions { display: flex; gap: 4px; align-items: center; pointer-events: auto; }
 .board-tab { font: inherit; font-size: 13px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; cursor: pointer; }
-.board-tab.on { color: var(--gold); border-color: var(--gold); }
+.board-tab.on { color: var(--on-accent); background: var(--accent); border-color: transparent; }
 .board-tab.hidden-board { border-style: dashed; }
 .board-flag { font-size: 11px; opacity: 0.8; }
 .board-add { padding: 4px 10px; font-weight: 700; }

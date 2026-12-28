@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import type * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 
-export default function SelectRing({ r = 0.55, color = '#f2c14e' }: { r?: number; color?: string }) {
+export default function SelectRing({ r = 0.55, color = '#bfc0d1' }: { r?: number; color?: string }) {
   const ref = useRef<THREE.Mesh>(null)
   useFrame(({ clock }) => {
     if (!ref.current) return

@@ -1,14 +1,13 @@
 /* ---- entrada e multiplayer ---- */
 .center { position: fixed; inset: 0; display: grid; place-items: center; }
 .muted { color: var(--dim); margin: 6px 0 0; }
-.lobby { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto;
-  background: radial-gradient(ellipse at 50% 30%, #2b2018 0%, #120f0d 70%); }
+.lobby { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: var(--bg); }
 .card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
-.card h1 { font-size: 34px; }
+.card h1 { font-size: 44px; }
 .card section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .card .row { margin-top: 10px; }
 .field { display: grid; gap: 6px; margin-top: 20px; color: var(--dim); font-size: 14px; }
-.field input, input.code { font: 500 16px 'Alegreya Sans', sans-serif; color: var(--ink); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-height: 44px; }
+.field input, input.code { font: 500 16px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-height: 44px; }
 input.code { flex: 1; letter-spacing: 0.18em; font-weight: 700; text-transform: lowercase; }
 .card .btn { min-height: 44px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -19,8 +18,8 @@ input.code { flex: 1; letter-spacing: 0.18em; font-weight: 700; text-transform: 
 
 .code-pill { display: inline-flex; gap: 8px; align-items: center; pointer-events: auto; color: var(--ink); }
 .code-pill b { letter-spacing: 0.14em; color: var(--gold); }
-.mini { font: 500 12px 'Alegreya Sans', sans-serif; color: var(--ink); background: rgba(255, 245, 225, 0.1); border: 0; border-radius: 99px; padding: 2px 9px; cursor: pointer; }
-.mini:hover { background: rgba(255, 245, 225, 0.2); }
+.mini { font: 500 12px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--btn); border: 0; border-radius: 99px; padding: 2px 9px; cursor: pointer; }
+.mini:hover { background: var(--btn-hover); }
 .pill.off { color: #ffc9c2; border-color: var(--hp); }
 
 h2 .count { font: 500 13px 'Alegreya Sans', sans-serif; color: var(--dim); margin-left: 6px; }
@@ -30,8 +29,8 @@ h2 .count { font: 500 13px 'Alegreya Sans', sans-serif; color: var(--dim); margi
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #6fbf73; flex: none; }
 .dot.gm { background: var(--gold); }
 .you, .role { font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
-.role { color: var(--gold); border-color: rgba(242, 193, 78, 0.4); }
-.toast.info { background: #2a2418; border-color: var(--gold); color: var(--ink); }
+.role { color: var(--gold); border-color: var(--btn-edge); }
+.toast.info { background: var(--panel); color: var(--ink); }
 .stat-num input:disabled { opacity: 0.6; }
 
 /* escolha da conexão (só fora do Claude): duas opções lado a lado, empilhadas no celular */

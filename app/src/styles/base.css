@@ -1,29 +1,45 @@
 /*
-VOICE: mesa de jogo à luz de tocha, ferramenta de mestre, sem enfeite
-IDEA: um tabuleiro de masmorra com painéis de couro escuro nas bordas
-PICTURE: a própria cena 3D ocupa a tela inteira
-COLOUR and TYPE: carvão quente, pergaminho, ouro de tocha; Alegreya SC nos títulos, Alegreya Sans no resto
+VOICE: mesa de jogo à noite, ferramenta de mestre, sem enfeite
+COLOUR and TYPE (B-07): noite, ardósia, roxo e lavanda, com textura; Cormorant Garamond nos títulos e números grandes,
+Alegreya Sans no resto. Título pequeno não usa Cormorant (fica ilegível)
 LAYOUT: cena full-bleed, painel da cena à esquerda, inspetor à direita, dica no rodapé
+As fichas não seguem esta paleta: o .sheet (sheet.css) devolve cada variável daqui pro valor antigo.
+Variável nova usada em botão, campo ou barra comum também precisa do valor antigo lá.
 */
 :root {
   color-scheme: dark;
-  --bg: #120f0d;
-  --panel: rgba(27, 22, 18, 0.93);
-  --line: rgba(233, 220, 195, 0.14);
-  --ink: #efe6d6;
-  --dim: #b5a68e;
-  --gold: #f2c14e;
+  --bg: #14151e;
+  --panel: #1e202c url(./textures/noite.jpg);
+  --block: #31323e url(./textures/ardosia.jpg);
+  --accent: #60519b url(./textures/roxo.jpg); /* fundo do que está ligado ou é a ação principal, sempre com --on-accent por cima */
+  --on-accent: #f7f6fb;
+  --light: #bfc0d1 url(./textures/lavanda.jpg);
+  --line: #3f4050;
+  --ink: #dcdbe6;
+  --dim: #a3a4b8;
+  --gold: #bfc0d1; /* destaque em texto, borda e foco: lavanda na mesa, e cada ficha põe a cor dela. O roxo como texto não dá contraste */
   --hp: #d0473f;
   --mp: #3f86d8;
+  --hp-fill: var(--hp) url(./textures/vermelho.jpg) 0 0 / 170px;
+  --mp-fill: var(--mp) url(./textures/azul.jpg) 0 0 / 170px;
+  --head: 'Alegreya Sans', system-ui, sans-serif;
+  --well: #14151e; /* fundo de campo */
+  --trough: #14151e; /* fundo das barras */
+  --btn: var(--block);
+  --btn-hover: #434456;
+  --btn-edge: #60616f;
+  --hover: #31323e;
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body, #root { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--ink); font: 15px/1.45 'Alegreya Sans', system-ui, sans-serif; overflow: hidden; }
+/* números alinhados: o atalho "font" volta pros números antigos da Alegreya. As fichas cuidam dos delas */
+body :not(.sheet, .sheet *) { font-variant-numeric: lining-nums tabular-nums !important; }
 .app { position: fixed; inset: 0; }
 canvas { touch-action: none; }
 
-h1, h2, h3 { font-family: 'Alegreya SC', Georgia, serif; font-weight: 700; margin: 0; }
-h1 { font-size: 24px; line-height: 1.05; }
+h1, h2, h3 { font-family: var(--head); font-weight: 700; margin: 0; }
+h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; line-height: 1.05; }
 h2 { font-size: 17px; color: var(--gold); margin-bottom: 10px; }
 h3 { font-size: 15px; color: var(--dim); margin: 16px 0 8px; font-weight: 500; }
 

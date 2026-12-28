@@ -115,7 +115,7 @@ app/
     system/              sistemas de RPG (D&D 5e, Call of Cthulhu, Tower Uno): o modelo de ficha de cada um
     sheet/               a ficha sem tela: formato (types.ts), limites, ficha nova, mudanças (ops.ts), conferência (Zod)
                          e fórmulas de rolagem (formula.ts: dados, números e nomes da ficha)
-    styles/              CSS geral e por área (o CSS de cada funcionalidade fica na pasta dela em features/)
+    styles/              CSS geral e por área (o CSS de cada funcionalidade fica na pasta dela em features/). As variáveis de cor ficam no base.css, as texturas em textures/, e o .sheet (sheet.css) prende os valores antigos pras fichas não mudarem
   tests/                 testes em Playwright, um arquivo por assunto (mesa, ferramentas, chat, ficha, rede, musica, paredes, chao, nevoa, combate, desempenho .spec.ts),
                          ajudantes (helpers.ts: openPair, until, synced, steady...) e arquivos de exemplo (fixtures/)
   tsconfig.json          TypeScript do app (modo estrito em tudo)

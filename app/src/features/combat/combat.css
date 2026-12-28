@@ -10,7 +10,7 @@
 .combat .linkish { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .combat .linkish:hover { text-decoration: underline; }
 .combat .init-val { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
-.combat input.init-val { padding: 2px 4px; }
+.combat input.init-val { padding: 2px 4px; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 6px; }
 .combat .combat-actions { margin-bottom: 6px; }
 .turn-banner { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px;
   font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid rgba(120, 220, 255, 0.7); border-radius: 99px; padding: 5px 14px; white-space: nowrap; }
