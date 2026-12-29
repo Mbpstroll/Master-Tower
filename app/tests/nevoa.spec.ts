@@ -158,7 +158,7 @@ test('névoa: ligar, revelar e cobrir entre mestre e jogador (B-30)', async ({ b
   const base = async (p: Page, n: string): Promise<[number, number]> => { const [x, y] = await tagPos(p, n); return [x + 52, y + 100] }
   await drag(host, await base(host, 'Goblin'), at(-3.5, 0.5))
   check('inimigo que entra na parte revelada aparece pro jogador', await until(async () => (await names(player)).includes('t5') && (await player.locator('.tag').count()) === 5), await names(player))
-  await host.locator('[aria-label="Fechar"]').first().click({ timeout: 1000 }).catch(() => {})
+  await host.locator('.token-card .x').first().click({ timeout: 1000 }).catch(() => {})
   await host.keyboard.press('Escape')
   await drag(host, await base(host, 'Goblin'), at(3.5, 0.5))
   check('e some quando sai', await until(async () => !(await names(player)).includes('t5') && (await player.locator('.tag').count()) === 4), await names(player))

@@ -1,7 +1,7 @@
 // Mouse na mesa (o div .stage por cima da cena): repassa o clique pra ferramenta ativa.
 // Selecionar faz a caixa de seleção (ou pega uma área de efeito); Régua e Ping usam o ponto do chão;
 // Desenho, Borracha e Área vão pro useDrawTools; Construir vai pro useBuildTool e Névoa pro useFogTool. Ferramenta nova que usa o botão esquerdo entra aqui.
-// Só mouse: no toque a cena cuida de tudo. O botão direito é sempre da câmera.
+// Só mouse: no toque a cena cuida de tudo, menos do toque parado numa porta ou numa área. O botão direito é sempre da câmera.
 import { useRef, useState } from 'react'
 import { cellCenter } from '../../table/grid'
 import { pointerHit, selKey, type GroundPickRef, type Picked, type ProjectRef } from '../../scene/selection'
@@ -34,7 +34,7 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, f
   const [box, setBox] = useState<Box | null>(null)
   const doorRef = useRef<Opening | null>(null) // porta embaixo de onde o botão foi apertado
   const lastDoor = useRef(0)
-  const tap = useRef<{ x: number; y: number } | null>(null) // toque que ainda pode ser numa porta
+  const tap = useRef<{ x: number; y: number } | null>(null) // toque que ainda pode ser numa porta ou numa área
   // o mestre clica em qualquer porta; o jogador, só na trancada (pra tentar abrir)
   const doorUnder = (e: React.PointerEvent) => { const o = build.doorAt(boxPt(e)); return o && (isHost || o.locked) ? o : null }
   const selecting = tool === 'select'
@@ -79,14 +79,15 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, f
       return
     }
     if (selecting) onDoor(null)
-    // no toque, a porta responde a um toque parado; dois dedos ou arrasto são da câmera
+    if (selecting && onItem) draw.setPickedArea(null)
+    // no toque, a porta e a área respondem a um toque parado; dois dedos ou arrasto são da câmera
     if (selecting && e.pointerType !== 'mouse') {
       tap.current = e.isPrimary && !onItem ? boxPt(e) : null
       doorRef.current = tap.current && doorUnder(e)
       return
     }
     if (!selecting || !mouseLeft(e)) return
-    if (onItem) { draw.setPickedArea(null); return }
+    if (onItem) return
     // porta: clique abre e fecha (ou tenta); se arrastar, vira a caixa de seleção normal
     doorRef.current = !e.shiftKey ? doorUnder(e) : null
     // clique em cima de uma área de efeito: seleciona a área (em vez de começar a caixa)
@@ -137,7 +138,10 @@ export function useStageInput({ tool, isHost, tokens, assets, draw, rp, build, f
     if (e.pointerType !== 'mouse' && tap.current) {
       const p = boxPt(e), t = tap.current
       tap.current = null
-      if (doorRef.current && Math.hypot(p.x - t.x, p.y - t.y) < 10) onDoor(doorRef.current)
+      if (Math.hypot(p.x - t.x, p.y - t.y) >= 10) return
+      if (doorRef.current) { onDoor(doorRef.current); return }
+      const gp = groundPt(e, false)
+      draw.setPickedArea(gp && draw.areaAt(gp))
       return
     }
     if (!box) return

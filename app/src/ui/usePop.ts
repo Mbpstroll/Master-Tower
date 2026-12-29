@@ -1,8 +1,8 @@
-// Janelas da barra de cima (menu da mesa, adicionar mesa, música, na mesa e as gavetas): uma por vez.
+// Janelas da barra de cima (menu da mesa, adicionar mesa, música, na mesa e as gavetas) e, no celular, o chat: uma por vez.
 // Fecham no ×, no Esc e com um clique fora (menos o Novo token, que pode estar meio preenchido). A janela e o botão que abre ela ficam dentro de um [data-pop] com o nome dela.
 import { useCallback, useEffect, useState } from 'react'
 
-export type Pop = 'mesa' | 'nova' | 'som' | 'gente' | 'lib' | 'novo' | 'mapa' | 'opcoes'
+export type Pop = 'mesa' | 'nova' | 'som' | 'gente' | 'lib' | 'novo' | 'mapa' | 'opcoes' | 'chat'
 
 export function usePop() {
   const [pop, set] = useState<Pop | null>(null)

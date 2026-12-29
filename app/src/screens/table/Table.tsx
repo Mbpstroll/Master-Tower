@@ -18,7 +18,7 @@ import { useDrawTools } from '../../features/draw/useDrawTools'
 import { useDice3d } from '../../features/dice/useDice3d'
 import Dice3d from '../../features/dice/Dice3d'
 import ToolDock from '../../features/tools/ToolDock'
-import SelectionBar from '../../features/tools/SelectionBar'
+import SelectionBar, { AreaBar } from '../../features/tools/SelectionBar'
 import { useDoors } from '../../features/build/useDoors'
 import { useWallView } from '../../features/build/useWallView'
 import { useStable } from '../../ui/useStable'
@@ -114,7 +114,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const [showGrid, setShowGrid] = useState(true)
   const [wallView, setWallView] = useWallView() // visualização das paredes (B-35)
   const [busy, setBusy] = useState<string | null>(null)
-  const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
+  const [chatWide, setChatWide] = useState(true) // computador: aberto ou reduzido. No celular o chat é uma folha, uma por vez com as outras
+  const chatOpen = narrow ? pop === 'chat' : chatWide
+  const setChatOpen = useStable((v: boolean) => { if (!narrow) setChatWide(v); else if (v !== chatOpen) togglePop('chat') })
   const labelRefs: LabelRefs = useRef({})
   const stateRef = useRef(state)
   stateRef.current = state
@@ -365,14 +367,14 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   </>
   const leave = <button className="btn wide leave" onClick={session.leave}>Sair da mesa</button>
   return (
-    <div className={`app ${narrow ? 'phone' : ''} ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
+    <div className={`app ${narrow ? 'phone' : ''} tool-${tool}`}>
       {/* mouse na ficha: a cena só redesenha quando algo muda, mais o ritmo baixo do CalmTick (poupa a placa de vídeo) */}
       <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
         data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-floors={floorCells(floors)} data-fog={fog.on ? fogCells(fog) : 'off'} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''} data-calm={calm ? 1 : 0}>
       <Canvas frameloop={calm ? 'demand' : 'always'} shadows gl={{ stencil: true }} dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
         {calm && <CalmTick />}
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, cardRef, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef: doors.shakeRef, lockTip: doors.lockTip, onUnlock: doors.onUnlock, groundRef, build: build.view }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, cardRef, phone: narrow, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef: doors.shakeRef, lockTip: doors.lockTip, onUnlock: doors.onUnlock, groundRef, build: build.view }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
@@ -397,10 +399,13 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <TurnQueue state={state} isHost={isHost} narrow={narrow} many={selected.length > 1} dispatch={dispatch} onPick={pickToken} />
 
-      {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo}>
-        <SelectionBar count={selected.length} tokens={state.tokens.filter(t => selectedTokens.includes(t.id))} area={selecting ? draw.picked : null} isHost={isHost}
+      {narrow
+        ? draw.picked && <div className="dock"><AreaBar area={draw.picked} onRemove={draw.removeArea} onClear={() => draw.setPickedArea(null)} /></div>
+        : <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo}>
+        <SelectionBar count={selected.length} tokens={state.tokens.filter(t => selectedTokens.includes(t.id))} isHost={isHost}
           combat={!combat && selectedTokens.length ? 'Começar combate' : combat && toCombat.length ? 'Somar ao combate' : ''} onCombat={combatSel}
-          onRemove={removeSel} onClear={clearSel} onRemoveArea={draw.removeArea} onClearArea={() => draw.setPickedArea(null)} />
+          onRemove={removeSel} onClear={clearSel} />
+        {selecting && draw.picked && <AreaBar area={draw.picked} onRemove={draw.removeArea} onClear={() => draw.setPickedArea(null)} />}
       </ToolDock>}
 
       <Notice connected={session.connected} gaveUp={session.gaveUp} direct={session.direct} isHost={isHost} hostHere={hostHere}

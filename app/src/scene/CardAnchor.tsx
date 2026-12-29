@@ -1,4 +1,4 @@
-// Prende o cartão do item selecionado ao lado dele na tela, todo frame (no celular o CSS manda e isto não vale).
+// Prende o cartão do item selecionado ao lado dele na tela, todo frame (no celular o cartão é uma folha embaixo: Lift).
 import { useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'

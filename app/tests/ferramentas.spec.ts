@@ -2,7 +2,7 @@
 // desenho, borracha, área de efeito e painel da esquerda. Modo local: mestre e jogador em abas do mesmo navegador.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until, textOf, camera, lookHere, drawer, openNewToken, addBoard, toggleBoard } from './helpers'
+import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until, textOf, camera, lookHere, drawer, openNewToken, addBoard, toggleBoard, openToken, projector } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -325,7 +325,6 @@ test('gavetas da barra de cima, e as folhas do celular', async ({ browser }) => 
 
   // celular (B-32): a barra tem mesa, música e opções, e as janelas sobem de baixo
   await player.setViewportSize({ width: 390, height: 780 })
-  await player.locator('[aria-label="Fechar chat"]').click()
   check('barra do celular: nome da mesa, música e opções', (await textOf(player.locator('.board-name'))) === 'Mesa 1' && (await player.locator('.sound-open').isVisible()) && (await rail(player)) === 'Opções' && (await player.locator('.people-open, .code-pill').count()) === 0)
   const sheet = player.locator('.drawer')
   await drawer(player, 'opcoes')
@@ -343,6 +342,58 @@ test('gavetas da barra de cima, e as folhas do celular', async ({ browser }) => 
   await player.locator('button.board-name').click()
   await player.locator('.board-pick .btn', { hasText: 'Mesa 2' }).click()
   check('tocar no nome troca de mesa', await until(async () => (await textOf(player.locator('.board-name'))).trim() === 'Mesa 2'))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
+})
+
+test('cartão do token e área de efeito no celular (B-32)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  // área do mestre, em cima do chão vazio
+  await host.keyboard.press('a')
+  const at = await projector(host)
+  const [x0, y0] = at(3.5, 3.5), [x1, y1] = at(5.5, 3.5)
+  await host.mouse.move(x0, y0); await host.mouse.down(); await host.mouse.move(x1, y1, { steps: 6 }); await host.mouse.up()
+  const areas = (p: Page) => p.locator('.stage').getAttribute('data-areas')
+  await until(async () => (await areas(player)) === '1')
+
+  await player.setViewportSize({ width: 390, height: 780 })
+  // token que ficaria embaixo do cartão: o de etiqueta mais baixa na tela
+  await steady(player, 'Aria')
+  const names = ['Aria', 'Thalos', 'Kira']
+  const ys = await Promise.all(names.map(async n => (await tagPos(player, n))[1]))
+  const name = names[ys.indexOf(Math.max(...ys))], before = await tagPos(player, name)
+  await openToken(player, name)
+  const card = player.locator('.token-card'), box = (await card.boundingBox())!
+  check('o cartão sobe de baixo, na largura toda', box.x === 0 && box.width === 390 && Math.abs(box.y + box.height - 780) < 1, JSON.stringify(box))
+  await steady(player, name)
+  const up = await tagPos(player, name)
+  check('a mesa sobe e o token fica à vista em cima do cartão', before[1] + 100 > box.y && up[1] + 100 < box.y && up[1] > 64, `antes ${before[1] + 100}, depois ${up[1] + 100}, cartão em ${Math.round(box.y)}`)
+  await player.screenshot({ path: path.join(OUT, 'cartao_celular.png') })
+  // com a mesa deslocada, o toque continua acertando o token
+  const saved = async () => (await savedTokens(host)).find(t => t.name === name)!
+  const from = await saved()
+  await dragToken(player, name, { dx: 0, dy: -8, steps: 10 })
+  check('dá pra mover o token com o cartão aberto', await until(async () => { const t = await saved(); return t.z < from.z && Math.abs(t.x - from.x) <= 1 }), JSON.stringify([from, await saved()]))
+  await card.locator('.open-sheet').click()
+  await player.locator('.sheet').waitFor()
+  check('a ficha cobre o cartão', !(await card.isVisible()))
+  await player.locator('.sheet [aria-label="Fechar ficha"]').click()
+  check('fechar a ficha volta pro cartão', await until(() => card.isVisible()))
+  await card.locator('.x').click()
+  await steady(player, name)
+  const [bx, by] = await tagPos(player, 'Aria')
+  await player.mouse.move(1, 1)
+  check('fechar devolve a mesa', (await card.count()) === 0 && by !== up[1], `${bx},${by}`)
+
+  // área: com toque de verdade (o clique do mouse já é coberto no computador)
+  const cdp = await ctx.newCDPSession(player)
+  const [x, y] = (await projector(player))(3.5, 3.5), pt = { x: Math.round(x), y: Math.round(y) }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  check('tocar na área mostra a faixa com Remover', await until(async () => (await player.locator('.sel-area .remove-area').count()) === 1), JSON.stringify(pt))
+  await player.screenshot({ path: path.join(OUT, 'area_celular.png') })
+  await player.locator('.remove-area').click()
+  check('remover tira a área nos dois', await until(async () => (await areas(host)) === '0' && (await areas(player)) === '0'))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

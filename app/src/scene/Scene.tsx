@@ -8,6 +8,7 @@ import MapView from './maps/MapView'
 import Asset from './Asset'
 import Token from './Token'
 import CardAnchor, { type CardRef } from './CardAnchor'
+import Lift from './Lift'
 import Labels, { type LabelRefs } from './Labels'
 import { groundAt, type MapRef } from './ground'
 import { AreaMesh, Ping, Ruler, StrokeLine, type PingView, type RulerView } from './Fx'
@@ -69,6 +70,7 @@ interface Props {
   onError: (e: unknown) => void
   labelRefs: LabelRefs
   cardRef: CardRef // cartão do item selecionado (só abre com um)
+  phone: boolean // celular: o cartão é uma folha embaixo, e a mesa sobe pra ele não cobrir o token
   onSettle: ((groundY: GroundFn) => void) | null
   canDragAssets: boolean
   onPreview: (items: Moving[]) => void // arrasto em andamento ([] = nada sendo arrastado)
@@ -112,7 +114,7 @@ function gridAt(m: THREE.Mesh | null, mid: { x: number; z: number }) {
   m.geometry.translate(mid.x, mid.z, 0) // o y do plano vira o z da mesa dentro da Grid
 }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, cardRef, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, fog, fogView, isHost, settleKey, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, cardRef, phone, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, fog, fogView, isHost, settleKey, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
   rendered('Scene')
   const mapRef = useRef<THREE.Group>(null) // o mapa e os blocos de chão: tudo em que se pisa
   const baseRef = useRef<THREE.Group>(null) // só o mapa
@@ -221,8 +223,9 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
       {build?.floor && <FloorPreview g={build.floor} />}
       {fogView && <FloorPreview g={fogView} />}
       {fog.on && <FogCover fog={fog} tokens={tokens} isHost={isHost} />}
+      {phone && <Lift item={tokens.find(t => t.id === (one ? one.slice(2) : turnId))} still={dragging} />}
       <Labels tokens={tokens} labelRefs={labelRefs} />
-      {picked && <CardAnchor key={one} item={picked} cardRef={cardRef} />}
+      {picked && !phone && <CardAnchor key={one} item={picked} cardRef={cardRef} />}
       {areas.map(a => <AreaMesh key={a.key} a={a} />)}
       {strokes.map(s => <StrokeLine key={s.key} s={s} />)}
       {rulers.map(r => <Ruler key={r.key} r={r} />)}

@@ -1,5 +1,5 @@
 // Biblioteca (só do mestre): objetos prontos com foto, e os personagens e inimigos salvos (B-62/B-33) do sistema
-// desta sessão, pra colocar na mesa com um clique. No computador é uma gaveta da barra; no celular, seção do painel.
+// desta sessão, pra colocar na mesa com um clique. É uma gaveta da barra.
 import { memo, useState } from 'react'
 import Face from '../../ui/Face'
 import FileButton from '../../ui/FileButton'

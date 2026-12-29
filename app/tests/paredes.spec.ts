@@ -286,7 +286,6 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   check('Limpar paredes tira todas nos dois', await both(0), `mestre ${await cells(host)}, jogador ${await cells(player)}`)
   // celular: sem a barra, o botão fica nas Opções
   await player.setViewportSize({ width: 390, height: 800 })
-  await player.locator('[aria-label="Fechar chat"]').click()
   await drawer(player, 'opcoes'); await view(player).click()
   check('no celular o botão fica nas Opções', (await view(player).count()) === 1 && /^Paredes\s+baixas$/.test((await textOf(view(player))).trim()), await textOf(view(player)))
   await player.screenshot({ path: path.join(OUT, 'paredes_celular.png') })

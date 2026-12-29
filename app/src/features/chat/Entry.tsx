@@ -2,26 +2,32 @@
 // Rolagem da ficha traz o nome dela ("Kira · Adaga: Ataque"); teste com alvo (Call of Cthulhu) mostra se passou.
 // cont: mensagem seguida da mesma pessoa, não repete o nome. small: chat reduzido, tudo numa linha.
 import { formula, rolled } from '../../table/dice'
-import type { LogEntry } from '../../table/types'
+import type { LogEntry, RollLogEntry } from '../../table/types'
 
 interface Props { e: LogEntry; mine: boolean; cont: boolean; small: boolean }
 
+const Check = ({ roll }: { roll: RollLogEntry }) => (roll.target === undefined ? null : <span className={`roll-check ${roll.total <= roll.target ? 'pass' : 'fail'}`}>{roll.total <= roll.target ? 'Passou' : 'Falhou'}</span>)
+
+// a entrada numa linha: chat reduzido e o aviso da última mensagem no celular
+export const Line = ({ e }: { e: LogEntry }) => (
+  <><b className="who">{e.nick}</b> {e.kind === 'msg'
+    ? <span className="msg-text">{e.text}</span>
+    : <>{e.label ? <span className="roll-card-label">{e.label}</span> : formula(e.dice, e.bonus)} <Check roll={e} /><b className="roll-total">{e.total}</b></>}</>
+)
+
 export default function Entry({ e, mine, cont, small }: Props) {
   const roll = e.kind === 'roll' ? e : null
-  const check = roll?.target !== undefined && <span className={`roll-check ${roll.total <= roll.target ? 'pass' : 'fail'}`}>{roll.total <= roll.target ? 'Passou' : 'Falhou'}</span>
-  const label = roll?.label && <span className="roll-card-label">{roll.label}</span>
-  const text = !roll && <span className="msg-text">{e.kind === 'msg' && e.text}</span>
   const data = roll && { 'data-total': roll.total, 'data-values': roll.results.map(x => `${x.s}:${x.v}`).join(','), 'data-bonus': roll.bonus }
   return (
     <li className={`entry ${e.kind} ${cont && !small ? 'cont' : ''}`} title={new Date(e.at).toLocaleString('pt-BR')} {...data}>
       {small
-        ? <><b className="who">{e.nick}</b> {text || <>{label || formula(roll!.dice, roll!.bonus)} {check}<b className="roll-total">{roll!.total}</b></>}</>
+        ? <Line e={e} />
         : <>
           {!cont && <div className="entry-head"><b className="who">{e.nick}{mine && <span className="you-tag"> você</span>}</b><time>{new Date(e.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div>}
-          {text || (
+          {e.kind === 'msg' ? <span className="msg-text">{e.text}</span> : (
             <div className="roll-card">
-              <span>{label || 'Rolagem'}<small className="roll-dice">{rolled(roll!.results, roll!.bonus)}{roll!.target ? ` · alvo ${roll!.target}` : ''}</small>{check}</span>
-              <b className="roll-total">{roll!.total}</b>
+              <span>{e.label ? <span className="roll-card-label">{e.label}</span> : 'Rolagem'}<small className="roll-dice">{rolled(e.results, e.bonus)}{e.target ? ` · alvo ${e.target}` : ''}</small><Check roll={e} /></span>
+              <b className="roll-total">{e.total}</b>
             </div>
           )}
         </>}

@@ -241,6 +241,7 @@ test('dados no chat', async ({ browser }) => {
   check('mestre e jogador veem a mesma rolagem no chat', rh.total === rp.total && JSON.stringify(rh.values) === JSON.stringify(rp.values))
   check('jogador vê "você", mestre vê o nome', rp.who.includes('você') && rh.who === 'Ana', `${rp.who} / ${rh.who}`)
   const vs = rp.values.map(([, v]) => v), shown = await textOf(player.locator('.panel.chat .roll-dice'))
+  check('a linha do chat não pega estilo de outra tela', (await player.locator('.panel.chat li.entry').first().evaluate(el => getComputedStyle(el).padding)) === '0px')
   check('a rolagem mostra cada dado', shown === `2d6 (${vs[0]}, ${vs[1]}) + 1d20 (${vs[2]}) + 3`, shown)
 
   const hc = host.locator('.panel.chat')
@@ -268,15 +269,31 @@ test('dados no chat', async ({ browser }) => {
   check('reduzido: numa linha, com o nome e o total', new RegExp(`^Ana 1d20 ?${(await readResult(player)).total}$`).test(line), line)
   await player.screenshot({ path: path.join(OUT, 'chat_reduzido.png') })
 
-  // celular: chat fechado vira botão com contador de não lidas
+  // celular (B-32): chat fechado vira botão com contador de não lidas, e a última mensagem aparece em cima dele
   await player.setViewportSize({ width: 390, height: 800 })
   await player.locator('.chat-fab').waitFor()
   await rollDice(hc, 4)
   await until(async () => (await player.locator('.chat-fab .badge').count()) === 1)
   const badge = (await player.locator('.chat-fab .badge').count()) ? await player.locator('.chat-fab .badge').innerText() : '0'
   check('chat fechado mostra rolagem não lida', badge === '1', badge)
+  const news = player.locator('.chat-news button'), top = async () => Math.round((await chat.boundingBox())!.y)
+  const total = await hc.locator('li.entry').last().getAttribute('data-total')
+  const said = (await textOf(news)).replace(/\s+/g, ' ').trim()
+  check('a última rolagem aparece na mesa, com nome e total', new RegExp(`^Mestre 1d4 ?${total}$`).test(said), said)
+  await player.screenshot({ path: path.join(OUT, 'chat_celular_aviso.png') })
+  await news.click()
+  check('tocar nela abre o chat até a metade', await until(async () => (await player.locator('.panel.chat:not(.small)').count()) === 1) && (await top()) > 300, String(await top()))
+  await rollDice(chat, 6)
+  await last(7)
+  check('dá pra rolar pela folha', (await chat.locator('li.entry').count()) === 7)
+  await player.screenshot({ path: path.join(OUT, 'chat_celular.png') })
+  await chat.locator('.grip-bar').click()
+  check('a alça abre inteira', await until(async () => (await top()) === 64), String(await top()))
+  await chat.locator('.x').click()
+  check('fechar volta pro botão, sem não lidas', (await player.locator('.chat-fab').count()) === 1 && (await player.locator('.chat-fab .badge').count()) === 0)
   await player.locator('.chat-fab').click()
-  check('no celular abre o chat inteiro', await player.locator('.panel.chat:not(.small)').isVisible())
+  await player.mouse.click(195, 200)
+  check('tocar fora fecha sem mexer na mesa', await until(async () => (await chat.count()) === 0) && (await player.locator('.token-card').count()) === 0)
   await player.setViewportSize({ width: 1280, height: 800 })
 
   // passa do limite de 150 entradas (B-22: rolagens e mensagens juntas). Clique direto no botão: o clique de verdade

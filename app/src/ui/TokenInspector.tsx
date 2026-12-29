@@ -6,6 +6,7 @@ import { NUM } from '../sheet/limits'
 import type { SheetBar } from '../sheet/types'
 import Face from './Face'
 import FileButton from './FileButton'
+import Grip from './Grip'
 import { COLORS } from '../table/state'
 import { isEnemy } from '../table/permissions'
 import type { Token, TokenPatch } from '../table/types'
@@ -14,7 +15,7 @@ import type { BoardTab } from '../features/boards/BoardTabs'
 const MAX = 9999 // vida e mana: mesmo limite da conferência do mestre (table/validate.ts)
 
 interface Props {
-  ref: Ref<HTMLElement> // quem põe o cartão ao lado do token é a cena (CardAnchor)
+  ref: Ref<HTMLElement> // quem põe o cartão ao lado do token é a cena (CardAnchor); no celular ele sobe de baixo
   token: Token
   isHost: boolean
   canUpload: boolean
@@ -45,6 +46,7 @@ function TokenInspector({ ref, token, isHost, canUpload, busy, patchToken, mana,
   const back = <button className="btn wide" onClick={() => setView('main')}>Voltar</button>
   return (
     <aside ref={ref} className="win token-card" aria-label="Token selecionado">
+      <Grip onClose={onClose} />
       <div className="card-head">
         <Face img={token.img} color={token.color} name={token.name} />
         <span className="card-kind">{enemy ? 'Inimigo' : 'Personagem'}</span>
@@ -74,6 +76,7 @@ function TokenInspector({ ref, token, isHost, canUpload, busy, patchToken, mana,
             {boards.length > 0 && <button className="btn card-move" onClick={() => setView('move')}>Mudar de mesa</button>}
             <button className="btn card-more" onClick={() => setView('edit')} aria-label="Imagem, cor e mais" title="Imagem, cor e mais">
               <svg viewBox="0 0 20 6" width="20" height="6" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="2" /><circle cx="10" cy="3" r="2" /><circle cx="17" cy="3" r="2" /></svg>
+              <span>Imagem e cor</span>
             </button>
           </div>
         )}

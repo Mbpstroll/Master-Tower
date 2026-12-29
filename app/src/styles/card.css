@@ -33,7 +33,24 @@
 .object-card .slider input { width: 100%; accent-color: #60519b; }
 .object-card .slider b { font-weight: 700; }
 
-/* celular: fixo no alto da tela, como era, por cima das abas das mesas (senão elas cobrem o ×) */
-@media (max-width: 760px) {
-  .token-card { z-index: 5; top: 62px; left: 12px; right: 12px; width: auto; max-height: 45%; visibility: visible !important; transform: none !important; }
-}
+.token-card .card-more span { display: none; }
+
+/* celular: folha que sobe de baixo (a caixa vem do responsive.css) */
+.phone .token-card { z-index: 7; gap: 14px; visibility: visible; }
+.phone:has(> .sheet) .token-card { visibility: hidden; } /* a ficha é tela cheia; fechou, o cartão está lá */
+.phone .card-head { grid-template-columns: 92px 1fr; column-gap: 14px; margin: 0; }
+.phone .card-head .face { height: 104px; border-radius: 14px; }
+.phone .card-kind { align-self: start; margin: 0; }
+.phone .token-card input.name { height: 48px; padding: 0 12px; border-radius: 12px; font-size: 26px; }
+.phone .token-card h2 { padding-right: 40px; font-size: 29px; }
+.phone .card-bars { gap: 18px; }
+.phone .token-card .sheet-input.num, .phone .token-card .card-extra .sheet-input.num { width: 52px; height: 44px; border-radius: 12px; font-size: 17px; }
+.phone .token-card .card-big .sheet-input.cur { width: 72px; height: 48px; border-radius: 12px; font-size: 33px; }
+.phone .card-big { height: 48px; }
+.phone .card-extra { gap: 8px; }
+.phone .token-card .row { gap: 8px; }
+.phone .token-card .btn { flex: 1; font-size: 17px; }
+.phone .card-more svg { display: none; }
+.phone .token-card .card-more span { display: inline; }
+.phone .token-card .swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); justify-items: center; margin: 0 -4px; }
+.phone .token-card .sw { width: 36px; height: 36px; border-radius: 18px; }

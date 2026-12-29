@@ -49,7 +49,7 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
   const codeInput = { type: 'text', className: 'code', autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, placeholder: 'Ex.: 2ss5x3' }
   return (
     <div className="lobby">
-      <main className="entry">
+      <main className="entrance">
         <header>
           <h1>Mesa de RPG</h1>
           <p>{phone ? 'Peça o código da mesa pro mestre.' : `Uma mesa em 3D pra até ${MAX_PEOPLE} pessoas.`}</p>

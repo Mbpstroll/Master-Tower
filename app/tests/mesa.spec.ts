@@ -50,7 +50,7 @@ test('tela de entrada: jogador, mestre, avisos e Voltar (B-07)', async ({ browse
   await name.fill('')
   check('sem nome não cria', await page.getByRole('button', { name: 'Escreva seu nome pra criar' }).isDisabled())
   await page.setViewportSize({ width: 1280, height: 720 })
-  check('na tela de notebook cabe tudo, sem rolar', await page.locator('.entry').evaluate(el => el.scrollHeight <= el.clientHeight))
+  check('na tela de notebook cabe tudo, sem rolar', await page.locator('.entrance').evaluate(el => el.scrollHeight <= el.clientHeight))
   await createTable(page, 'Mestre')
   const made = await page.locator('.code-pill b').innerText()
   await until(() => page.evaluate(c => localStorage.getItem('mesa-db:mesas/' + c) !== null, made)) // o jogador lê dali
@@ -127,7 +127,7 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   await host.mouse.click(x + 52, y + 100)
   await host.locator('.token-card').waitFor()
   check('painel do token do mestre sem troca de tipo', (await host.locator('.token-card').count()) === 1 && (await host.locator('.token-card .kind-switch').count()) === 0)
-  await host.locator('.token-card [aria-label="Fechar"]').click()
+  await host.locator('.token-card .x').click()
 
   // jogador abre o Goblin (inimigo): tudo só pra leitura
   await player.locator('[aria-label="Reduzir o chat"]').click()
@@ -142,7 +142,7 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
     values.join(' | ') === '7 de 12 | 0 de 4' && !(await ins.innerText()).includes('só o mestre') &&
     (await ins.locator('.kind-switch').count()) === 0 && (await ins.locator('.card-more').count()) === 0,
     values.join(' | '))
-  await ins.locator('[aria-label="Fechar"]').click()
+  await ins.locator('.x').click()
 
   // jogador ainda move o inimigo
   const before = await tagPos(host, 'Goblin')
@@ -217,7 +217,7 @@ test('clique abre o painel, arrasto não; tokens não se empilham', async ({ bro
   const [x, y] = await tagPos(player, 'Kira')
   await player.mouse.click(x + 52, y + 100)
   check('clicar sem arrastar abre o painel', await until(async () => (await panel.count()) === 1 && (await panel.locator('input.name').inputValue()) === 'Kira'))
-  await panel.locator('[aria-label="Fechar"]').click()
+  await panel.locator('.x').click()
 
   // três tokens novos seguidos: cada um num quadrado livre
   for (let i = 0; i < 3; i++) {
