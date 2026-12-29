@@ -10,10 +10,11 @@ import type { ControlsRef } from '../../scene/Scene'
 import type { Peer } from '../../net/types'
 import type { Session } from '../../net/useSession'
 import type { Pos } from '../../table/types'
+import type { Say } from '../../ui/notice'
 
 type Seg = { a: Pos; b: Pos }
 
-export function useRulerPing(session: Session, peers: Peer[], controlsRef: ControlsRef, say: (msg: string) => void) {
+export function useRulerPing(session: Session, peers: Peer[], controlsRef: ControlsRef, say: Say) {
   const sendRuler = session.setRuler
   const { code, onPing, onLook } = session
   // régua que estou puxando. A ref muda na hora: um movimento do mouse que chega logo depois
@@ -37,7 +38,7 @@ export function useRulerPing(session: Session, peers: Peer[], controlsRef: Contr
     // indo pra uma mesa maior (B-63), o limite de distância novo só chega no próximo desenho: não corta a câmera antes
     c.maxDistance = Math.max(c.maxDistance, Math.hypot(...l.p.map((v, i) => v - l.t[i])))
     c.object.position.set(...l.p); c.target.set(...l.t); c.update()
-    say('O mestre mostrou onde olhar.')
+    say('O mestre mostrou onde olhar.', true)
   }), [onLook, code, say, controlsRef])
 
   const rulers = useMemo(() => {
@@ -68,7 +69,7 @@ export function useRulerPing(session: Session, peers: Peer[], controlsRef: Contr
     if (!c) return
     const p = c.object.position, t = c.target
     const sent = session.look({ p: [p.x, p.y, p.z], t: [t.x, t.y, t.z] })
-    say(sent ? 'Todos vieram pra cá.' : 'Esta mesa está escondida. Libere ela primeiro.')
+    say(sent ? 'Todos vieram pra cá.' : 'Esta mesa está escondida. Libere ela primeiro.', sent)
   }
   return { pings, rulers, ruler, pingAt, lookHere }
 }

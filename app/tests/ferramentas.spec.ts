@@ -135,7 +135,7 @@ test('régua, ping e câmera do mestre (B-26, B-27, B-31)', async ({ browser }) 
   await host.locator('.look-here').click()
   // o aviso aparece quando a câmera do mestre chega e dura 4,5 s: confere primeiro (com a máquina carregada,
   // a câmera pode levar mais que isso pra parar no lugar)
-  const warned = await until(async () => (await player.locator('.toast').allInnerTexts()).join(' ').includes('mestre mostrou'), 4000)
+  const warned = await until(async () => (await player.locator('.notice').allInnerTexts()).join(' ').includes('mestre mostrou'), 4000)
   await until(async () => { const p = await tagPos(player, 'Kira'); return Math.abs(p[0] - hostTag[0]) <= 6 && Math.abs(p[1] - hostTag[1]) <= 6 })
   const after = await tagPos(player, 'Kira')
   check('"Olhem pra cá" leva a câmera do jogador pra visão do mestre',

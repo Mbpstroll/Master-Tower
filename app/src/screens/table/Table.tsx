@@ -25,7 +25,8 @@ import { raiseWalls, wallCells } from '../../table/walls'
 import type { LabelRefs } from '../../scene/Labels'
 import { MAX_PEOPLE, newId, tokenDefaults } from '../../table/state'
 import { MissingFile } from '../../assets/src'
-import MapProgress from '../../ui/MapProgress'
+import Notice from '../../ui/Notice'
+import type { Say, Tip } from '../../ui/notice'
 import { uploadAudio, uploadGlb, uploadItemImage, uploadMapImage, uploadPortrait } from '../../assets/claudeSource'
 import { useMusic, useMusicControls } from '../../features/music/useMusic'
 import MusicPanel from '../../features/music/MusicPanel'
@@ -89,9 +90,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       return cur.some(c => selKey(c) === selKey(s)) ? cur.filter(c => selKey(c) !== selKey(s)) : [...cur, s]
     })
   }, [])
-  const [toast, setToast] = useState<string | null>(null)
-  const toastT = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const say = useCallback((msg: string) => { setToast(msg); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(null), 4500) }, [])
+  const [tip, setTip] = useState<Tip | null>(null)
+  const tipT = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const say = useCallback<Say>((text, info = false) => { setTip({ text, info }); clearTimeout(tipT.current); tipT.current = setTimeout(() => setTip(null), 4500) }, [])
   const controlsRef: ControlsRef = useRef(null)
   // régua (B-26), ping (B-27) e "Olhem pra cá" (B-31)
   const rp = useRulerPing(session, peers, controlsRef, say)
@@ -356,7 +357,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <TopBar code={code} direct={session.direct} system={getSystem(state.system).short} selCount={selected.length}
         pickedArea={selecting ? draw.picked : null} onRemoveArea={draw.removeArea}
-        connected={session.connected} gaveUp={session.gaveUp} isHost={isHost} rev={session.rev} onReconnect={onReconnect}
+        isHost={isHost} rev={session.rev}
         music={musicCtl.top}
         say={say} />
 
@@ -364,11 +365,13 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
         busy={!!busy} onExport={boardFile.exportBoard} onImport={boardFile.importBoard} />
 
-      <MapProgress map={state.map} />
-
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
       {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo} />}
+
+      <Notice connected={session.connected} gaveUp={session.gaveUp} direct={session.direct} isHost={isHost} hostHere={hostHere}
+        busy={busy} mapFile={state.map.kind === 'placeholder' ? null : state.map.src.id} tip={tip} saveErr={session.saveErr}
+        onReconnect={onReconnect} onCloseErr={session.dropSaveErr} />
 
       {!leftOpen && (
         <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
@@ -377,7 +380,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       )}
       <aside className="panel left" hidden={!leftOpen}>
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
-        <PeopleList peers={peers} isHost={isHost} boards={boards.tabs} />
+        <PeopleList peers={peers} boards={boards.tabs} />
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
         <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
         <CombatPanel state={state} isHost={isHost} selectedTokens={selectedTokens} dispatch={dispatch} />
@@ -408,9 +411,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} waitingInit={state.combat?.list.some(e => e.id === sheetToken.id && e.init === null) ?? false} dispatch={dispatch} hostHere={hostHere} onPortrait={rt.assets ? sendPortrait : undefined} onItemImage={rt.assets ? sendItemImage : undefined} busy={!!busy} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
 
       <Dice3d dice={dice} />
-
-      {busy && <div className="toast info" role="status">{busy}</div>}
-      {!busy && (toast || session.saveErr) && <div className="toast" role="status">{toast || session.saveErr}</div>}
     </div>
   )
 }

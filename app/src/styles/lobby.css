@@ -20,7 +20,6 @@ input.code { flex: 1; letter-spacing: 0.18em; font-weight: 700; text-transform: 
 .code-pill b { letter-spacing: 0.14em; color: var(--gold); }
 .mini { font: 500 12px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--btn); border: 0; border-radius: 99px; padding: 2px 9px; cursor: pointer; }
 .mini:hover { background: var(--btn-hover); }
-.pill.off { color: #ffc9c2; border-color: var(--hp); }
 
 h2 .count { font: 500 13px 'Alegreya Sans', sans-serif; color: var(--dim); margin-left: 6px; }
 .people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -30,7 +29,6 @@ h2 .count { font: 500 13px 'Alegreya Sans', sans-serif; color: var(--dim); margi
 .dot.gm { background: var(--gold); }
 .you, .role { font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
 .role { color: var(--gold); border-color: var(--btn-edge); }
-.toast.info { background: var(--panel); color: var(--ink); }
 .stat-num input:disabled { opacity: 0.6; }
 
 /* escolha da conexão (só fora do Claude): duas opções lado a lado, empilhadas no celular */

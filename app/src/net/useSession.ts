@@ -505,6 +505,7 @@ export function useSession(baseRt: Runtime) {
 
   return {
     rt, phase, error, role, code, state, peers: shownPeers, connected, saveErr, rev, direct, gaveUp,
+    dropSaveErr: useCallback(() => setSaveErr(null), []), // fechou o aviso; se falhar de novo, ele volta
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,

@@ -5,6 +5,7 @@
 import { test } from '@playwright/test'
 import path from 'node:path'
 import { PENDING_MS, settle } from '../src/screens/table/useLivePositions'
+import { noticeFor } from '../src/ui/notice'
 import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, openToken, until } from './helpers'
 
 test.afterAll(() => {
@@ -213,6 +214,22 @@ test('clique abre o painel, arrasto não; tokens não se empilham', async ({ bro
   await player.screenshot({ path: path.join(OUT, 'sem_empilhar.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
+})
+
+test('faixa de avisos: um por vez, na ordem certa (B-07, sem navegador)', () => {
+  // tudo acontecendo junto; cada passo resolve o aviso da vez e o próximo tem que aparecer
+  let n = { connected: false, gaveUp: false, direct: true, isHost: false, hostHere: false, busy: 'Enviando imagem…' as string | null, got: 46 as number | null, tip: { text: 'Oi', info: true } as { text: string; info: boolean } | null, saveErr: 'Erro' as string | null }
+  const text = () => noticeFor(n)?.text ?? ''
+  check('caiu: tentando voltar', text().includes('Tentando voltar') && !noticeFor(n)?.action)
+  check('desistiu: oferece Reconectar', noticeFor({ ...n, gaveUp: true })?.action === 'reconnect')
+  check('mestre e página do Claude: Reconectando', [{ isHost: true }, { direct: false }].every(o => noticeFor({ ...n, ...o })?.text === 'Reconectando…'))
+  n = { ...n, connected: true }
+  check('conectado sem o mestre avisa só o jogador', text().startsWith('O mestre não está') && noticeFor({ ...n, isHost: true })?.text === 'Enviando imagem…')
+  n = { ...n, hostHere: true }
+  check('arquivo indo, depois mapa chegando', text() === 'Enviando imagem…' && noticeFor({ ...n, busy: null })?.part === 46)
+  n = { ...n, busy: null, got: null }
+  check('mensagem rápida na frente do erro ao salvar', text() === 'Oi' && noticeFor({ ...n, tip: null })?.action === 'close')
+  check('mapa em 0% ainda aparece, e nada pra dizer não mostra nada', noticeFor({ ...n, got: 0 })?.part === 0 && noticeFor({ ...n, tip: null, saveErr: null }) === null)
 })
 
 test('espera do movimento (B-43, sem navegador)', () => {

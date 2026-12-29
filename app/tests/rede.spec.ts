@@ -188,8 +188,8 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   // mestre fecha a página: o jogador fica sabendo
   // (fechar o contexto é como a página sumir de repente, sem dar tchau: o caso mais difícil)
   await H.ctx.close()
-  const lost = await player.locator('.pill', { hasText: 'Sem conexão com o mestre' }).first().waitFor({ timeout: 20000 }).then(() => true, () => false)
-  check('jogador vê que perdeu o mestre (em até 20 s)', lost, await player.locator('.pill').first().innerText())
+  const lost = await player.locator('.notice', { hasText: 'Sem conexão com o mestre' }).waitFor({ timeout: 20000 }).then(() => true, () => false)
+  check('jogador vê que perdeu o mestre (em até 20 s)', lost, await textOf(player.locator('.notice')))
   check('lista de pessoas esvazia quando o mestre some', (await player.locator('.people li').count()) === 1)
   await player.screenshot({ path: path.join(OUT, 'direta_sem_mestre.png') })
 
@@ -376,17 +376,17 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   await joinAs(player, 'Ana')
   await player.waitForSelector('.tag', { timeout: 20000 })
   await until(async () => (await host.locator('.people li').count()) === 2 && (await player.locator('.people li').count()) === 2)
-  const pill = player.locator('.pill.off')
+  const lost = player.locator('.notice', { hasText: 'Sem conexão com o mestre' })
   const people = (p: Page) => p.locator('.people li').count()
 
   // 1) mestre sai e volta logo pelo "Retomar mesa" (código já preenchido): o jogador volta sozinho
   await host.click('text=Sair da mesa')
-  check('jogador percebe que o mestre saiu', await until(async () => (await pill.count()) === 1))
-  check('e avisa que está tentando voltar', (await pill.innerText()).includes('tentando voltar'), await pill.innerText())
+  check('jogador percebe que o mestre saiu', await until(async () => (await lost.count()) === 1))
+  check('e avisa que está tentando voltar', (await textOf(lost)).includes('Tentando voltar'), await textOf(lost))
   check('"Retomar mesa" já vem com o código', (await host.locator('input[aria-label="Código da mesa pra retomar"]').inputValue()) === code)
   await host.click('text=Retomar mesa')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
-  check('jogador reconecta sozinho, sem recarregar', await until(async () => (await pill.count()) === 0, 15000))
+  check('jogador reconecta sozinho, sem recarregar', await until(async () => (await lost.count()) === 0, 15000))
   check('os dois se veem na lista de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 20_000),
     `mestre ${await people(host)}, jogador ${await people(player)}`)
   // mexer token depois de voltar: o do jogador chega no mestre e o do mestre chega no jogador
@@ -402,9 +402,9 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 12_000 })
   await host.click('text=Sair da mesa')
   const btn = player.locator('button.reconnect')
-  check('sem "Reconectar" enquanto ainda tenta', await until(async () => (await pill.count()) === 1) && (await btn.count()) === 0)
+  check('sem "Reconectar" enquanto ainda tenta', await until(async () => (await lost.count()) === 1) && (await btn.count()) === 0)
   check('depois do limite, desiste e mostra "Reconectar"', await until(async () => (await btn.count()) === 1, 40_000))
-  check('e para de dizer que está tentando', !(await pill.innerText()).includes('tentando'), await pill.innerText())
+  check('e para de dizer que está tentando', !(await textOf(lost)).includes('Tentando'), await textOf(lost))
   await player.screenshot({ path: path.join(OUT, 'reconectar.png') })
   await host.click('text=Retomar mesa')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
@@ -413,7 +413,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   // o limite volta ao normal: com 12 s cabem poucas tentativas, pouco pra máquina lenta (B-52)
   await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 0 })
   await btn.click({ timeout: 8000 })
-  check('"Reconectar" traz o jogador de volta', await until(async () => (await pill.count()) === 0 && (await btn.count()) === 0, 15000))
+  check('"Reconectar" traz o jogador de volta', await until(async () => (await lost.count()) === 0 && (await btn.count()) === 0, 15000))
   check('e os dois se veem de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 8000))
   const errors = [...H.errors, ...P.errors]
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
@@ -674,7 +674,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   // guarda tudo que o aviso "Recebendo mapa" mostrou
   const spy = (c: { addInitScript: (f: () => void) => Promise<unknown> }) => c.addInitScript(() => {
     const seen: string[] = (globalThis as unknown as { __prog: string[] }).__prog = []
-    new MutationObserver(() => { const t = document.querySelector('.map-progress')?.textContent; if (t && seen[seen.length - 1] !== t) seen.push(t) }).observe(document, { subtree: true, childList: true, characterData: true })
+    new MutationObserver(() => { const t = document.querySelector('.notice')?.textContent; if (t?.startsWith('Recebendo mapa') && seen[seen.length - 1] !== t) seen.push(t) }).observe(document, { subtree: true, childList: true, characterData: true })
   })
   const seen = (p: Page) => p.evaluate(() => (globalThis as unknown as { __prog: string[] }).__prog)
 
@@ -703,7 +703,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   check('mapa: a imagem chega e aparece pro jogador', await until(async () => (await pink(ana)) > 0.05, 30_000), String(await pink(ana)))
   check('mapa: chega inteira', (await has(ana, id)) === size, `${await has(ana, id)} de ${size}`)
   const prog = await seen(ana)
-  check('mapa: mostra quanto já chegou e some no fim', prog.length > 1 && prog[0].startsWith('Recebendo mapa') && (await ana.locator('.map-progress').count()) === 0, prog.join(' | '))
+  check('mapa: mostra quanto já chegou e some no fim', prog.length > 1 && prog[0].startsWith('Recebendo mapa') && (await ana.locator('.notice', { hasText: 'Recebendo' }).count()) === 0, prog.join(' | '))
   await ana.screenshot({ path: path.join(OUT, 'direta_mapa_jogador.png') })
 
   // jogador recarrega: usa a cópia dele, sem baixar de novo
@@ -811,7 +811,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   const C = await openDirect(browser), other = C.page
   await create(other, 'Tower Uno')
   await importIn(other, { name: 'x.mesa', mimeType: '', buffer: bytes.subarray(0, bytes.length - 50) })
-  check('arquivo cortado é recusado com aviso', await until(async () => (await textOf(other.locator('.toast'))).includes('incompleto')) && (await boards(other)).length === 1)
+  check('arquivo cortado é recusado com aviso', await until(async () => (await textOf(other.locator('.notice'))).includes('incompleto')) && (await boards(other)).length === 1)
   await importIn(other, full)
   check('a mesa entra como a segunda, escondida, e o mestre vai pra ela', await until(async () => (await boards(other)).length === 2 && (await other.locator('.board-tabs').getAttribute('data-current')) !== 'm1') && !(await boards(other))[1].open)
   const got = (await boards(other))[1]
@@ -837,7 +837,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   const D = await openDirect(browser)
   await create(D.page, 'D&D')
   await importIn(D.page, full)
-  check('sessão de outro sistema recusa e explica', await until(async () => (await textOf(D.page.locator('.toast'))).includes('não combinam')) && (await boards(D.page)).length === 1)
+  check('sessão de outro sistema recusa e explica', await until(async () => (await textOf(D.page.locator('.notice'))).includes('não combinam')) && (await boards(D.page)).length === 1)
   const errors = [...H.errors, ...C.errors, ...P.errors, ...D.errors]
   check('mesa em arquivo: sem erros de JavaScript', !errors.length, errors.join('; '))
   for (const c of [C.ctx, P.ctx, D.ctx]) await c.close()

@@ -127,7 +127,7 @@ test('névoa: ligar, revelar e cobrir entre mestre e jogador (B-30)', async ({ b
   await host.keyboard.press('n')
   check('a ferramenta abre com a névoa desligada', (await textOf(host.locator('.fog-switch'))) === 'Névoa desligada' && (await host.locator('[data-fog="open"]').count()) === 0)
   await host.mouse.move(...at(-2, 1)); await host.mouse.down()
-  const warned = await until(async () => (await textOf(host.locator('.toast'))).includes('desligada')) // o aviso some sozinho em 4,5 s: confere antes de arrastar
+  const warned = await until(async () => (await textOf(host.locator('.notice'))).includes('desligada')) // o aviso some sozinho em 4,5 s: confere antes de arrastar
   await host.mouse.move(...at(2, 3), { steps: 4 }); await host.mouse.up()
   check('desligada, arrastar só avisa', warned && (await fogOf(host)) === 'off')
   const spot = at(-4.5, -1.5), before = await light(player, spot)

@@ -1,8 +1,9 @@
-// Topo da mesa: código (copiar), sistema, quantos selecionados, área selecionada, conexão e a música tocando.
+// Topo da mesa: código (copiar), sistema, quantos selecionados, área selecionada, papel e a música tocando. Queda de conexão aparece na faixa de avisos (Notice).
 import { memo } from 'react'
 import { areaLabel } from '../table/draw'
 import type { Area } from '../table/types'
 import { rendered } from '../renders'
+import type { Say } from './notice'
 
 interface Props {
   code: string | null
@@ -11,16 +12,13 @@ interface Props {
   selCount: number
   pickedArea: Area | null // área de efeito selecionada (só no Selecionar)
   onRemoveArea: (id: string) => void
-  connected: boolean
-  gaveUp: boolean
   isHost: boolean
   rev: number
-  onReconnect: () => void
   music: { title: string; by: string; blocked: boolean; unlock: () => void } | null // só enquanto toca
-  say: (msg: string) => void
+  say: Say
 }
 
-function TopBar({ code, direct, system, selCount, pickedArea, onRemoveArea, connected, gaveUp, isHost, rev, onReconnect, music, say }: Props) {
+function TopBar({ code, direct, system, selCount, pickedArea, onRemoveArea, isHost, rev, music, say }: Props) {
   rendered('TopBar')
   return (
     <header className="top">
@@ -29,7 +27,7 @@ function TopBar({ code, direct, system, selCount, pickedArea, onRemoveArea, conn
         <button className="mini" onClick={() => {
           // na conexão direta copia o link pronto (quem abre já cai na mesa com o código preenchido)
           const text = direct ? `${location.origin}${location.pathname}#${code ?? ''}` : (code ?? '')
-          navigator.clipboard?.writeText(text).then(() => say(direct ? 'Link da mesa copiado.' : 'Código copiado.'), () => say(`O código é ${code}`))
+          navigator.clipboard?.writeText(text).then(() => say(direct ? 'Link da mesa copiado.' : 'Código copiado.', true), () => say(`O código é ${code}`, true))
         }}>Copiar</button>
       </span>
       <span className="pill system-pill">{system}</span>
@@ -39,10 +37,7 @@ function TopBar({ code, direct, system, selCount, pickedArea, onRemoveArea, conn
           <button className="mini remove-area" onClick={() => onRemoveArea(pickedArea.id)}>Remover</button>
         </span>
       )}
-      <span className={`pill ${connected ? '' : 'off'}`}>
-        {connected ? (isHost ? 'Você é o mestre' : 'Jogador') : direct ? (gaveUp ? 'Sem conexão com o mestre' : 'Sem conexão com o mestre · tentando voltar…') : 'Reconectando…'} <span className="ver">v{rev}</span>
-      </span>
-      {!connected && gaveUp && <button className="btn sm reconnect" onClick={onReconnect}>Reconectar</button>}
+      <span className="pill">{isHost ? 'Você é o mestre' : 'Jogador'} <span className="ver">v{rev}</span></span>
       {music && (
         <span className="pill music-pill" title={`Música colocada por ${music.by}`}>♪ {music.title} · {music.by}
           {music.blocked && <button className="mini music-unlock" onClick={music.unlock}>Ativar som</button>}

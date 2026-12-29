@@ -108,7 +108,7 @@ app/
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
     assets/              de onde vêm os arquivos (.glb, imagens, texturas, áudio): src.ts (do id até o endereço que a
                          tela abre, e quanto já chegou), fileStore.ts (guarda no navegador, conexão direta) e claudeSource.ts (envio)
-    ui/                  painéis e componentes da interface (TopBar é o topo da mesa), storage.ts (preferências do navegador:
+    ui/                  painéis e componentes da interface (TopBar é o topo da mesa; Notice é a faixa única de avisos, e a ordem deles fica no notice.ts), storage.ts (preferências do navegador:
                          todas as chaves mesa-* na lista PREFS) e useStable (função que não muda, pros painéis com memo)
       sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
                          fields/ (campos reaproveitáveis: texto, número, lista arrastável, liga/desliga, tirar)

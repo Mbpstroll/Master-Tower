@@ -2,5 +2,5 @@
 .undo-col { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
 .undo-btn { width: 40px; height: 36px; display: grid; place-items: center; color: var(--ink); background: transparent; border: 0; border-radius: 8px; cursor: pointer; padding: 0; }
 .undo-btn:hover:not(:disabled) { background: var(--hover); }
-.undo-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.undo-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .undo-btn:disabled { opacity: 0.3; cursor: default; }

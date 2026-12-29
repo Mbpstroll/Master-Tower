@@ -215,7 +215,7 @@ test('mesas: jogador entre as mesas liberadas (B-36)', async ({ browser }) => {
   await host.locator(`.board-tab[data-board=${m3}]`).click()
   await until(async () => (await current(host)) === m3)
   await host.locator('.look-here').click()
-  check('"Olhem pra cá" numa mesa escondida avisa o mestre', await until(async () => (await host.locator('.toast').allInnerTexts()).join().includes('escondida')))
+  check('"Olhem pra cá" numa mesa escondida avisa o mestre', await until(async () => (await host.locator('.notice').allInnerTexts()).join().includes('escondida')))
   await player.waitForTimeout(1000) // fixa de propósito: prova que o jogador NÃO sai de onde está
   check('...e não leva o jogador', (await current(player)) === m2)
   await host.locator('.board-tab[data-board=m1]').click()
