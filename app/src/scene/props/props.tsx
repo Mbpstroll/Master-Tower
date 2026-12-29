@@ -63,6 +63,22 @@ export function Chest() {
   )
 }
 
-// lista usada no painel "Adicionar"
-export const PROP_KINDS: [PropKind, string][] = [['barrel', 'Barril'], ['crate', 'Caixa'], ['table', 'Mesa'], ['chest', 'Baú']]
-export const PROP_COMPONENTS: Record<PropKind, ComponentType> = { barrel: Barrel, crate: Crate, table: TableProp, chest: Chest }
+export function Pillar() {
+  return (
+    <group>
+      <mesh castShadow receiveShadow position={[0, 1.3, 0]}>
+        <cylinderGeometry args={[0.32, 0.38, 2.6, 16]} />
+        <meshStandardMaterial color="#6d655b" roughness={0.9} />
+      </mesh>
+      <mesh castShadow position={[0, 0.1, 0]}>
+        <boxGeometry args={[0.9, 0.2, 0.9]} />
+        <meshStandardMaterial color="#5a5249" roughness={0.9} />
+      </mesh>
+    </group>
+  )
+}
+const Barrels = () => <>{[[-0.4, -0.2], [0.4, -0.25], [0.02, 0.42]].map(([x, z]) => <group key={x} position={[x, 0, z]}><Barrel /></group>)}</>
+
+// objetos prontos da Biblioteca, na ordem em que aparecem (a foto de cada um está em features/library/photos)
+export const PROP_KINDS: [PropKind, string][] = [['table', 'Mesa'], ['crate', 'Caixa'], ['barrel', 'Barril'], ['chest', 'Baú'], ['pillar', 'Pilar'], ['barrels', 'Barris']]
+export const PROP_COMPONENTS: Record<PropKind, ComponentType> = { barrel: Barrel, crate: Crate, table: TableProp, chest: Chest, pillar: Pillar, barrels: Barrels }

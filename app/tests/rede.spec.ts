@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, rollDice, samePoint, savedTokens, steady, tagPos, until, textOf, projector, addBoard, boardMenu, openSound, toggleBoard } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, rollDice, samePoint, savedTokens, steady, tagPos, until, textOf, projector, addBoard, boardMenu, openSound, toggleBoard, camera, lookHere, leaveTable, addToken, sendMap, drawer } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -120,8 +120,7 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   const hm = await textOf(host.locator('.panel.chat li.entry.msg').last())
   check('mensagem do jogador chega no mestre pela conexão direta, com o nome dele', hm.includes('Oi pela internet') && hm.includes('Ana'), hm)
 
-  await host.click('text=+ Token')
-  await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+  await addToken(host)
   check('token novo do mestre aparece pro jogador', await until(async () => (await player.locator('.tag').count()) === 7))
   await until(async () => (await host.locator('.ver').innerText()) === (await player.locator('.ver').innerText()))
   const vh = await host.locator('.ver').innerText(), vp = await player.locator('.ver').innerText()
@@ -168,8 +167,7 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   await zeroNet(host); await zeroNet(player)
   await player.evaluate(() => { (globalThis as unknown as { __mesaNet: Net }).__mesaNet.dropNextAct = true })
   for (let i = 0; i < 2; i++) { // a primeira "se perde", a segunda revela o buraco
-    await host.click('text=+ Token')
-    await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+    await addToken(host)
     await until(async () => (await host.locator('.tag').count()) === 8 + i) // um token de cada vez: a primeira ação sai sozinha
   }
   // o jogador se recuperou (o buraco foi preenchido pela mesa inteira)
@@ -238,8 +236,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
     await rollDice(chat, 20)
     await until(async () => (await host.locator('.panel.chat li.entry').count()) === i + 1)
   }
-  await host.click('text=+ Token')
-  await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+  await addToken(host)
   await until(async () => (await player.locator('.tag').count()) === 7 && await sameState(host, player))
   const n1 = await net(host)
   check('mudanças foram como ações', n1.actCount >= 6, `${n1.actCount} ações, ${n1.actBytes} bytes`)
@@ -252,8 +249,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
 
   // mensagem perdida (aqui o banco também conserta; o pedido da mesa inteira é testado na conexão direta)
   await player.evaluate(() => { (globalThis as unknown as { __mesaNet: Net }).__mesaNet.dropNextAct = true })
-  await host.click('text=+ Token')
-  await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+  await addToken(host)
   await until(async () => await sameState(host, player) && (await player.locator('.tag').count()) === 8)
   check('jogador se recupera de uma ação perdida', await sameState(host, player) && (await player.locator('.tag').count()) === 8)
 
@@ -344,10 +340,10 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
   await A.page.evaluate(() => (globalThis as unknown as { __mesaNet: { emit: (t: string, d: unknown) => void } }).__mesaNet.emit('look', { p: [0, 30, 0.01], t: [0, 0, 0] }))
   await B.page.waitForTimeout(1000) // fixa de propósito: prova que a câmera do Bruno NÃO se mexe
   check('direta: câmera mandada por jogador é ignorada', samePoint(before, await tagPos(B.page, 'Kira')))
-  await host.locator('button', { hasText: 'De cima' }).click()
+  await camera(host, 'De cima')
   await steady(host, 'Kira') // a câmera do mestre terminou de ir pra cima
   const hostTag = await tagPos(host, 'Kira')
-  await host.locator('.look-here').click()
+  await lookHere(host)
   await until(async () => { const p = await tagPos(B.page, 'Kira'); return Math.abs(p[0] - hostTag[0]) <= 6 && Math.abs(p[1] - hostTag[1]) <= 6 })
   const after = await tagPos(B.page, 'Kira')
   check('direta: "Olhem pra cá" do mestre leva a câmera dos jogadores',
@@ -374,7 +370,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   const people = (p: Page) => p.locator('.people li').count()
 
   // 1) mestre sai e volta logo pelo "Retomar mesa" (código já preenchido): o jogador volta sozinho
-  await host.click('text=Sair da mesa')
+  await leaveTable(host)
   check('jogador percebe que o mestre saiu', await until(async () => (await lost.count()) === 1))
   check('e avisa que está tentando voltar', (await textOf(lost)).includes('Tentando voltar'), await textOf(lost))
   check('"Retomar mesa" já vem com o código', (await host.locator('input[aria-label="Código da mesa pra retomar"]').inputValue()) === code)
@@ -394,7 +390,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
 
   // 2) mestre fica fora mais tempo que o limite (encurtado no teste): aparece "Reconectar"
   await player.evaluate(() => { (globalThis as unknown as { __mesaNet: { retryFor: number } }).__mesaNet.retryFor = 12_000 })
-  await host.click('text=Sair da mesa')
+  await leaveTable(host)
   const btn = player.locator('button.reconnect')
   check('sem "Reconectar" enquanto ainda tenta', await until(async () => (await lost.count()) === 1) && (await btn.count()) === 0)
   check('depois do limite, desiste e mostra "Reconectar"', await until(async () => (await btn.count()) === 1, 40_000))
@@ -510,11 +506,11 @@ test('várias mesas na conexão direta (B-36)', async ({ browser }) => {
   await host.locator('.board-tab[data-board=m1]').click()
   check('direta: mestre na Mesa 1 não vê mais a Kira', await until(async () => !(await names(host)).includes('Kira')))
   // "Olhem pra cá" puxa quem está em outra mesa
-  await host.locator('.look-here').click()
+  await lookHere(host)
   check('direta: "Olhem pra cá" traz o jogador da Mesa 2 pra Mesa 1', await until(async () => (await cur(player)) === 'm1'))
   await host.locator(`.board-tab[data-board=${m2}]`).click()
   await until(async () => (await cur(host)) === m2)
-  await host.locator('.look-here').click()
+  await lookHere(host)
   check('direta: e leva ele de volta pra Mesa 2', await until(async () => (await cur(player)) === m2 && (await names(player)).includes('Kira')))
   await toggleBoard(host)
   check('direta: esconder manda o jogador pra Mesa 1', await until(async () => (await player.locator('.board-tabs').count()) === 0 && (await names(player)).includes('Thalos')))
@@ -687,8 +683,8 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   // o caso do Miguel: mesa 2 liberada, imagem colocada nela, jogador vai pra ela
   await addBoard(host)
   await until(async () => (await host.locator('.board-tabs').getAttribute('data-current')) !== 'm1')
-  const file = host.locator('input[type=file][accept="image/*"]').first()
-  await file.setInputFiles(await picture(host, 2400, 1600, 'mapa.jpg'))
+  await sendMap(host, 'image', await picture(host, 2400, 1600, 'mapa.jpg'))
+  await host.keyboard.press('Escape')
   check('mapa: aparece pro mestre', await until(async () => (await pink(host)) > 0.05, 40_000))
   const id = await mapId(host)
   const size = await has(host, id)
@@ -734,11 +730,11 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   check('mestre recarrega e a imagem continua', await until(async () => (await pink(host)) > 0.05, 20_000))
   await until(async () => (await bia.locator('.board-tab[role=tab]').count()) === 2 && (await bia.locator('.people li').count()) >= 2, 30_000)
   // mapa grande visto de cima: a câmera do mestre está mais longe do que a mesa 1 (onde a Bia está) deixaria
-  await host.locator('.map-cols').fill('100'); await host.locator('.map-cols').press('Enter')
-  await host.locator('button', { hasText: 'De cima' }).click()
+  await drawer(host, 'mapa', async d => { await d.locator('.map-cols').fill('100'); await d.locator('.map-cols').press('Enter') })
+  await camera(host, 'De cima')
   let hp = -1
   await until(async () => { const v = await pink(host), same = Math.abs(v - hp) < 0.002; hp = v; return same && v > 0.05 }, 15_000)
-  await host.locator('.look-here').click()
+  await lookHere(host)
   check('"Olhem pra cá" leva a Bia pra mesa 2, e a imagem chega', await until(async () => (await mapId(bia)) === id && (await pink(bia)) > 0.05, 30_000))
   check('...com a câmera na mesma distância do mestre', await until(async () => Math.abs((await pink(bia)) - (await pink(host))) < 0.04, 10_000), `${await pink(bia)} e ${await pink(host)}`)
   await bia.screenshot({ path: path.join(OUT, 'direta_olhem_bia.png') })
@@ -763,12 +759,14 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   // computador 1: mapa de imagem, retrato e o mesmo .glb duas vezes
   const H = await openDirect(browser), host = H.page
   await create(host, 'Tower Uno')
-  await host.locator('input[type=file][accept="image/*"]').first().setInputFiles(path.join(FIXTURES, 'retrato.png'))
+  await sendMap(host, 'image', path.join(FIXTURES, 'retrato.png'))
   await until(async () => (await boards(host))[0].map.kind === 'image')
+  await drawer(host, 'lib')
   for (const n of [1, 2]) {
-    await host.locator('input[type=file][accept=".glb"]').last().setInputFiles(path.join(FIXTURES, 'teste_asset.glb'))
+    await host.locator('.library input[type=file]').setInputFiles(path.join(FIXTURES, 'teste_asset.glb'))
     await until(async () => (await boards(host))[0].assets.filter(a => a.kind === 'glb').length === n)
   }
+  await host.locator('.drawer > .x').click()
   await openToken(host, 'Aria')
   await host.locator('.card-more').click()
   await host.locator('.token-card input[type=file]').setInputFiles(path.join(FIXTURES, 'retrato.png'))

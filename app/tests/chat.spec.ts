@@ -1,7 +1,7 @@
 // Testes do chat: dados 3D (B-17), mensagens (B-22) e rolagens no chat. Modo local: mestre e jogador em abas do mesmo navegador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, openSheet, OUT, pickDice, readResult, results, rollDice, until, textOf } from './helpers'
+import { check, openPair, openSheet, OUT, pickDice, readResult, results, rollDice, until, textOf, drawer } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -33,7 +33,7 @@ const shownCount = async (page: import('@playwright/test').Page) => ((await page
 test('dados 3D (B-17)', async ({ browser }) => {
   test.setTimeout(480_000) // duas abas com duas cenas 3D desenhando por software: cada passo é lento aqui
   const { ctx, host, player, errors } = await openPair(browser, { dice3d: true })
-  check('"Dados 3D" vem ligado', await player.locator('.dice3d-toggle').isChecked() && await host.locator('.dice3d-toggle').isChecked())
+  for (const p of [player, host]) await drawer(p, 'opcoes', async d => check('"Dados 3D" vem ligado', await d.locator('.dice3d-toggle').isChecked()))
   check('sem rolagem, nenhuma camada 3D desenhando', (await player.locator('.dice3d canvas').count()) === 0)
   const chat = player.locator('.panel.chat'), hc = host.locator('.panel.chat')
 
@@ -98,7 +98,7 @@ test('dados 3D (B-17)', async ({ browser }) => {
   await player.waitForFunction(() => document.querySelector('.dice3d')?.getAttribute('data-rolling') === '0', undefined, { timeout: 8000 }).catch(() => {})
 
   // desligado: o resultado sai na hora e nenhum dado aparece (só pra quem desligou)
-  await player.locator('.dice3d-toggle').uncheck()
+  await drawer(player, 'opcoes', d => d.locator('.dice3d-toggle').uncheck())
   const n1 = await chat.locator('li.entry').count()
   await rollDice(hc, 6)
   await player.waitForFunction(n => document.querySelectorAll('.panel.chat li.entry').length > n, n1, { timeout: 3000 }).catch(() => {})
@@ -113,8 +113,10 @@ test('dados 3D (B-17)', async ({ browser }) => {
   }
   await player.waitForTimeout(5000) // fixa de propósito: a última rolagem fica mais velha que a folga de 5 s do relógio
   await rejoin()
-  check('"Dados 3D" desligado fica lembrado depois de recarregar', !(await player.locator('.dice3d-toggle').isChecked()))
-  await player.locator('.dice3d-toggle').check()
+  await drawer(player, 'opcoes', async d => {
+    check('"Dados 3D" desligado fica lembrado depois de recarregar', !(await d.locator('.dice3d-toggle').isChecked()))
+    await d.locator('.dice3d-toggle').check()
+  })
   await rejoin()
   await player.waitForTimeout(1500) // fixa de propósito: prova que NENHUM dado rola ao entrar
   check('rolagens que já estavam na mesa não rolam de novo ao entrar', (await player.locator('.dice3d canvas').count()) === 0)

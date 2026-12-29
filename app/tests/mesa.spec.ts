@@ -7,7 +7,7 @@ import path from 'node:path'
 import { PENDING_MS, settle } from '../src/screens/table/useLivePositions'
 import { placeCard } from '../src/ui/placeCard'
 import { noticeFor } from '../src/ui/notice'
-import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, openToken, until } from './helpers'
+import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, openToken, until, addToken, openNewToken, drawer, sendMap } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -54,8 +54,7 @@ test('mesa básica (mestre + jogador)', async ({ browser }) => {
   await player.locator('.token-card [aria-label="Vida atual"]').fill('20') // sem botões -5/+5 desde 04/12: digita o número
   check('vida editada pelo jogador chega no mestre', await until(async () => (await hpText(host, 'Kira')) === '20/26'))
 
-  await host.click('text=+ Token')
-  await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+  await addToken(host)
   check('token novo do mestre aparece pro jogador', await until(async () => (await player.locator('.tag').count()) === 7))
 
   await player.waitForTimeout(1500) // fixa de propósito: dá tempo de um laço de gravação aparecer (a versão subiria sozinha)
@@ -137,13 +136,13 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
 test('novo token pelo formulário', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const form = host.locator('.new-token')
-  await host.click('text=+ Token')
-  check('"+ Token" abre o formulário sem colocar nada na mesa', (await form.count()) === 1 && (await host.locator('.tag').count()) === 6)
+  await openNewToken(host)
+  check('"Novo token" abre o formulário sem colocar nada na mesa', (await form.count()) === 1 && (await host.locator('.tag').count()) === 6)
   await form.getByRole('button', { name: 'Cancelar' }).click()
   await player.waitForTimeout(1000) // fixa de propósito: prova que NENHUM token novo chega no jogador
-  check('cancelar fecha sem criar token', (await form.count()) === 0 && (await host.locator('.tag').count()) === 6 && (await player.locator('.tag').count()) === 6)
+  check('cancelar fecha sem criar token', (await form.count()) === 0 && (await host.locator('.drawer .library').count()) === 1 && (await host.locator('.tag').count()) === 6 && (await player.locator('.tag').count()) === 6)
 
-  await host.click('text=+ Token')
+  await openNewToken(host)
   await form.getByRole('button', { name: 'Inimigo' }).click()
   await form.getByLabel('Nome do token').fill('Orc')
   await form.getByLabel('Vida máxima').fill('45')
@@ -178,8 +177,7 @@ test('clique abre o painel, arrasto não; tokens não se empilham', async ({ bro
 
   // três tokens novos seguidos: cada um num quadrado livre
   for (let i = 0; i < 3; i++) {
-    await host.click('text=+ Token')
-    await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+    await addToken(host)
     await until(async () => (await host.locator('.tag').count()) === 7 + i)
   }
   await until(async () => (await savedTokens(host)).length === 9)
@@ -262,7 +260,7 @@ test('etiqueta com números no hover e cartão do objeto (B-07)', async ({ brows
   type Obj = { id: string; name: string; x: number; z: number; rot: number; scale: number }
   const objs = async () => (await savedState(host)).assets as Obj[]
   const n0 = (await objs()).length
-  await host.getByRole('button', { name: 'Baú' }).click()
+  await drawer(host, 'lib', d => d.getByRole('button', { name: 'Baú' }).click())
   const card = host.locator('.object-card')
   await card.locator('input[type=range]').first().fill('90')
   await card.locator('input[type=range]').last().fill('1.5')
@@ -371,7 +369,7 @@ test('banco sem aviso em tempo real (como pode acontecer no Claude)', async ({ b
 
 test('mapa .glb enviado pelo mestre', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
-  await host.locator('input[accept=".glb"]').first().setInputFiles(path.join(FIXTURES, 'teste_mapa.glb'))
+  await sendMap(host, 'glb', path.join(FIXTURES, 'teste_mapa.glb'))
   await until(() => host.evaluate(() => JSON.parse(localStorage.getItem('mesa-db:mesas/' + location.hash.slice(1)) ?? 'null')?.boards?.[0]?.map?.kind === 'glb'), 15000)
   await synced(host, player)
   await player.screenshot({ path: path.join(OUT, 'glb_jogador.png') })

@@ -10,7 +10,7 @@ import { addWalls, dragToSpan, eraseWalls, lowersNear, MAX_WALL_CELLS, roomSides
 import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, moveOpening, openingAt, PLAIN, putOpening as put, setDoor, spotFor, WOOD_COLOR } from '../src/table/openings'
 import { toRuns } from '../src/scene/wallPieces'
 import type { Action, DoorLook, Opening, TableState, Wall, WallEdge } from '../src/table/types'
-import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until } from './helpers'
+import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until, camera, leaveTable } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -210,7 +210,7 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   await wheel(host, 30)
   check('afastou: todas levantam', await until(async () => (await stats(host)).low === 0), JSON.stringify(await stats(host)))
   await host.screenshot({ path: path.join(OUT, 'paredes_longe.png') })
-  await host.locator('button', { hasText: 'Perspectiva' }).click()
+  await camera(host, 'Perspectiva')
   await view(host).click()
   check('baixas: abaixa todas', await until(async () => (await stats(host)).low === 4), JSON.stringify(await stats(host)))
   await host.waitForTimeout(600) // fixa de propósito: a animação termina antes do print
@@ -435,7 +435,7 @@ test('variações de porta: dupla, metal, cor e trancada (B-55)', async ({ brows
   await touch('touchStart', ...S); await touch('touchMove', S[0] + 60, S[1]); await touch('touchEnd')
   await player.waitForTimeout(700) // fixa de propósito: prova que o arrasto NÃO tenta abrir
   check('arrastar o dedo na porta não tenta abrir', (await shakes(player)) === p0 + 1)
-  await player.locator('button', { hasText: 'Perspectiva' }).click(); await player.waitForTimeout(700) // passo: a câmera volta pro lugar
+  await camera(player, 'Perspectiva'); await player.waitForTimeout(700) // passo: a câmera volta pro lugar
   await touch('touchStart', ...S); await touch('touchEnd')
   check('no toque, um toque na trancada também tenta', await until(async () => (await shakes(player)) === p0 + 2), `${await shakes(player)}`)
   await player.waitForTimeout(600) // o limite entre duas tentativas é a regra
@@ -472,7 +472,7 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   const { ctx, host, player, code, errors } = await openPair(browser)
   // a mesa vazia, com uma parede só pra ligar a medição
   const load = async (list: Wall[], openings: Opening[] = []) => {
-    await host.locator('button', { hasText: 'Sair da mesa' }).click()
+    await leaveTable(host)
     await host.waitForSelector('text=Retomar mesa')
     await host.evaluate(([c, l, o]) => { const k = 'mesa-db:mesas/' + c, s = JSON.parse(localStorage.getItem(k)!); s.boards[0].walls = l; s.boards[0].openings = o; s.rev++; localStorage.setItem(k, JSON.stringify(s)) }, [code, list, openings] as const)
     await host.locator('button', { hasText: 'Retomar mesa' }).click()
@@ -499,7 +499,7 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   console.log(`  vazia: ${JSON.stringify(empty)} ${f0} q/s\n  cheia: ${JSON.stringify(full)} ${f1} q/s (sem placa de vídeo)`)
   check('mesa cheia, com portas e janelas, gasta no máximo 2 desenhos a mais que a vazia', full.calls - empty.calls <= 2 && full.runs === worst.length, `${empty.calls} -> ${full.calls}`)
   const c1 = (await stats(host)).calc
-  await host.locator('button', { hasText: 'De cima' }).click(); await host.locator('button', { hasText: 'Perspectiva' }).click()
+  await camera(host, 'De cima'); await camera(host, 'Perspectiva')
   await host.waitForTimeout(500) // fixa de propósito: prova que a câmera NÃO gerou conta
   check('paredes inteiras: mexer a câmera não gasta conta nenhuma', (await stats(host)).calc === c1)
   await view(host).click()
@@ -508,7 +508,7 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   await host.waitForTimeout(1500) // fixa de propósito: prova que parado NÃO faz conta
   check('câmera parada não gasta conta nenhuma', (await stats(host)).calc === c0)
   await host.screenshot({ path: path.join(OUT, 'paredes_cheia.png') })
-  await host.locator('button', { hasText: 'De cima' }).click()
+  await camera(host, 'De cima')
   check('de cima nenhuma parede fica rebaixada', await until(async () => (await stats(host)).low === 0), JSON.stringify(await stats(host)))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()

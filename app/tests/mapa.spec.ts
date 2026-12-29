@@ -8,7 +8,7 @@ import { canDo } from '../src/table/permissions'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import type { MapState } from '../src/table/types'
-import { check, openPair, OUT, results, synced, textOf, until } from './helpers'
+import { check, drawer, openPair, OUT, results, synced, textOf, until, camera, sendMap } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -55,7 +55,7 @@ const mapOf = (page: Page) => page.evaluate(() => (globalThis as unknown as { __
 
 // área da mesa coberta pela imagem, em quadrados, vista de cima (só a cena aparece): [x0, x1, z0, z1]
 async function seen(page: Page, k: number, file: string) {
-  await page.click("button:has-text('De cima')")
+  await camera(page, 'De cima')
   const style = await page.addStyleTag({ content: '.app > :not(.stage), .stage > :not(:has(canvas)):not(canvas), .labels, .tag { visibility: hidden !important }' })
   await page.waitForTimeout(1500) // a câmera desacelera sozinha
   const b = (await page.locator('.stage').boundingBox())!
@@ -82,11 +82,11 @@ const show = (a: number[]) => a.map(v => v.toFixed(2)).join(' ')
 
 test('mapa de imagem: a área segue a imagem, no mestre e no jogador', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
-  const file = host.locator('input[type=file][accept="image/*"]').first()
   const field = host.locator('.map-cols')
+  const setCols = async (n: string, key = 'Enter') => { await drawer(host, 'mapa'); await field.fill(n); await field.press(key) }
   check('sem imagem não tem campo de tamanho', await field.count() === 0)
 
-  await file.setInputFiles(await picture(host, 1500, 1000))
+  await sendMap(host, 'image', await picture(host, 1500, 1000))
   check('campo aparece com 24', await until(async () => await field.count() === 1 && await field.inputValue() === '24'))
   await synced(host, player)
   let a = await seen(host, 1, 'mapa_24_mestre.png')
@@ -95,29 +95,29 @@ test('mapa de imagem: a área segue a imagem, no mestre e no jogador', async ({ 
   check('no jogador também', near(a, [-12, 12, -8, 8], 0.3), show(a))
 
   // tamanho ímpar: a borda tem que cair numa linha da grade
-  await field.fill('27'); await field.press('Enter')
+  await setCols('27')
   check('27 de largura chega no jogador', await until(async () => size(await mapOf(player)) === '27x18'), size(await mapOf(player)))
   a = await seen(player, 27 / 24, 'mapa_27_jogador.png')
   check('imagem ímpar vai de -13 a 14', near(a, [-13, 14, -9, 9], 0.3), show(a))
 
   // mapa grande: aparece inteiro e com aviso de nitidez
-  await field.fill('100'); await field.press('Enter')
+  await setCols('100')
   check('100 de largura chega no jogador', await until(async () => size(await mapOf(player)) === '100x67'), size(await mapOf(player)))
   a = await seen(player, 100 / 24, 'mapa_100_jogador.png')
   check('mapa de 100 aparece inteiro e claro', near(a, [-50, 50, -33, 34], 1), show(a))
   check('avisa que a imagem fica borrada', await host.locator('.map-blur').count() === 1 && (await textOf(host.locator('.map-info'))).includes('100 x 67'))
   await host.screenshot({ path: path.join(OUT, 'mapa_painel.png') })
-  await player.click("button:has-text('Perspectiva')")
+  await camera(player, 'Perspectiva')
   await player.waitForTimeout(800) // só pro print
   await player.screenshot({ path: path.join(OUT, 'mapa_100_perspectiva.png') })
 
-  await field.fill('5000'); await field.press('Enter')
+  await setCols('5000')
   check('passou do limite: o campo volta pra 100', await until(async () => await field.inputValue() === '100'))
-  await field.fill(''); await field.press('Tab')
+  await setCols('', 'Tab')
   check('campo vazio volta pro valor da mesa', await field.inputValue() === '100')
 
   // imagem em pé, maior que 4096, em PNG
-  await file.setInputFiles(await picture(host, 2500, 5000))
+  await sendMap(host, 'image', await picture(host, 2500, 5000))
   await until(async () => { const m = await mapOf(player); return m.kind === 'image' && m.px?.h === 4096 }, 15000)
   const m = await mapOf(player)
   check('PNG grande é aceito e reduzido pra 4096', m.kind === 'image' && m.px?.w === 2048 && m.px.h === 4096 && size(m) === '12x24', JSON.stringify(m))
@@ -126,7 +126,7 @@ test('mapa de imagem: a área segue a imagem, no mestre e no jogador', async ({ 
   a = await seen(player, 1, 'mapa_empe_jogador.png')
   check('imagem em pé ocupa 12 x 24', near(a, [-6, 6, -12, 12], 0.3), show(a))
 
-  await file.setInputFiles({ name: 'foto.heic', mimeType: 'image/heic', buffer: Buffer.from('nada') })
+  await sendMap(host, 'image', { name: 'foto.heic', mimeType: 'image/heic', buffer: Buffer.from('nada') })
   check('arquivo que não abre dá aviso claro', await until(async () => (await host.locator('body').innerText()).includes('Não consegui abrir essa imagem')))
   check('e o mapa continua o mesmo', size(await mapOf(host)) === '12x24' && (await mapOf(host)).name === 'mapa.png')
   check('sem erros de JavaScript', !errors.length, errors.join('; '))

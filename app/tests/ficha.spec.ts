@@ -1,7 +1,7 @@
 // Testes da ficha (B-02, entrega a): regras puras da ficha e a ficha em mestre + jogador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, openSheet, OUT, readResult, results, rollDice, samePoint, savedSheet, savedState, savedTokens, steady, synced, tagPos, textOf, typeInto, until, dragToken } from './helpers'
+import { check, openPair, openSheet, OUT, readResult, results, rollDice, samePoint, savedSheet, savedState, savedTokens, steady, synced, tagPos, textOf, typeInto, until, dragToken, leaveTable } from './helpers'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
 import { cleanAction } from '../src/table/validate'
@@ -446,7 +446,7 @@ test('ficha flutuante (B-59): mesa continua funcionando com ela aberta', async (
 
   // sem mestre na mesa ninguém sorteia: a seleção de dados fica (B-58)
   await host.locator('[aria-label="Fechar ficha"]').click()
-  await host.click('text=Sair da mesa')
+  await leaveTable(host)
   await until(async () => (await player.locator('.people li').count()) === 1, 20000)
   await rollDice(player.locator('.panel.chat'), 6)
   await player.waitForTimeout(500) // fixa de propósito: prova que a seleção não some

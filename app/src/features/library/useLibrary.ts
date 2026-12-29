@@ -1,4 +1,4 @@
-// Biblioteca do mestre na tela (B-62/B-33): salvar token pelo painel dele e colocar de volta na mesa.
+// Biblioteca do mestre na tela (B-62/B-33): salvar token pelo cartão dele e colocar de volta na mesa.
 // Regras em library/library.ts; onde fica guardada em library/store.ts. Só o mestre usa.
 import { useMemo, useState } from 'react'
 import { entryFromToken, placeAction, removeEntry, shownFor, upsert, type LibraryEntry } from '../../library/library'
@@ -9,10 +9,13 @@ import { sfx } from '../sfx/player'
 import type { Session } from '../../net/useSession'
 import type { Token } from '../../table/types'
 
+export type LibraryTab = 'object' | LibraryEntry['kind']
+
 export function useLibrary(session: Session, onPlaced: (tokenId: string) => void) {
   const { dispatch, isHost, state } = session
   const [list, setList] = useState<LibraryEntry[]>(() => (isHost ? loadLibrary() : []))
   const [error, setError] = useState('')
+  const [tab, setTab] = useState<LibraryTab>('object') // fica aqui pra gaveta abrir de novo na mesma aba
   const system = state?.system ?? 'free'
   const boards = session.session?.boards
 
@@ -49,5 +52,5 @@ export function useLibrary(session: Session, onPlaced: (tokenId: string) => void
   // rótulo do botão no painel do token: null = sem botão (jogador)
   const saveLabel = (t: Token | undefined) => (!isHost || !t ? null : t.lib && list.some(it => it.id === t.lib) ? 'Atualizar na biblioteca' : 'Salvar na biblioteca')
 
-  return { characters, enemies, onTable, error, save, place, remove, saveLabel }
+  return { tab, setTab, characters, enemies, onTable, error, save, place, remove, saveLabel }
 }

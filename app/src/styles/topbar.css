@@ -73,8 +73,43 @@
 .bar-pop > .win { top: calc(100% + 10px); }
 .win .music-now .muted { font-size: 15px; }
 
+/* gavetas: Biblioteca, Novo token, Mapa e Opções (ui/Drawers). O miolo é o mesmo no painel do celular, que é escuro */
+.rail { gap: 2px; }
+.drawer { width: 304px; }
+.win.drawer h2 { margin-bottom: 0; font-size: 29px; line-height: 30px; }
+.drawer > section, .map-panel, .view-panel { display: grid; gap: 10px; }
+.drawer > section > *, .map-panel > *, .view-panel > * { margin-block: 0; }
+.drawer .seg, .map-panel .seg { display: flex; }
+.drawer .seg { background: var(--panel); }
+.drawer .opt { color: #dcdbe6; }
+.drawer .opt.on { color: var(--on-accent); }
+.drawer .opt:hover:not(.on) { background: #31323e; }
+.seg .opt { flex: 1; }
+.win .btn.wide { margin: 0; }
+.map-file, .map-size { display: flex; align-items: center; gap: 10px; }
+.map-file span, .map-size span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-size { gap: 2px; }
+.map-size button { flex: none; width: 40px; height: 40px; padding: 0; font-size: 18px; color: #dcdbe6; background: var(--panel); border: 0; border-radius: 20px; cursor: pointer; }
+.map-size button:disabled { opacity: 0.45; cursor: default; }
+.map-size .map-cols.map-cols { flex: none; width: 48px; height: 40px; padding: 0; font: inherit; font-weight: 700; text-align: center; color: var(--ink); background: var(--well); border: 0; border-radius: 10px; appearance: textfield; }
+.map-cols::-webkit-inner-spin-button { appearance: none; }
+.map-panel .slider, .win .map-blur { color: var(--ink); }
+.map-panel .slider b { font-weight: 700; }
+.win .map-blur { font-weight: 700; }
+.win.drawer > .leave { margin-top: 10px; }
+.nt-img { display: flex; align-items: center; gap: 12px; }
+.nt-img .face { width: 84px; height: 96px; border: 0; border-radius: 14px; font-size: 48px; }
+.nt-img img { width: 100%; height: 100%; object-fit: cover; }
+.nt-img > div { flex: 1; display: grid; gap: 6px; }
+.nt-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.new-token input:not([type=checkbox], [type=file]) { width: 100%; }
+.new-token .swatches { display: flex; justify-content: space-between; }
+.new-token .sw { width: 28px; height: 28px; border-width: 3px; }
+.new-token .sw.on { border-color: var(--ink); box-shadow: none; }
+
 @media (max-width: 1180px) { .faces { display: none; } .people-open { padding: 0 14px; } }
 @media (max-width: 1100px) { .top h1 { display: none; } .pill-now { width: 80px; } }
+@media (max-width: 900px) { .pill-now { display: none; } }
 /* celular: como era, sem a barra (a parte do celular vem depois) */
 @media (max-width: 760px) {
   .top { height: 48px; padding: 0 12px; background: none; border: 0; box-shadow: none; pointer-events: none; }

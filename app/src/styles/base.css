@@ -2,7 +2,7 @@
 VOICE: mesa de jogo à noite, ferramenta de mestre, sem enfeite
 COLOUR and TYPE (B-07): noite, ardósia, roxo e lavanda, com textura; Cormorant Garamond nos títulos e números grandes,
 Alegreya Sans no resto. Título pequeno não usa Cormorant (fica ilegível)
-LAYOUT: cena full-bleed, painel da cena à esquerda, inspetor à direita, dica no rodapé
+LAYOUT: cena full-bleed, barra em cima com as gavetas, cartão ao lado do item, combate à esquerda, ferramentas no pé, chat à direita
 As fichas não seguem esta paleta: o .sheet (sheet.css) devolve cada variável daqui pro valor antigo.
 Variável nova usada em botão, campo ou barra comum também precisa do valor antigo lá.
 */

@@ -46,6 +46,33 @@ export async function steady(page: Page, name: string, ms = process.env.CI ? 20_
 
 // ---- barra de cima (B-07, 1C) ----
 export const openSound = async (page: Page) => { await page.locator('.sound-open').click() }
+// gavetas: abre (se já não estiver aberta), faz e, com fn, fecha no fim
+export async function drawer(page: Page, id: 'lib' | 'mapa' | 'opcoes', fn?: (box: Locator) => Promise<unknown>) {
+  const btn = page.locator(`[data-drawer=${id}]`)
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click()
+  if (!fn) return
+  await fn(page.locator('.drawer'))
+  await page.locator('.drawer > .x').click()
+}
+export const camera = (page: Page, name: 'De cima' | 'Perspectiva') => drawer(page, 'opcoes', d => d.locator('button', { hasText: name }).click())
+export const lookHere = (page: Page) => drawer(page, 'opcoes', d => d.locator('.look-here').click())
+export const leaveTable = async (page: Page) => { await drawer(page, 'opcoes'); await page.locator('.leave').click() }
+// manda o arquivo do mapa e deixa a gaveta aberta
+export async function sendMap(page: Page, kind: 'image' | 'glb', file: Parameters<Locator['setInputFiles']>[0]) {
+  await drawer(page, 'mapa')
+  await page.locator(`[data-map=${kind}]`).click()
+  await page.locator('.map-file input[type=file]').setInputFiles(file)
+}
+export async function openNewToken(page: Page, tab: 'character' | 'enemy' = 'character') {
+  await drawer(page, 'lib')
+  await page.locator(`[data-tab=${tab}]`).click()
+  await page.locator('.new-open').click()
+}
+// token novo com o que o formulário sugere
+export async function addToken(page: Page) {
+  await openNewToken(page)
+  await page.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
+}
 // mestre: menu da mesa aberta (se já não estiver aberto)
 export async function boardMenu(page: Page) {
   if (!(await page.locator('.board-menu').count())) await page.locator('.board-tab.on').click()
@@ -233,7 +260,8 @@ export async function openToken(page: Page, name: string) {
     await steady(page, name)
     const [x, y] = await tagPos(page, name)
     await page.mouse.click(x + 52, y + 100)
-    if (await until(open, 8000)) return
+    // o cartão nasce invisível e só aparece no desenho seguinte da cena: antes disso não aceita foco nem texto
+    if (await until(async () => await open() && await page.locator('.token-card').isVisible(), 8000)) return
   }
   throw new Error(`o painel de ${name} não abriu`)
 }

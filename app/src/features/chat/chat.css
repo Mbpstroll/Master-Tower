@@ -64,11 +64,6 @@
 
 @keyframes pop { from { transform: scale(0.95); opacity: 0.4; } to { transform: none; opacity: 1; } }
 
-/* painel do token: com o chat aberto fica à esquerda dele, em cima da barra de ferramentas; com o chat reduzido, em cima dele */
-@media (min-width: 761px) {
-  .panel.right { max-height: calc(100% - var(--top) - 240px); }
-  .app.chat-open .panel.right { right: 332px; max-height: calc(100% - var(--top) - 92px); }
-}
 @media (max-width: 760px) {
   .panel.chat { left: 12px; right: 12px; width: auto; height: 55%; bottom: 12px; }
 }

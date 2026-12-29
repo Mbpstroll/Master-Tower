@@ -35,7 +35,7 @@ export interface Token extends Pos {
   lib?: string // item da biblioteca do mestre de onde veio (B-62/B-33): "Atualizar na biblioteca" mexe nele
 }
 
-export type PropKind = 'barrel' | 'crate' | 'table' | 'chest'
+export type PropKind = 'barrel' | 'crate' | 'table' | 'chest' | 'pillar' | 'barrels'
 
 // Objeto na mesa: um prop pronto ou um .glb enviado pelo mestre
 export interface TableAsset extends Pos {

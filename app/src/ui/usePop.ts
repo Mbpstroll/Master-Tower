@@ -1,8 +1,8 @@
-// Janelas da barra de cima (menu da mesa, adicionar mesa, música, na mesa): uma por vez.
-// Fecham no ×, no Esc e com um clique fora. A janela e o botão que abre ela ficam dentro de um [data-pop] com o nome dela.
+// Janelas da barra de cima (menu da mesa, adicionar mesa, música, na mesa e as gavetas): uma por vez.
+// Fecham no ×, no Esc e com um clique fora (menos o Novo token, que pode estar meio preenchido). A janela e o botão que abre ela ficam dentro de um [data-pop] com o nome dela.
 import { useCallback, useEffect, useState } from 'react'
 
-export type Pop = 'mesa' | 'nova' | 'som' | 'gente'
+export type Pop = 'mesa' | 'nova' | 'som' | 'gente' | 'lib' | 'novo' | 'mapa' | 'opcoes'
 
 export function usePop() {
   const [pop, set] = useState<Pop | null>(null)
@@ -11,7 +11,14 @@ export function usePop() {
   useEffect(() => {
     if (!pop) return
     const opener = document.activeElement
-    const out = (e: PointerEvent) => { if (!(e.target instanceof Element && e.target.closest(`[data-pop~="${pop}"]`))) set(null) }
+    const box = `[data-pop~="${pop}"]`
+    const out = (e: PointerEvent) => {
+      if (pop === 'novo' || (e.target instanceof Element && e.target.closest(box))) return
+      // sai do campo antes de a janela sumir, senão o que foi digitado nele se perde
+      const at = document.activeElement
+      if (at instanceof HTMLElement && at.closest(box)) at.blur()
+      set(null)
+    }
     // antes das teclas da mesa: este Esc só fecha a janela, sem limpar a seleção nem fechar a ficha
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return

@@ -8,7 +8,7 @@ import { applySession, boardView, defaultSession, MAX_BOARDS, normalizeSession, 
 import { defaultState } from '../src/table/state'
 import { parseSession } from '../src/table/validate'
 import type { Action, SessionState } from '../src/table/types'
-import { check, dragToken, openPair, openToken, OUT, results, savedState, synced, until, addBoard, boardMenu, toggleBoard } from './helpers'
+import { check, dragToken, openPair, openToken, OUT, results, savedState, synced, until, addBoard, boardMenu, toggleBoard, lookHere } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -229,13 +229,13 @@ test('mesas: jogador entre as mesas liberadas (B-36)', async ({ browser }) => {
   // "Olhem pra cá": mesa escondida não leva ninguém; mesa liberada puxa quem está em outra
   await host.locator(`.board-tab[data-board=${m3}]`).click()
   await until(async () => (await current(host)) === m3)
-  await host.locator('.look-here').click()
+  await lookHere(host)
   check('"Olhem pra cá" numa mesa escondida avisa o mestre', await until(async () => (await host.locator('.notice').allInnerTexts()).join().includes('escondida')))
   await player.waitForTimeout(1000) // fixa de propósito: prova que o jogador NÃO sai de onde está
   check('...e não leva o jogador', (await current(player)) === m2)
   await host.locator('.board-tab[data-board=m1]').click()
   await until(async () => (await current(host)) === 'm1')
-  await host.locator('.look-here').click()
+  await lookHere(host)
   check('"Olhem pra cá" traz o jogador da Mesa 2', await until(async () => (await current(player)) === 'm1'))
   await ptabs.nth(1).click()
   await until(async () => (await current(player)) === m2)

@@ -10,6 +10,7 @@ import { useStageInput } from '../../features/tools/useStageInput'
 import TopBar from '../../ui/TopBar'
 import PeopleBar from '../../ui/PeopleBar'
 import { usePop } from '../../ui/usePop'
+import Drawers from '../../ui/Drawers'
 import SoundBar from '../../features/music/SoundBar'
 import { useDrawTools } from '../../features/draw/useDrawTools'
 import { useDice3d } from '../../features/dice/useDice3d'
@@ -52,7 +53,6 @@ import { useBoardFile } from '../../features/boards/useBoardFile'
 import LibraryPanel from '../../features/library/LibraryPanel'
 import { useLibrary } from '../../features/library/useLibrary'
 import { sfx } from '../../features/sfx/player'
-import AddPanel from '../../ui/AddPanel'
 import NewTokenForm from '../../ui/NewTokenForm'
 import TokenInspector from '../../ui/TokenInspector'
 import AssetInspector from '../../ui/AssetInspector'
@@ -83,19 +83,20 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const { state, isHost, peers, code, dispatch } = session
   // seleção: um ou vários itens (caixa de seleção, Shift + clique). É só deste navegador.
   const [picked, setPicked] = useState<Picked[]>([])
-  const [newTok, setNewTok] = useState(false) // formulário de "+ Token" aberto
+  const { pop, toggle: togglePop, close: closePop } = usePop() // janelas e gavetas da barra de cima
+  const newTok = pop === 'novo' // formulário de Novo token aberto
   const [sheetFor, setSheetFor] = useState<string | null>(null) // id do token com a ficha aberta
   const [sheetHover, setSheetHover] = useState(false) // mouse em cima da ficha
   const closeSheet = useCallback(() => { setSheetFor(null); sfx('ui.close') }, [])
   const clearSel = useCallback(() => setPicked([]), [])
-  // clique num item: seleciona só ele; com Shift, soma ou tira da seleção. Fecha o formulário de "+ Token"
+  // clique num item: seleciona só ele; com Shift, soma ou tira da seleção. Fecha o formulário de Novo token
   const pick = useCallback((s: Picked, shift: boolean) => {
-    setNewTok(false)
+    closePop()
     setPicked(cur => {
       if (!shift) return [s]
       return cur.some(c => selKey(c) === selKey(s)) ? cur.filter(c => selKey(c) !== selKey(s)) : [...cur, s]
     })
-  }, [])
+  }, [closePop])
   const pickToken = useCallback((id: string | null) => (id ? pick({ type: 'token', id }, false) : clearSel()), [pick, clearSel])
   const [tip, setTip] = useState<Tip | null>(null)
   const tipT = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -118,7 +119,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   })
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
-  // painel da esquerda recolhível (pedido do Miguel), lembrado no navegador de cada um
+  // painel do celular, recolhível: lembrado no navegador de cada um
   const [leftOpen, setLeftOpenState] = useState(() => store.get('mesa-left-open') !== '0')
   const setLeftOpen = (v: boolean) => { setLeftOpenState(v); store.set('mesa-left-open', v ? '1' : '0') }
   const [wallView, setWallView] = useWallView() // visualização das paredes (B-35)
@@ -191,7 +192,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   // porta no Selecionar (B-55)
   const doors = useDoors({ session, openings: state?.openings ?? NONE_O, selecting, toggleDoor: build.toggleDoor })
   // mouse na mesa: repassa o clique pra ferramenta ativa
-  const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, build, fogTool, pickRef, projRef, setPicked, onDoor: doors.onDoor, onBoxStart: () => setNewTok(false) })
+  const stage = useStageInput({ tool, isHost, tokens, assets, draw, rp, build, fogTool, pickRef, projRef, setPicked, onDoor: doors.onDoor, onBoxStart: closePop })
 
   // mestre: reassenta tudo no chão quando o mapa carrega ou muda de escala
   const onSettle = useCallback((groundY: GroundFn) => {
@@ -269,7 +270,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     c.object.position.set(...pos).multiplyScalar(viewScale(state.map)); c.target.set(0, 0, 0); c.update()
   })
   const lookHere = useStable(() => rp.lookHere())
-  const { pop, toggle: togglePop, close: closePop } = usePop() // janelas da barra de cima
   // na conexão direta copia o link pronto (quem abre já cai na mesa com o código preenchido)
   const copyText = session.direct ? 'Copiar o link da mesa' : 'Copiar o código da mesa'
   const copyLink = useStable(() => {
@@ -304,8 +304,10 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     const src = await upload('Enviando música…', () => uploadAudio(rt, f))
     if (src) musicCtl.send({ op: 'set', src: { kind: 'file', src }, name: f.name.replace(/\.\w+$/, '').slice(0, 80) })
   })
-  // "+ Token" abre o formulário; o token só entra na mesa no "Adicionar"
-  const openNewToken = useStable(() => { setPicked([]); setNewTok(true) })
+  // "Novo token" abre o formulário; o token só entra na mesa no "Adicionar"
+  const [newKind, setNewKind] = useState<TokenInit['kind']>('player')
+  const openNewToken = useStable((kind: TokenInit['kind']) => { setPicked([]); setNewKind(kind); togglePop('novo') })
+  const cancelNewToken = (kind: TokenInit['kind']) => { library.setTab(kind === 'enemy' ? 'enemy' : 'character'); if (narrow) closePop(); else togglePop('lib') }
   const addToken = async (init: TokenInit, image: File | null, joinCombat = false) => {
     let img: string | null = null
     if (image) {
@@ -315,7 +317,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     const id = newId('t')
     dispatch({ type: 'addToken', id, init: { ...init, img } })
     if (joinCombat) dispatch({ type: 'combat', c: { op: 'add', id } }) // token novo no meio do combate (B-16)
-    setNewTok(false)
+    closePop()
     setPicked([{ type: 'token', id }])
   }
   const addAsset = (kind: TableAsset['kind'], name: string, src?: AssetRef) => {
@@ -367,9 +369,16 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     )
   }
 
+  // o que mora nas gavetas (no celular, no painel)
+  const mapPanel = isHost && <MapPanel key={state.map.kind} map={state.map} fog={fog.on} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />
+  const viewPanel = <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
+  const libPanel = isHost && <LibraryPanel tab={library.tab} setTab={library.setTab} mana={mana} busy={busy} characters={library.characters} enemies={library.enemies} onTable={library.onTable} error={library.error}
+    onAddProp={onAddProp} onGlb={onAssetGlb} onNewToken={openNewToken} onPlace={library.place} onRemove={library.remove} />
+  const newForm = isHost && <NewTokenForm mana={mana} combat={!!state.combat} defaults={tokenDefaults(state.tokens.length + 1, newKind)} canUpload={!!rt.assets} busy={busy} onAdd={addToken} onCancel={cancelNewToken} />
+  const leave = <button className="btn wide leave" onClick={session.leave}>Sair da mesa</button>
   const people = { peers, boards: boards.tabs, system: getSystem(state.system).short, rev: session.rev }
   return (
-    <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
+    <div className={`app ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
       {/* mouse na ficha: a cena só redesenha quando algo muda, mais o ritmo baixo do CalmTick (poupa a placa de vídeo) */}
       <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
         data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-floors={floorCells(floors)} data-fog={fog.on ? fogCells(fog) : 'off'} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''} data-calm={calm ? 1 : 0}>
@@ -385,7 +394,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       <TokenLabels tokens={tokens} selKeys={selKeys} labelRefs={labelRefs}
         mana={mana} extraBars={t => (t.kind === 'player' ? tokenBars(state.sheets?.[t.id] ?? blankSheet) : [])} />
 
-      <header className={`top ${pop ? 'popped' : ''}`}>
+      <header className={`top ${pop && !(narrow && newTok) ? 'popped' : ''}`}>
         <TopBar code={code} copyText={copyText} onCopy={copyLink} />
         <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} pop={pop} onPop={togglePop} onClose={closePop} onPick={boards.pick}
           onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
@@ -393,6 +402,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         {/* no celular a música e a lista de pessoas ficam no painel (até a parte do celular da B-07) */}
         {!narrow && <SoundBar open={pop === 'som'} onPop={togglePop} top={musicCtl.top} music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />}
         {!narrow && <PeopleBar open={pop === 'gente'} onPop={togglePop} copyText={copyText} onCopy={copyLink} {...people} />}
+        {!narrow && <Drawers pop={pop} onPop={togglePop} onClose={closePop} panels={{ lib: libPanel, novo: newForm, mapa: mapPanel, opcoes: <>{viewPanel}{leave}</> }} />}
       </header>
 
       {narrow
@@ -409,28 +419,25 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         busy={busy} mapFile={state.map.kind === 'placeholder' ? null : state.map.src.id} tip={tip} saveErr={session.saveErr}
         onReconnect={onReconnect} onCloseErr={session.dropSaveErr} />
 
-      {!leftOpen && (
+      {/* celular: as mesmas coisas num painel só (até a parte do celular da B-07) */}
+      {narrow && !leftOpen && (
         <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
           Painel <span className="chev" aria-hidden>›</span>
         </button>
       )}
-      <aside className="panel left" hidden={!leftOpen}>
+      {narrow && <aside className="panel left" hidden={!leftOpen}>
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
-        {narrow && <PeopleList {...people} />}
-        {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
-        {narrow && <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />}
-        {narrow && <CombatPanel state={state} isHost={isHost} dispatch={dispatch} />}
-        <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
-        {narrow && <SfxPanel />}
-        {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}
-        {isHost && <LibraryPanel mana={mana} characters={library.characters} enemies={library.enemies} onTable={library.onTable} error={library.error} onPlace={library.place} onRemove={library.remove} />}
-        <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
-      </aside>
+        <PeopleList {...people} />
+        {mapPanel}
+        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
+        <CombatPanel state={state} isHost={isHost} dispatch={dispatch} />
+        {viewPanel}
+        <SfxPanel />
+        {libPanel}
+        {leave}
+      </aside>}
+      {narrow && newTok && newForm && <div className="win drawer"><button className="x" onClick={closePop} aria-label="Fechar">×</button>{newForm}</div>}
 
-      {newTok && isHost && state && (
-        <NewTokenForm mana={mana} combat={!!state.combat} defaults={tokenDefaults(state.tokens.length + 1)} canUpload={!!rt.assets} busy={busy}
-          onAdd={addToken} onCancel={() => setNewTok(false)} />
-      )}
       {token && !newTok && (
         <TokenInspector key={`ins-${token.id}`} ref={cardRef} token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
           patchToken={patchTok} mana={mana} extraBars={insBars}

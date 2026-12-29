@@ -20,7 +20,7 @@ function firstRect(key: PrefKey, w: number): Rect {
     const r: unknown = JSON.parse(store.get(key) ?? 'null')
     if (isRect(r)) return r
   } catch { /* valor estragado: abre no lugar padrão */ }
-  // tela larga: ao lado do painel da esquerda; menor: por cima do painel da esquerda, com o meio da mesa e o chat livres
+  // tela larga: ao lado da fila de turnos; menor: por cima dela, com o meio da mesa e o chat livres
   return { x: innerWidth >= 1600 ? 280 : GAP, y: TOP, w, h: Math.min(w > 520 ? 900 : 720, innerHeight - TOP - 92) }
 }
 

@@ -1,8 +1,8 @@
 // Testes das ferramentas da mesa (B-24 a B-31) e da caixa de seleção: barra, Mover, régua, ping, câmera do mestre,
 // desenho, borracha, área de efeito e painel da esquerda. Modo local: mestre e jogador em abas do mesmo navegador.
-import { test } from '@playwright/test'
+import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until, textOf } from './helpers'
+import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until, textOf, camera, lookHere, drawer, openNewToken } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -126,13 +126,13 @@ test('régua, ping e câmera do mestre (B-26, B-27, B-31)', async ({ browser }) 
   check('cada pessoa mede na própria cor', !!hostColor && hostColor !== color, `${color} / ${hostColor}`)
 
   // ---- câmera do mestre ----
-  check('jogador não tem o botão "Olhem pra cá"', (await player.locator('.look-here').count()) === 0)
+  await drawer(player, 'opcoes', async d => check('jogador não tem o botão "Olhem pra cá"', (await d.locator('.view-panel').count()) === 1 && (await d.locator('.look-here').count()) === 0))
   await host.keyboard.press('v')
-  await host.locator('button', { hasText: 'De cima' }).click()
+  await camera(host, 'De cima')
   await steady(host, 'Kira') // a câmera do mestre terminou de ir pra cima
   const hostTag = await tagPos(host, 'Kira'), before = await tagPos(player, 'Kira')
   check('antes, mestre e jogador olham de lugares diferentes', !samePoint(hostTag, before))
-  await host.locator('.look-here').click()
+  await lookHere(host)
   // o aviso aparece quando a câmera do mestre chega e dura 4,5 s: confere primeiro (com a máquina carregada,
   // a câmera pode levar mais que isso pra parar no lugar)
   const warned = await until(async () => (await player.locator('.notice').allInnerTexts()).join(' ').includes('mestre mostrou'), 4000)
@@ -142,7 +142,7 @@ test('régua, ping e câmera do mestre (B-26, B-27, B-31)', async ({ browser }) 
     Math.abs(after[0] - hostTag[0]) <= 6 && Math.abs(after[1] - hostTag[1]) <= 6, `mestre ${hostTag}, jogador ${before} → ${after}`)
   check('o jogador é avisado', warned)
   await player.screenshot({ path: path.join(OUT, 'camera_mestre.png') })
-  await player.locator('button', { hasText: 'Perspectiva' }).click()
+  await camera(player, 'Perspectiva')
   check('depois o jogador mexe a câmera livre', await until(async () => !samePoint(await tagPos(player, 'Kira'), hostTag)))
   await steady(player, 'Kira')
   check('a câmera do jogador não volta sozinha pro mestre', !samePoint(await tagPos(player, 'Kira'), hostTag))
@@ -277,41 +277,63 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   await ctx.close()
 })
 
-test('painel da esquerda recolhível (mestre e jogador)', async ({ browser }) => {
+test('gavetas da barra de cima, e o painel só no celular', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
-  for (const [page, who] of [[host, 'mestre'], [player, 'jogador']] as const) {
-    const panel = page.locator('aside.panel.left'), tab = page.locator('.left-tab'), bar = page.locator('.toolbar')
-    const barX0 = (await bar.boundingBox())!.x
-    check(`${who}: painel aberto no começo, sem aba`, await panel.isVisible() && (await tab.count()) === 0)
-    await page.locator('.left-close').click()
-    check(`${who}: recolher esconde o painel e mostra a aba`, !(await panel.isVisible()) && await tab.isVisible())
-    check(`${who}: a barra de cima mostra quantos estão na mesa`, (await page.locator('.people-open').innerText()).includes('2/10') && (await tab.innerText()).includes('Painel'), await tab.innerText())
-    const barX1 = (await bar.boundingBox())!.x
-    check(`${who}: a barra volta pro meio do espaço livre`, barX1 < barX0 - 100, `${barX0} → ${barX1}`)
-    check(`${who}: a escolha fica guardada no navegador`, (await page.evaluate(() => localStorage.getItem('mesa-left-open'))) === '0')
-    if (who === 'mestre') await page.screenshot({ path: path.join(OUT, 'painel_recolhido.png') })
-    // a mesa continua funcionando com o painel recolhido
-    await page.keyboard.press('r'); await page.keyboard.press('v')
-    check(`${who}: atalhos seguem funcionando`, (await page.locator('.tool-btn.on').getAttribute('data-tool')) === 'select')
-    await tab.click()
-    check(`${who}: a aba abre o painel de novo`, await panel.isVisible() && (await tab.count()) === 0)
-    check(`${who}: a barra volta pro lugar`, Math.abs((await bar.boundingBox())!.x - barX0) < 2)
-  }
-  // recarregar com o painel recolhido: continua recolhido
-  await player.locator('.left-close').click()
-  await player.reload()
-  await player.fill('.field input', 'Ana')
-  await player.click("button:has-text('Entrar')")
-  await player.waitForSelector('.tag', { timeout: 20000 })
-  check('depois de recarregar, continua recolhido', (await player.locator('.left-tab').count()) === 1 && !(await player.locator('aside.panel.left').isVisible()))
-  // celular: a aba aparece e abre o painel
+  const rail = (p: Page) => p.locator('[data-drawer]').evaluateAll(l => l.map(e => e.getAttribute('aria-label')).join())
+  check('mestre tem as três gavetas, jogador só Opções', (await rail(host)) === 'Biblioteca,Mapa,Opções' && (await rail(player)) === 'Opções', `${await rail(host)} / ${await rail(player)}`)
+  check('sem painel na esquerda no computador', (await host.locator('.panel.left, .left-tab').count()) + (await player.locator('.panel.left, .left-tab').count()) === 0)
+  const box = host.locator('.drawer'), title = () => textOf(box.locator('h2'))
+  await drawer(host, 'mapa')
+  await host.locator('[data-drawer=opcoes]').click()
+  check('uma gaveta por vez', (await box.count()) === 1 && (await title()) === 'Opções', await title())
+  // a janela cabe na tela e não sai pela borda
+  const b = (await box.boundingBox())!
+  check('a gaveta fica inteira na tela, na direita', b.x + b.width <= 1280 - 15 && b.y >= 56 && b.y + b.height <= 800, JSON.stringify(b))
+  await host.keyboard.press('Escape')
+  check('Esc fecha', (await box.count()) === 0)
+  await drawer(host, 'lib')
+  await host.mouse.click(200, 700)
+  check('clicar na mesa fecha', (await box.count()) === 0)
+
+  // objetos: os seis, cada um com foto, chegam no jogador
+  await drawer(host, 'lib')
+  const props = box.locator('.lib-props button')
+  check('seis objetos com foto', (await props.count()) === 6 && await until(() => box.locator('.lib-props img').evaluateAll(l => l.every(i => (i as HTMLImageElement).naturalWidth > 0))))
+  await props.filter({ hasText: 'Pilar' }).click(); await props.filter({ hasText: 'Barris' }).click()
+  const kinds = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { assets: { kind: string }[] } } }).__mesaNet.state.assets.slice(-2).map(a => a.kind).join())
+  check('Pilar e Barris entram na mesa dos dois, com a gaveta aberta', await until(async () => (await kinds(host)) === 'pillar,barrels' && (await kinds(player)) === 'pillar,barrels') && (await box.count()) === 1, await kinds(player))
+  await host.screenshot({ path: path.join(OUT, 'gaveta_biblioteca.png') })
+
+  // Novo token: volta pra aba do tipo, o nome acompanha o tipo e o clique fora não perde o que foi digitado
+  await openNewToken(host, 'enemy')
+  const name = host.getByLabel('Nome do token')
+  check('aberto em Inimigos já vem inimigo', (await name.inputValue()) === 'Inimigo 7')
+  await host.locator('.kind-switch button', { hasText: 'Personagem' }).click()
+  check('trocar o tipo troca o nome sugerido', (await name.inputValue()) === 'Personagem 7')
+  await name.fill('Lia')
+  await host.locator('.kind-switch button', { hasText: 'Inimigo' }).click()
+  await host.locator('.msg-input').click()
+  check('clicar fora não fecha o formulário, e o nome digitado fica', (await name.inputValue()) === 'Lia')
+  await host.locator('.nt-actions button', { hasText: 'Cancelar' }).click()
+  check('Cancelar volta pra Inimigos na biblioteca', (await title()) === 'Biblioteca' && (await box.locator('[data-tab=enemy]').getAttribute('aria-pressed')) === 'true')
+  await host.keyboard.press('Escape')
+
+  // mapa: névoa liga daqui
+  await drawer(host, 'mapa', d => d.locator('.map-fog').check())
+  check('Névoa de guerra liga pela gaveta do Mapa', await until(async () => (await player.locator('.stage').getAttribute('data-fog')) !== 'off'))
+  await drawer(host, 'mapa', d => d.locator('.map-fog').uncheck())
+
+  // celular: continua o painel de baixo, recolhível, com a escolha lembrada
   await player.setViewportSize({ width: 390, height: 780 })
-  await until(async () => { const b = await player.locator('.left-tab').boundingBox(); return !!b && b.x >= 0 && b.x + b.width <= 390 })
-  const tb = await player.locator('.left-tab').boundingBox()
-  check('no celular a aba aparece inteira na tela', !!tb && tb.x >= 0 && tb.x + tb.width <= 390, JSON.stringify(tb))
-  await player.screenshot({ path: path.join(OUT, 'painel_recolhido_celular.png') })
-  await player.locator('.left-tab').click()
-  check('no celular a aba abre o painel', await player.locator('aside.panel.left').isVisible())
+  const panel = player.locator('aside.panel.left'), tab = player.locator('.left-tab')
+  check('no celular o painel aparece e as gavetas não', await until(() => panel.isVisible()) && (await player.locator('[data-drawer]').count()) === 0)
+  await player.locator('[aria-label="Fechar chat"]').click()
+  await player.locator('.left-close').click()
+  const tb = await tab.boundingBox()
+  check('recolher mostra a aba inteira na tela', !(await panel.isVisible()) && !!tb && tb.x >= 0 && tb.x + tb.width <= 390, JSON.stringify(tb))
+  check('a escolha fica guardada', (await player.evaluate(() => localStorage.getItem('mesa-left-open'))) === '0')
+  await tab.click()
+  check('a aba abre o painel', await panel.isVisible())
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

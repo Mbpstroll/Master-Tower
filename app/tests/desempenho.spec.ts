@@ -2,7 +2,7 @@
 // Conta os redesenhos de cada parte (globalThis.__mesaRenders), as presenças enviadas (__mesaNet.presenceSent)
 // e o tempo de JavaScript da aba (Performance.getMetrics do Chromium).
 import { test, type Page } from '@playwright/test'
-import { check, openPair, tagPos, until } from './helpers'
+import { check, openPair, tagPos, until, drawer } from './helpers'
 
 type Counts = Record<string, number>
 const zero = (p: Page) => p.evaluate(() => {
@@ -44,6 +44,7 @@ test('desempenho: arrasto não redesenha os painéis', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const hostJs = await jsMs(host)
   await until(async () => (await host.locator('.tag').count()) > 0)
+  await drawer(host, 'mapa'); await drawer(player, 'opcoes') // gaveta aberta também não pode redesenhar
   for (const p of [host, player]) await zero(p)
   const t0 = await hostJs()
   const dragP = await slowDrag(player, 'Aria', 30)

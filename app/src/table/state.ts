@@ -48,8 +48,8 @@ export function defaultState(system: SystemId = DEFAULT_SYSTEM): TableState {
 }
 
 // valores que o formulário de "+ Token" já vem preenchido
-export function tokenDefaults(index: number): TokenInit {
-  return { kind: 'player', name: `Personagem ${index}`, color: COLORS[index % COLORS.length], hpMax: 20, mpMax: 10, img: null }
+export function tokenDefaults(index: number, kind: TokenInit['kind'] = 'player'): TokenInit {
+  return { kind, name: `${kind === 'enemy' ? 'Inimigo' : 'Personagem'} ${index}`, color: COLORS[index % COLORS.length], hpMax: 20, mpMax: 10, img: null }
 }
 
 export function newToken(id: string, init: TokenInit): Token {

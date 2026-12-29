@@ -10,7 +10,7 @@ import { defaultState, normalizeState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { raiseWalls } from '../src/table/walls'
 import type { Action, Floor, TableState, Wall } from '../src/table/types'
-import { check, dragToken, openPair, OUT, projector, results, savedState, steady, synced, tagPos, textOf, until } from './helpers'
+import { check, dragToken, openPair, OUT, projector, results, savedState, steady, synced, tagPos, textOf, until, camera, drawer } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -94,7 +94,7 @@ test('chão: construir relevo entre mestre e jogador (B-54)', async ({ browser }
   await height(0.5)
   await drag(at(0.5, 0.5), at(2.5, 2.5)); await both(9)
   await host.keyboard.press('v')
-  await host.locator('button', { hasText: 'Barril' }).first().click()
+  await drawer(host, 'lib', d => d.getByRole('button', { name: 'Barril' }).click())
   check('objeto novo nasce em cima do chão', await until(async () => { const l = (await state(player)).assets; return l.length === 6 && Math.abs(l[5].y - 0.5) < 1e-3 }), JSON.stringify((await state(host)).assets.at(-1)))
   await host.keyboard.press('Escape')
   await host.keyboard.press('w'); await mode('floor')
@@ -171,7 +171,7 @@ test('chão: construir relevo entre mestre e jogador (B-54)', async ({ browser }
   await host.locator('.wall-view').click()
   check('baixas: todas abaixam', await until(async () => (await low()) === 4), `${await low()}`)
   await host.locator('.wall-view').click()
-  await host.locator('button', { hasText: 'Perspectiva' }).click()
+  await camera(host, 'Perspectiva')
   await host.waitForTimeout(700) // fixa de propósito: câmera e paredes voltam pro lugar antes do próximo arrasto
 
 

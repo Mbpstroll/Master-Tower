@@ -8,7 +8,7 @@ import { placeCard, type Box } from '../ui/placeCard'
 export type CardRef = RefObject<HTMLElement | null>
 
 const TOP = 68, HALF = 55, LABEL = 48, BODY = 70 // barra de cima; meia largura do item; altura da etiqueta e do corpo do token
-const AVOID = '.panel.left, .left-tab, .turns > :not(.queue), .queue button, .panel.chat, .dock > *, .tag'
+const AVOID = '.rail > .win, .sheet, .turns > :not(.queue), .queue button, .panel.chat, .dock > *, .tag'
 const p = new THREE.Vector3()
 
 export default function CardAnchor({ item, cardRef }: { item: Pos; cardRef: CardRef }) {

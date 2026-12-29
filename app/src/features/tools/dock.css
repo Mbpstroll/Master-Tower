@@ -1,7 +1,6 @@
 /* Pé da mesa (só no computador): faixa do que está selecionado, opções da ferramenta e a barra de ferramentas.
-   Fica entre o painel da esquerda e o chat; os cliques nos vãos passam pra mesa */
-.dock { position: absolute; z-index: 3; left: 276px; right: 336px; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
-.app.left-closed .dock { left: 16px; }
+   Fica entre a borda esquerda e o chat; os cliques nos vãos passam pra mesa */
+.dock { position: absolute; z-index: 3; left: 16px; right: 336px; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
 .dock > * { pointer-events: auto; background: var(--panel); box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
 .dock button { flex: none; }
 .dock-bar { height: 60px; padding: 0 8px; border-radius: 30px; display: flex; align-items: center; }
@@ -15,7 +14,7 @@
 .toolbar + .wall-view, .undo-col { position: relative; margin-left: 15px; }
 .toolbar + .wall-view::before, .undo-col::before { content: ''; position: absolute; left: -8px; top: 6px; width: 1px; height: 32px; background: var(--btn-edge); opacity: 0.6; }
 .undo-col { display: flex; }
-/* visualização das paredes: no celular é um botão do painel Visão */
+/* visualização das paredes: no celular é um botão das Opções */
 .wall-view:not([data-view="up"]) { color: var(--gold); }
 .wall-view.btn { display: flex; justify-content: center; align-items: center; gap: 8px; height: auto; margin-top: 6px; }
 
@@ -62,10 +61,8 @@
 .sel-faces { display: flex; padding-left: 8px; }
 .sel-faces .face { width: 36px; height: 36px; margin-left: -8px; border: 2px solid var(--bg); }
 
-/* tela mais estreita: a barra passa por cima do pé do painel da esquerda, que encurta */
+/* tela mais estreita */
 @media (max-width: 1100px) and (min-width: 761px) {
-  .dock { left: 16px; }
-  .panel.left { max-height: calc(100% - var(--top) - 92px); }
   .tool-btn, .dock .wall-view, .undo-btn { width: 40px; }
   .toolbar { gap: 0; }
   .sel-faces { display: none; }

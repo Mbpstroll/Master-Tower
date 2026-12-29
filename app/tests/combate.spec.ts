@@ -2,7 +2,7 @@
 // Modo local: mestre e jogador em abas do mesmo navegador.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, openTurns, OUT, readResult, results, savedState, textOf, until } from './helpers'
+import { check, openPair, openTurns, OUT, readResult, results, savedState, textOf, until, openNewToken } from './helpers'
 import { defaultState } from '../src/table/state'
 import { applyAction } from '../src/table/actions'
 import { canDo } from '../src/table/permissions'
@@ -218,13 +218,13 @@ test('combate: entrar no meio do combate (B-16)', async ({ browser }) => {
   check('jogador põe token de jogador no combate', await until(async () => (await listNames(host)).includes('Kira')))
 
   // token novo criado no meio do combate já entra
-  await host.locator('button', { hasText: '+ Token' }).click()
+  await openNewToken(host)
   check('formulário mostra "Entrar no combate" marcado', await host.locator('.nt-combat input').isChecked())
   await host.locator('.kind-switch button', { hasText: 'Inimigo' }).click()
   await host.locator('.new-token input[type=text], .new-token input:not([type])').first().fill('Lobo')
   await host.locator('.nt-actions .btn.primary').click()
   check('inimigo novo entra direto no combate', await until(async () => (await listNames(player)).includes('Lobo')))
-  await host.locator('button', { hasText: '+ Token' }).click()
+  await openNewToken(host)
   await host.locator('.nt-combat input').uncheck()
   await host.locator('.new-token input[type=text], .new-token input:not([type])').first().fill('Coruja')
   await host.locator('.nt-actions .btn.primary').click()

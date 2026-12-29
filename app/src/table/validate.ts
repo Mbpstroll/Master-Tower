@@ -144,7 +144,7 @@ const TokenSchema = z.object({
   lib: Id.optional(), // biblioteca do mestre (B-62/B-33)
 })
 const TableAssetSchema = z.object({
-  id: Id, kind: z.enum(['barrel', 'crate', 'table', 'chest', 'glb']), name: Str(80), src: Asset.optional(),
+  id: Id, kind: z.enum(['barrel', 'crate', 'table', 'chest', 'pillar', 'barrels', 'glb']), name: Str(80), src: Asset.optional(),
   rot: Num, scale: Num, x: Num, y: Num, z: Num,
 })
 const MapSchema = z.discriminatedUnion('kind', [

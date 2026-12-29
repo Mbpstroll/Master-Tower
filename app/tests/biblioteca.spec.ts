@@ -7,7 +7,7 @@ import { newSheet } from '../src/sheet/create'
 import { getSystem } from '../src/system'
 import { applySession, boardView, defaultSession } from '../src/table/session'
 import { cleanAction } from '../src/table/validate'
-import { check, openPair, OUT, results, savedState, tagPos, until } from './helpers'
+import { check, openPair, OUT, results, savedState, openToken, until, drawer } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -53,12 +53,13 @@ test('biblioteca: regras (sem navegador)', () => {
 
 const lib = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('mesa-library') ?? '[]') as LibraryEntry[])
 const names = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { tokens: { name: string }[] } } }).__mesaNet.state.tokens.map(t => t.name))
-const pick = async (p: Page, name: string) => { const [x, y] = await tagPos(p, name); await p.mouse.click(x + 52, y + 100) }
+const pick = openToken
 
 test('biblioteca: mestre salva e coloca de volta (B-62/B-33)', async ({ browser }) => {
   test.setTimeout(180_000)
   const { ctx, host, player } = await openPair(browser)
   const panel = host.locator('.library')
+  await drawer(host, 'lib')
   check('só o mestre vê a biblioteca', (await panel.count()) === 1 && (await player.locator('.library').count()) === 0)
 
   // ficha mexida pelo jogador, depois o mestre salva a Aria
@@ -67,6 +68,7 @@ test('biblioteca: mestre salva e coloca de volta (B-62/B-33)', async ({ browser 
   await pick(host, 'Aria')
   await host.locator('.lib-save').click()
   check('salvo no navegador do mestre, com a ficha', await until(async () => (await lib(host)).some(e => e.name === 'Aria' && e.sheet?.alignment === 'Leal')))
+  await drawer(host, 'lib'); await host.locator('[data-tab=character]').click()
   check('o botão vira "Atualizar" e a lista marca "Na mesa"', (await host.locator('.lib-save').innerText()) === 'Atualizar'
     && (await panel.locator('li', { hasText: 'Aria' }).locator('.lib-place').isDisabled()))
   await pick(player, 'Thalos')
@@ -76,6 +78,7 @@ test('biblioteca: mestre salva e coloca de volta (B-62/B-33)', async ({ browser 
   await host.locator('.card-more').click()
   await host.locator('button', { hasText: 'Remover token' }).click()
   check('Aria saiu da mesa e continua na biblioteca', await until(async () => !(await names(host)).includes('Aria')) && (await lib(host)).length === 1)
+  await drawer(host, 'lib')
   await panel.locator('li', { hasText: 'Aria' }).locator('.lib-place').click()
   check('Aria volta com a ficha', await until(async () => {
     const s = await savedState(host), t = (s.tokens as { id: string; name: string; lib?: string }[]).find(it => it.name === 'Aria')
@@ -87,18 +90,20 @@ test('biblioteca: mestre salva e coloca de volta (B-62/B-33)', async ({ browser 
   await host.keyboard.press('Escape')
   await pick(host, 'Goblin')
   await host.locator('.lib-save').click()
+  await drawer(host, 'lib')
   await panel.locator('.lib-tabs button', { hasText: 'Inimigos' }).click()
   await until(async () => (await panel.locator('li').count()) === 1)
   for (let i = 0; i < 2; i++) await panel.locator('li', { hasText: 'Goblin' }).locator('.lib-place').click()
   check('inimigo entra numerado: Goblin 1 e Goblin 2', await until(async () => { const n = await names(host); return n.includes('Goblin 1') && n.includes('Goblin 2') }))
   await host.screenshot({ path: path.join(OUT, 'biblioteca_mestre.png') })
-  await host.keyboard.press('Escape')
-  await pick(host, 'Goblin 2')
-  check('a cópia sabe de onde veio', (await host.locator('.lib-save').innerText()) === 'Atualizar')
+  await host.locator('.drawer > .x').click()
+  // quem acabou de entrar já fica com o cartão aberto
+  check('a cópia sabe de onde veio', (await host.locator('.token-card input.name').inputValue()) === 'Goblin 2' && (await host.locator('.lib-save').innerText()) === 'Atualizar')
   await host.locator('.lib-save').click()
   check('atualizar pela cópia não cria item nem muda o nome', await until(async () => { const l = await lib(host); return l.length === 2 && l.filter(e => e.kind === 'enemy').map(e => e.name).join() === 'Goblin' }))
 
   // apagar da biblioteca
+  await drawer(host, 'lib')
   await panel.locator('li', { hasText: 'Goblin' }).locator('.lib-remove').click()
   await panel.locator('.lib-remove-yes').click()
   check('apagar tira da biblioteca e não mexe na mesa', await until(async () => (await lib(host)).length === 1) && (await names(host)).includes('Goblin 1'))
