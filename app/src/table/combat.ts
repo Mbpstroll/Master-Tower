@@ -1,7 +1,7 @@
 // Turnos e iniciativa (B-16). Regras do Miguel (claude/sistema-rpg.md):
 // - o combate só AVISA de quem é a vez, nunca trava a ação de ninguém;
 // - cada um rola a iniciativa e a lista se ordena pelo total; o mestre pode arrastar pra ajustar;
-// - passa a vez: o mestre, ou qualquer jogador quando a vez é de um token de jogador (não existe dono de token).
+// - só o mestre passa a vez (28/12; antes o jogador também passava a de token de jogador).
 // Tudo aqui é puro e determinístico: o jogador aplica a mesma ação que o mestre aplicou.
 import { getSystem } from '../system'
 import { newSheet } from '../sheet/create'

@@ -475,8 +475,8 @@ test('combate na conexão direta (B-16)', async ({ browser }) => {
   check('direta: mesmo valor nas duas telas', await until(async () => (await textOf(row(player, 'Kira').locator('.init-val'))) === String(kira)), `${kira}`)
   await row(host, 'Kira').locator('.iname').click() // mestre passa a vez direto pra Kira
   check('direta: vez da Kira no jogador', await until(async () => (await textOf(banner(player))) === 'Vez de Kira. Rodada 1'))
-  await player.locator('.turns-pass .combat-next').click()
-  check('direta: jogador termina o turno e o mestre vê a vez mudar', await until(async () => !(await textOf(banner(host))).includes('Kira')), await textOf(banner(host)))
+  await host.locator('.combat-next').click()
+  check('direta: mestre passa e o jogador vê a vez mudar', await until(async () => !(await textOf(banner(player))).includes('Kira')), await textOf(banner(player)))
   await host.locator('.combat-end').click()
   check('direta: encerrar chega no jogador', await until(async () => (await banner(player).count()) === 0))
   const errors = [...H.errors, ...P.errors]

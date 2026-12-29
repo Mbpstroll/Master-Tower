@@ -109,11 +109,10 @@ const MusicOpSchema = z.discriminatedUnion('op', [
 // by e at do jogador são descartados: o mestre preenche
 const MusicActionSchema = z.object({ type: z.literal('music'), m: MusicOpSchema })
 
-// ---- combate (B-16): o jogador só pede a DES da ficha (Call of Cthulhu) e passa a vez ----
+// ---- combate (B-16): o jogador só pede a DES da ficha (Call of Cthulhu) e põe token de jogador ----
 const CombatPlayerSchema = z.object({ type: z.literal('combat'), c: z.discriminatedUnion('op', [
   z.object({ op: z.literal('fixed'), id: Id }),
   z.object({ op: z.literal('add'), id: Id }),
-  z.object({ op: z.literal('next'), cur: z.string().max(64) }),
 ]) })
 
 export const PlayerActionSchema = z.discriminatedUnion('type', [MoveTokenSchema, PatchTokenSchema, RollSchema, SheetSchema,

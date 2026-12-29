@@ -39,7 +39,6 @@ function CombatPanel({ state, isHost, dispatch, onClose }: Props) {
   }
 
   const byId = new Map(state.tokens.map(t => [t.id, t]))
-  const cur = c.turn ? byId.get(c.turn) : null
   // tokens que dá pra pôr no combate (B-16, entrar depois): mestre qualquer um; jogador só token de jogador (invocação)
   const outside = state.tokens.filter(t => !c.list.some(e => e.id === t.id) && (isHost || t.kind === 'player'))
 
@@ -106,14 +105,12 @@ function CombatPanel({ state, isHost, dispatch, onClose }: Props) {
       {adding && outside.length > 0 && (
         <div className="combat-add-list">{outside.map(t => <button key={t.id} onClick={() => send({ op: 'add', id: t.id })}>{t.name}</button>)}</div>
       )}
-      {isHost ? (
+      {isHost && (
         <div className="combat-actions">
           <button className="btn primary combat-next" disabled={!c.list.length} onClick={() => send({ op: 'next', cur: c.turn ?? '' })}>{c.turn ? 'Próximo' : 'Começar'}</button>
           {c.turn && <button className="btn combat-prev" disabled={c.round <= 1 && c.list[0]?.id === c.turn} onClick={() => send({ op: 'prev', cur: c.turn ?? '' })}>Voltar</button>}
           <button className="btn ghost combat-end" onClick={() => send({ op: 'end' })}>Encerrar</button>
         </div>
-      ) : cur?.kind === 'player' && (
-        <div className="combat-actions"><button className="btn primary combat-next" onClick={() => send({ op: 'next', cur: cur.id })}>Terminar turno</button></div>
       )}
     </section>
   )

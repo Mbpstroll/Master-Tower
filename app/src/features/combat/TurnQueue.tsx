@@ -30,7 +30,6 @@ function Turns({ state, c, isHost, dispatch, onPick }: Omit<Props, 'many'> & { c
   const queue = useRef<HTMLOListElement>(null)
   useEffect(() => { queue.current?.querySelector('.now')?.scrollIntoView({ block: 'nearest' }) }, [c.turn, open])
   const send = (op: CombatOp) => dispatch({ type: 'combat', c: op })
-  const cur = state.tokens.find(t => t.id === c.turn)
   return (
     <div className="turns">
       <span className="turn-status" role="status">{turnText(state)}. Rodada {c.round}</span>
@@ -39,7 +38,7 @@ function Turns({ state, c, isHost, dispatch, onPick }: Omit<Props, 'many'> & { c
           {c.turn ? <>Rodada <b>{c.round}</b></> : 'Iniciativa'}
           <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5" /></svg>
         </button>
-        {c.turn && !cur && <span className="turns-gm">Vez do mestre</span>}{/* inimigo coberto pela névoa: não diz qual */}
+        {c.turn && !state.tokens.some(t => t.id === c.turn) && <span className="turns-gm">Vez do mestre</span>}{/* inimigo coberto pela névoa: não diz qual */}
         <ol className="queue" ref={queue}>
           {c.list.map(e => {
             const t = state.tokens.find(it => it.id === e.id)
@@ -55,10 +54,10 @@ function Turns({ state, c, isHost, dispatch, onPick }: Omit<Props, 'many'> & { c
             )
           })}
         </ol>
-        {(isHost || cur?.kind === 'player') && (
+        {isHost && (
           <div className="turns-pass">
-            <button className="btn primary combat-next" disabled={!c.list.length} onClick={() => send({ op: 'next', cur: c.turn ?? '' })}>{!isHost ? 'Terminar turno' : c.turn ? 'Próximo' : 'Começar'}</button>
-            {isHost && c.turn && <button className="combat-prev" disabled={c.round <= 1 && c.list[0]?.id === c.turn} onClick={() => send({ op: 'prev', cur: c.turn ?? '' })} aria-label="Voltar a vez" title="Voltar a vez">
+            <button className="btn primary combat-next" disabled={!c.list.length} onClick={() => send({ op: 'next', cur: c.turn ?? '' })}>{c.turn ? 'Próximo' : 'Começar'}</button>
+            {c.turn && <button className="combat-prev" disabled={c.round <= 1 && c.list[0]?.id === c.turn} onClick={() => send({ op: 'prev', cur: c.turn ?? '' })} aria-label="Voltar a vez" title="Voltar a vez">
               <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h8.5a4.5 4.5 0 0 1 0 9H8" /></svg>
             </button>}
           </div>

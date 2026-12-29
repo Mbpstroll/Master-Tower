@@ -56,12 +56,10 @@ test('combate: regras (sem navegador)', () => {
   check('mestre antigo (sem combate) vira combate vazio', parseState(noCombat)?.combat === null)
 
   // permissões e pedidos de jogador
-  const enemyTurn = applyAction(s, cb({ op: 'goto', id: 't5' }))
   const playerTurn = applyAction(s, cb({ op: 'goto', id: 't2' }))
-  check('jogador passa a vez de token de jogador', canDo('jogador', cb({ op: 'next', cur: 't2' }), playerTurn))
-  check('jogador não passa a vez de inimigo', !canDo('jogador', cb({ op: 'next', cur: 't5' }), enemyTurn))
+  check('só o mestre passa a vez, até a de token de jogador', !canDo('jogador', cb({ op: 'next', cur: 't2' }), playerTurn) && canDo('mestre', cb({ op: 'next', cur: 't2' }), playerTurn))
   check('jogador não começa, ordena, digita nem encerra',
-    (['start', 'order', 'set', 'end', 'goto', 'prev'] as const).every(op => cleanAction({ type: 'combat', c: { op, ids: ['t1'], id: 't2', value: 5, cur: 't2' } }) === null))
+    (['start', 'order', 'set', 'end', 'goto', 'prev', 'next'] as const).every(op => cleanAction({ type: 'combat', c: { op, ids: ['t1'], id: 't2', value: 5, cur: 't2' } }) === null))
   check('jogador não rola iniciativa de inimigo', !canDo('jogador', { type: 'roll', rid: 'x', dice: [20], bonus: 0, init: 't5' }, s))
   check('jogador rola iniciativa de token de jogador no combate', canDo('jogador', { type: 'roll', rid: 'x', dice: [20], bonus: 0, init: 't2' }, s))
   check('jogador não rola iniciativa de quem não está no combate', !canDo('jogador', { type: 'roll', rid: 'x', dice: [20], bonus: 0, init: 't4' }, s))
@@ -127,29 +125,28 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   check('faixa: vez do Chefe Goblin, rodada 1', /Vez de Chefe Goblin/.test(await banner(player).innerText()) && /Rodada 1/.test(await banner(player).innerText()))
   const tid = await host.evaluate(() => document.querySelector('.stage')?.getAttribute('data-turn'))
   check('token da vez marcado na mesa', tid === 't6' && (await player.locator('.stage').getAttribute('data-turn')) === 't6')
-  check('na vez de inimigo o jogador não tem "Terminar turno"', (await player.locator('.combat-next').count()) === 0)
+  check('o jogador não tem botão de passar a vez', (await player.locator('.combat-next').count()) === 0)
   check('pro jogador a lista fecha e fica a fila, com o da vez em destaque', (await panel(player).count()) === 0 && (await textOf(player.locator('.queue .now .turn-name'))) === 'Chefe Goblin' && (await player.locator('.queue li').count()) === 6)
   check('clicar no retrato seleciona o token, sem passar a vez', await (async () => { await player.locator('.queue li[data-id="t1"] button').click(); return await until(async () => (await player.locator('.tag.sel', { hasText: 'Aria' }).count()) === 1) && /Chefe Goblin/.test(await banner(host).innerText()) })())
   await player.locator('.panel.right [aria-label="Fechar"]').click()
   await player.screenshot({ path: path.join(OUT, 'combate_vez_inimigo_jogador.png') })
 
-  // pedido forjado do jogador na vez de inimigo: ignorado
-  type Net = { __mesaNet: { emit: (t: string, d: unknown) => void } }
-  await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('turn', { c: { op: 'next', cur: 't6' } }))
-  await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('turn', { c: { op: 'end' } }))
-  await player.waitForTimeout(800) // fixa de propósito: prova que a vez NÃO mudou
-  check('jogador não passa a vez de inimigo nem encerra (pedido forjado ignorado)', /Chefe Goblin/.test(await banner(host).innerText()))
-
-  // mestre passa pela fila: vez do Thalos (jogador) → jogador termina o turno pela fila
+  // mestre passa pela fila: vez do Thalos (jogador). Pedido forjado do jogador: ignorado, mesmo na vez de token de jogador
   await host.locator('.combat .x').click()
   await host.locator('.turns-pass .combat-next').click()
   await until(async () => /Vez de Thalos/.test(await banner(player).innerText()))
-  check('na vez de token de jogador, o jogador vê "Terminar turno"', (await player.locator('.turns-pass .combat-next').innerText()) === 'Terminar turno')
+  check('na vez de token de jogador ele também não passa', (await player.locator('.combat-next').count()) === 0)
   await player.screenshot({ path: path.join(OUT, 'combate_vez_jogador.png') })
-  await player.locator('.turns-pass .combat-next').click()
+  type Net = { __mesaNet: { emit: (t: string, d: unknown) => void } }
+  await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('turn', { c: { op: 'next', cur: 't2' } }))
+  await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('turn', { c: { op: 'end' } }))
+  await player.waitForTimeout(800) // fixa de propósito: prova que a vez NÃO mudou
+  check('jogador não passa a vez nem encerra (pedido forjado ignorado)', /Vez de Thalos/.test(await banner(host).innerText()))
+
+  await host.locator('.turns-pass .combat-next').click()
   await openTurns(host); await openTurns(player)
   const third = (await listNames(host))[2]
-  check('jogador passa a vez', await until(async () => (await banner(host).innerText()).includes(`Vez de ${third}`)), await banner(host).innerText())
+  check('mestre passa a vez', await until(async () => (await banner(host).innerText()).includes(`Vez de ${third}`)), await banner(host).innerText())
 
   // rodada sobe no fim da lista
   // cada clique espera a vez mudar (o pedido leva de quem era a vez; clique em cima de clique é ignorado de propósito)

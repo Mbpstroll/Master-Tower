@@ -9,8 +9,7 @@
 // Chão (B-54) e névoa (B-30): só o mestre. Com a névoa, o jogador não mexe no que não vê.
 // Música (B-04): qualquer um toca, pausa, pula, troca, liga a repetição e tira, inclusive a dos outros;
 // arquivo de áudio só o mestre coloca (o jogador só por link do YouTube).
-// Combate (B-16): o mestre monta, ordena e encerra; o jogador rola a iniciativa de token de jogador e passa a vez
-// quando ela é de um token de jogador.
+// Combate (B-16): o mestre monta, ordena, passa a vez e encerra; o jogador rola a iniciativa e põe token de jogador.
 // Mesas (B-36): o jogador só age em mesa liberada; criar, renomear, liberar, esconder e apagar mesa é do mestre;
 // o jogador leva token de jogador de uma mesa liberada pra outra.
 import { tokenShown } from './fog'
@@ -52,11 +51,6 @@ export function canDo(role: Role, action: Action, state: TableState | null): boo
       const t = state?.tokens.find(it => it.id === c.id)
       // add: jogador põe token de jogador (invocação); inimigo só o mestre
       return !!t && !isEnemy(t) && (c.op === 'add' || cb.list.some(e => e.id === t.id))
-    }
-    // passar a vez: só quando a vez é de um token de jogador (não existe dono de token)
-    if (c.op === 'next') {
-      const t = cb.turn ? state?.tokens.find(it => it.id === cb.turn) : null
-      return !!t && !isEnemy(t)
     }
     return false
   }

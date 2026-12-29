@@ -151,7 +151,7 @@ export type CombatOp =
   | { op: 'set'; id: string; value: number | null } // só mestre (valor digitado)
   | { op: 'fixed'; id: string } // valor direto da ficha, sem rolar (Call of Cthulhu: DES)
   | { op: 'order'; ids: string[] } // só mestre (arrastou)
-  | { op: 'next'; cur: string } // mestre, ou jogador na vez de um token de jogador
+  | { op: 'next'; cur: string } // só o mestre
   | { op: 'prev'; cur: string } // só mestre
   | { op: 'goto'; id: string } // só mestre
 export interface CombatAction { type: 'combat'; c: CombatOp }
