@@ -194,7 +194,7 @@ test('D&D: aba Ficha entre mestre e jogador', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser, { system: 'D&D 5e' })
   check('sem mana nas etiquetas', (await host.locator('.tag .bar.mp').count()) === 0 && (await host.locator('.tag .bar.hp').count()) === 6)
   await openSheet(player, 'Aria')
-  check('sem mana no painel do token', (await player.locator('.panel.right [aria-label="Mana atual"]').count()) === 0)
+  check('sem mana no painel do token', (await player.locator('.token-card [aria-label="Mana atual"]').count()) === 0)
   check('quatro abas', (await player.locator('.sheet-tab').allInnerTexts()).join() === 'Ficha,Magias,Inventário,História')
   const total = (pg: typeof host, id: string) => pg.locator(`.dnd-row[data-id="${id}"] .dnd-roll`).innerText()
 
@@ -228,10 +228,10 @@ test('D&D: aba Ficha entre mestre e jogador', async ({ browser }) => {
   // ---- vida temporária na ficha, no token e no painel ----
   await typeInto(player, '.sheet [aria-label="Vida temporária"]', '6')
   check('vida temporária aparece no token pros dois', await until(async () => (await tagText(host, 'Aria')).join().includes('+6') && (await tagText(player, 'Aria')).join().includes('+6')), (await tagText(host, 'Aria')).join())
-  await host.locator('.panel.right [aria-label="Vida temporária atual"]').fill('2')
+  await host.locator('.token-card [aria-label="Vida temporária atual"]').fill('2')
   check('gastar pelo painel do token chega na ficha', await until(async () => (await player.locator('.sheet [aria-label="Vida temporária"]').inputValue()) === '2' && (await player.locator('.dnd-hp[data-name="Vida temporária"] small').innerText()) === 'de 6'))
   await typeInto(player, '.sheet [aria-label="Vida temporária"]', '0')
-  check('zerou: some do token e do painel', await until(async () => !(await tagText(host, 'Aria')).join().includes('+') && (await host.locator('.panel.right [aria-label="Vida temporária atual"]').count()) === 0))
+  check('zerou: some do token e do painel', await until(async () => !(await tagText(host, 'Aria')).join().includes('+') && (await host.locator('.token-card [aria-label="Vida temporária atual"]').count()) === 0))
   await player.click('button:has-text("Adicionar barra")')
   check('jogador ainda cria barra própria', await until(async () => (await host.locator('.dnd-life .extra-bar').count()) === 1))
 

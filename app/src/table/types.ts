@@ -223,7 +223,7 @@ export type Action = (
   | { type: 'addToken'; id: string; init: TokenInit; sheet?: Sheet } // sheet: ficha inteira, vinda da biblioteca (só o mestre)
   | { type: 'moveAsset'; id: string; pos: Pos }
   | { type: 'patchAsset'; id: string; patch: AssetPatch }
-  | { type: 'addAsset'; id: string; kind: TableAsset['kind']; name: string; src?: AssetRef }
+  | { type: 'addAsset'; id: string; kind: TableAsset['kind']; name: string; src?: AssetRef; like?: Pick<TableAsset, 'x' | 'y' | 'z' | 'rot' | 'scale'> } // like: cópia de outro
   | { type: 'remove'; kind: 'token' | 'asset'; id: string }
   | RollRequest
   | ResolvedRoll

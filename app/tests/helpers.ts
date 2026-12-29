@@ -74,19 +74,21 @@ export async function synced(host: Page, player: Page, ms?: number): Promise<boo
 
 type Point = [number, number]
 
+// ponto de referência do token: 52 pra direita e 100 pra baixo dele dá na base (a etiqueta muda de largura com o mouse em cima)
 export async function tagPos(page: Page, name: string): Promise<Point> {
   const b = await page.locator('.tag', { hasText: name }).first().boundingBox()
   if (!b) throw new Error(`etiqueta ${name} não encontrada`)
-  return [Math.round(b.x), Math.round(b.y)]
+  return [Math.round(b.x + b.width / 2 - 52), Math.round(b.y + b.height - 66)]
 }
 
+// nome e números da etiqueta: [nome, extras com valor..., vida, mana]
 export async function tagText(page: Page, name: string): Promise<string[]> {
-  return (await page.locator('.tag', { hasText: name }).first().innerText()).split('\n')
+  return page.locator('.tag', { hasText: name }).first().evaluate(el => [el.querySelector('.tag-name > span')!.textContent!, ...[...el.querySelectorAll<HTMLElement>('.bar')].map(b => b.dataset.n!)])
 }
 
 // texto da barra de vida na etiqueta do token (as barras extras da ficha vêm antes dela)
 export async function hpText(page: Page, name: string): Promise<string> {
-  return page.locator('.tag', { hasText: name }).first().locator('.bar.hp').innerText()
+  return (await page.locator('.tag', { hasText: name }).first().locator('.bar.hp').getAttribute('data-n')) ?? ''
 }
 
 export const samePoint = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1]
@@ -224,8 +226,10 @@ export async function savedSheet(page: Page, tokenId: string): Promise<SavedShee
 // clica no token até o painel dele abrir. Logo depois de entrar ou trocar de mesa a etiqueta aparece antes de a cena 3D
 // aceitar clique, e em máquina lenta o primeiro clique se perde (B-52)
 export async function openToken(page: Page, name: string) {
-  const open = async () => (await page.locator('.panel.right input.name').evaluateAll(l => l.map(e => (e as HTMLInputElement).value))).includes(name)
+  const open = async () => (await page.locator('.token-card input.name').evaluateAll(l => l.map(e => (e as HTMLInputElement).value))).includes(name)
   for (let i = 0; i < 4; i++) {
+    // o cartão de outro token pode estar em cima deste
+    if (await page.locator('.token-card').count()) await page.locator('.token-card .x').click()
     await steady(page, name)
     const [x, y] = await tagPos(page, name)
     await page.mouse.click(x + 52, y + 100)

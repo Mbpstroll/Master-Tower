@@ -3,7 +3,7 @@
   :root { --top: 60px; }
   .left { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 38%; }
   .notices { top: 106px; left: 8px; right: 8px; } /* embaixo do código, das mesas e da aba do painel */
-  .app:has(> .panel.right):not(:has(> .sheet)) .notices { top: 4px; } /* painel do token aberto: não cobre os botões dele */
+  .app:has(> .panel.right, > .token-card):not(:has(> .sheet)) .notices { top: 4px; } /* painel do token aberto: não cobre os botões dele */
   .app:has(> .sheet) .notices { bottom: 14px; }
   .notice { min-height: 52px; border-radius: 26px; }
   .notice button { min-width: 44px; min-height: 44px; }

@@ -1,4 +1,4 @@
-// Anel pulsante embaixo do item selecionado (e, maior e azul, embaixo do token da vez no combate, B-16)
+// Anel pulsante embaixo do item selecionado (e, maior e roxo, embaixo do token da vez no combate, B-16)
 import { useRef } from 'react'
 import type * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'

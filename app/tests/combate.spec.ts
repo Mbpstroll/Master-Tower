@@ -128,13 +128,14 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   check('o jogador não tem botão de passar a vez', (await player.locator('.combat-next').count()) === 0)
   check('pro jogador a lista fecha e fica a fila, com o da vez em destaque', (await panel(player).count()) === 0 && (await textOf(player.locator('.queue .now .turn-name'))) === 'Chefe Goblin' && (await player.locator('.queue li').count()) === 6)
   check('clicar no retrato seleciona o token, sem passar a vez', await (async () => { await player.locator('.queue li[data-id="t1"] button').click(); return await until(async () => (await player.locator('.tag.sel', { hasText: 'Aria' }).count()) === 1) && /Chefe Goblin/.test(await banner(host).innerText()) })())
-  await player.locator('.panel.right [aria-label="Fechar"]').click()
+  await player.locator('.token-card [aria-label="Fechar"]').click()
   await player.screenshot({ path: path.join(OUT, 'combate_vez_inimigo_jogador.png') })
 
   // mestre passa pela fila: vez do Thalos (jogador). Pedido forjado do jogador: ignorado, mesmo na vez de token de jogador
   await host.locator('.combat .x').click()
   await host.locator('.turns-pass .combat-next').click()
   await until(async () => /Vez de Thalos/.test(await banner(player).innerText()))
+  check('passar a vez pela fila abre o cartão de quem entrou, só pro mestre', await until(async () => (await host.locator('.token-card input.name').inputValue().catch(() => '')) === 'Thalos') && (await player.locator('.token-card').count()) === 0)
   check('na vez de token de jogador ele também não passa', (await player.locator('.combat-next').count()) === 0)
   await player.screenshot({ path: path.join(OUT, 'combate_vez_jogador.png') })
   type Net = { __mesaNet: { emit: (t: string, d: unknown) => void } }

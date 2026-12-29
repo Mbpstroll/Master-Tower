@@ -48,9 +48,9 @@ app/
     features/            uma pasta por funcionalidade, com o hook, o painel e o CSS dela juntos. Funcionalidade nova
                          ganha pasta própria aqui; as regras puras dela continuam em table/ (o applyAction precisa de todas)
       library/           biblioteca do mestre (B-62/B-33): seção "Biblioteca" (LibraryPanel) e useLibrary (salvar pelo
-                         painel do token, colocar na mesa). Regras em src/library/
+                         cartão do token, colocar na mesa). Regras em src/library/
       boards/            várias mesas (B-36): abas no alto à direita (BoardTabs) e useBoards (vira ação e troca a mesa onde
-                         estou; "Trocar de mesa" do painel do token). As regras ficam em table/session.ts. Exportar e
+                         estou; "Mudar de mesa" do cartão do token). As regras ficam em table/session.ts. Exportar e
                          importar mesa em arquivo (B-37): useBoardFile, table/boardFile.ts (o que entra) e assets/boardPack.ts (o .mesa)
       tools/             barra de ferramentas (Toolbar, tools.tsx: ferramenta nova entra aqui), ToolDock (o pé da mesa: SelectionBar com o
                          que está selecionado, opções da ferramenta ativa e a barra; CSS em dock.css), opções do desenho e da área (ToolOptions), useStageInput (mouse na mesa, repassa o clique pra ferramenta ativa) e useCellRect
@@ -109,7 +109,7 @@ app/
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
     assets/              de onde vêm os arquivos (.glb, imagens, texturas, áudio): src.ts (do id até o endereço que a
                          tela abre, e quanto já chegou), fileStore.ts (guarda no navegador, conexão direta) e claudeSource.ts (envio)
-    ui/                  painéis e componentes da interface (a barra de cima é montada no Table com TopBar, BoardTabs, SoundBar e PeopleBar; as janelas dela abrem pelo usePop, uma por vez, e o CSS fica no styles/topbar.css, com a janela clara `.win`; Notice é a faixa única de avisos, e a ordem deles fica no notice.ts), storage.ts (preferências do navegador:
+    ui/                  painéis e componentes da interface (a barra de cima é montada no Table com TopBar, BoardTabs, SoundBar e PeopleBar; as janelas dela abrem pelo usePop, uma por vez, e o CSS fica no styles/topbar.css, com a janela clara `.win`; TokenInspector e AssetInspector são os cartões do item selecionado: scene/CardAnchor prende o cartão ao lado do item e placeCard.ts escolhe o lugar, desviando dos painéis e dos outros tokens; Notice é a faixa única de avisos, e a ordem deles fica no notice.ts), storage.ts (preferências do navegador:
                          todas as chaves mesa-* na lista PREFS) e useStable (função que não muda, pros painéis com memo)
       sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
                          fields/ (campos reaproveitáveis: texto, número, lista arrastável, liga/desliga, tirar)

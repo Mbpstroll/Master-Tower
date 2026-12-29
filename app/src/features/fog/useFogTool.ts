@@ -40,7 +40,7 @@ export function useFogTool({ tool, fog, dispatch, pick, say }: Opts) {
     cells.hover(s)
   }
   const view = useMemo((): FloorGhost | null => (tool === 'fog' && rect
-    ? { rect: rect.r, h: 0, color: mode === 'open' ? '#f2c14e' : '#5b6b9a', label: rect.drag ? rectText(rect.r) : '' } : null), [tool, rect, mode])
+    ? { rect: rect.r, h: 0, color: mode === 'open' ? '#bfc0d1' : '#5b6b9a', label: rect.drag ? rectText(rect.r) : '' } : null), [tool, rect, mode])
   // props do painel FogOptions
   const setOn = useCallback((on: boolean) => dispatch({ type: 'fogOn', on }), [dispatch])
   const onReset = useCallback(() => dispatch({ type: 'fogReset' }), [dispatch])

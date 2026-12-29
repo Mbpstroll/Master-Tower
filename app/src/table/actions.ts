@@ -56,7 +56,7 @@ export function applyAction(s: TableState, a: Action): TableState {
       return assets === s.assets ? s : { ...s, assets }
     }
     case 'addAsset':
-      return { ...s, assets: [...s.assets, newAsset(a.id, a.kind, a.name, a.src)] }
+      return { ...s, assets: [...s.assets, { ...newAsset(a.id, a.kind, a.name, a.src), ...a.like }] }
     case 'remove': {
       if (a.kind === 'asset') return { ...s, assets: s.assets.filter(it => it.id !== a.id) }
       // a ficha sai junto com o token

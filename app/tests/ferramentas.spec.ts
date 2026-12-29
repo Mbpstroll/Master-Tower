@@ -17,7 +17,7 @@ test('barra de ferramentas: Selecionar e Mover (B-24, B-25)', async ({ browser }
   check('começa em Selecionar', (await on(player)) === 'select' && (await on(host)) === 'select')
 
   // painel aberto + tecla H: vai pra Mover e o painel fecha
-  const panel = player.locator('.panel.right')
+  const panel = player.locator('.token-card')
   let [x, y] = await tagPos(player, 'Kira')
   await player.mouse.click(x + 52, y + 100)
   check('em Selecionar o clique abre o painel', await until(async () => (await panel.count()) === 1))
@@ -339,7 +339,7 @@ test('caixa de seleção e mover em grupo', async ({ browser }) => {
   await player.mouse.move(other[0], other[1]); await player.mouse.up()
   check('caixa seleciona os 3 tokens dentro dela', await until(async () => (await count(player)) === 3), String(await count(player)))
   check('etiquetas dos 3 ficam marcadas', (await player.locator('.tag.sel').count()) === 3)
-  check('com vários selecionados o painel não abre', (await player.locator('.panel.right').count()) === 0)
+  check('com vários selecionados o painel não abre', (await player.locator('.token-card').count()) === 0)
   check('mestre não vê a seleção do jogador', (await count(host)) === 0)
   await player.screenshot({ path: path.join(OUT, 'caixa_selecao.png') })
 
@@ -394,7 +394,7 @@ test('caixa de seleção e mover em grupo', async ({ browser }) => {
   const combat = async () => ((await savedState(host)).combat as { list: { id: string }[] } | null)?.list.length ?? 0
   const pickTwo = async (a: string, b: string) => {
     await host.mouse.click(...(await base(host, a)) as [number, number])
-    await host.locator('.panel.right').waitFor()
+    await host.locator('.token-card').waitFor()
     await host.keyboard.down('Shift'); await host.mouse.click(...(await base(host, b)) as [number, number]); await host.keyboard.up('Shift')
     await until(async () => (await count(host)) === 2)
   }

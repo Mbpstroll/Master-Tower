@@ -15,18 +15,11 @@ interface Props {
   onCur: (v: number) => void
   onMax?: (v: number) => void // sem isso, o máximo é só texto (vida temporária)
   disabled?: boolean
-  readOnly?: boolean // só pra olhar: número em texto, sem botões (inimigo visto pelo jogador)
 }
 
-export default function Stat({ label, kind, color, cur, max, curMax = MAX, onCur, onMax, disabled, readOnly }: Props) {
+export default function Stat({ label, kind, color, cur, max, curMax = MAX, onCur, onMax, disabled }: Props) {
   const pct = Math.max(0, Math.min(100, (cur / Math.max(1, max)) * 100))
   const fill = { width: `${pct}%`, ...(color ? { background: color } : {}) }
-  if (readOnly) return (
-    <div className="stat">
-      <div className="stat-head"><span>{label}</span><span className="stat-value">{cur} / {max}</span></div>
-      <div className={`meter ${kind}`}><i style={fill} /></div>
-    </div>
-  )
   return (
     <div className="stat" data-name={label}>
       <div className="stat-head">

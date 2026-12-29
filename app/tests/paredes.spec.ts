@@ -229,7 +229,7 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   await host.keyboard.press('h'); await host.mouse.up(); await host.keyboard.press('w')
   await host.waitForTimeout(400) // fixa de propósito: prova que NADA entrou
   check('Esc ou trocar de ferramenta no meio desiste', (await cells(host)) === 24, `${await cells(host)}`)
-  check('construir não mexeu nos tokens nem abriu painel', (await host.locator('.panel.right').count()) === 0)
+  check('construir não mexeu nos tokens nem abriu painel', (await host.locator('.token-card').count()) === 0)
 
   // ---- cor e altura, inclusive por cima de parede pronta ----
   await host.locator('.build-opts .sw').nth(3).click()
@@ -264,7 +264,7 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   await host.keyboard.press('v')
   const [tx, ty] = await tagPos(host, 'Kira')
   await host.mouse.click(tx + 52, ty + 100)
-  check('no Selecionar os tokens funcionam como antes', await until(async () => (await host.locator('.panel.right').count()) === 1))
+  check('no Selecionar os tokens funcionam como antes', await until(async () => (await host.locator('.token-card').count()) === 1))
   await host.keyboard.press('Escape')
 
   // ---- salva e volta ----

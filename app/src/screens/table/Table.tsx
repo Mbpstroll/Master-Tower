@@ -96,10 +96,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       return cur.some(c => selKey(c) === selKey(s)) ? cur.filter(c => selKey(c) !== selKey(s)) : [...cur, s]
     })
   }, [])
-  const pickToken = useCallback((id: string) => pick({ type: 'token', id }, false), [pick])
+  const pickToken = useCallback((id: string | null) => (id ? pick({ type: 'token', id }, false) : clearSel()), [pick, clearSel])
   const [tip, setTip] = useState<Tip | null>(null)
   const tipT = useRef<ReturnType<typeof setTimeout>>(undefined)
   const say = useCallback<Say>((text, info = false) => { setTip({ text, info }); clearTimeout(tipT.current); tipT.current = setTimeout(() => setTip(null), 4500) }, [])
+  const cardRef = useRef<HTMLElement>(null) // cartão do item selecionado
   const controlsRef: ControlsRef = useRef(null)
   // régua (B-26), ping (B-27) e "Olhem pra cá" (B-31)
   const rp = useRulerPing(session, peers, controlsRef, say)
@@ -322,6 +323,12 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     dispatch({ type: 'addAsset', id, kind, name, src })
     setPicked([{ type: 'asset', id }])
   }
+  // cópia ao lado, com o mesmo giro e tamanho; o arquivo do .glb é o mesmo
+  const copyAsset = (a: TableAsset) => {
+    const id = newId('a')
+    dispatch({ type: 'addAsset', id, kind: a.kind, name: a.name, src: a.src, like: { x: a.x + 1, y: a.y, z: a.z, rot: a.rot, scale: a.scale } })
+    setPicked([{ type: 'asset', id }])
+  }
   const onAddProp = useStable((k: PropKind, n: string) => addAsset(k, n))
   const onAssetGlb = useStable(async (f: File) => {
     if (!glbOk(f)) return
@@ -369,7 +376,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       <Canvas frameloop={calm ? 'demand' : 'always'} shadows gl={{ stencil: true }} dpr={[1, 2]} camera={{ position: [0, 11, 19], fov: 45 }}
         onPointerMissed={e => { if (selecting && (e as PointerEvent).pointerType !== 'mouse') clearSel() }}>
         {calm && <CalmTick />}
-        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef: doors.shakeRef, lockTip: doors.lockTip, onUnlock: doors.onUnlock, groundRef, build: build.view }}
+        <Scene {...{ map: state.map, tokens, assets, selKeys, onPick: pick, snap, showGrid, controlsRef, onError, labelRefs, cardRef, onPreview, onDrop, projRef, pickRef, rulers: rp.rulers, pings: rp.pings, strokes: draw.strokeViews, areas: draw.areaViews, turnId: state.combat?.turn ?? null, fog, fogView: fogTool.view, isHost, settleKey, floors, walls: shownWalls, openings: state.openings, wallView, wallPickRef, shakeRef: doors.shakeRef, lockTip: doors.lockTip, onUnlock: doors.onUnlock, groundRef, build: build.view }}
           onSettle={isHost ? onSettle : null} canDragAssets={isHost} interactive={selecting} camLeft={tool === 'move'} />
       </Canvas>
       {stage.box && <div className="marquee" style={{ left: Math.min(stage.box.x0, stage.box.x1), top: Math.min(stage.box.y0, stage.box.y1), width: Math.abs(stage.box.x1 - stage.box.x0), height: Math.abs(stage.box.y1 - stage.box.y0) }} />}
@@ -425,13 +432,13 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onAdd={addToken} onCancel={() => setNewTok(false)} />
       )}
       {token && !newTok && (
-        <TokenInspector key={`ins-${token.id}`} token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
+        <TokenInspector key={`ins-${token.id}`} ref={cardRef} token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
           patchToken={patchTok} mana={mana} extraBars={insBars}
           patchBar={patchBar} onPortrait={onPortrait} onOpenSheet={openSheet} onRemove={removeSelS} onClose={clearSel}
           boards={boards.targetsFor(token)} onToBoard={toBoard} libLabel={library.saveLabel(token)} onSaveLib={saveLib} />
       )}
       {asset && isHost && (
-        <AssetInspector asset={asset} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}
+        <AssetInspector key={asset.id} ref={cardRef} asset={asset} onCopy={() => copyAsset(asset)} patch={p => dispatch({ type: 'patchAsset', id: asset.id, patch: p })}
           onRemove={removeSel} onClose={clearSel} />
       )}
 

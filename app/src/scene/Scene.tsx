@@ -7,6 +7,7 @@ import { useThree } from '@react-three/fiber'
 import MapView from './maps/MapView'
 import Asset from './Asset'
 import Token from './Token'
+import CardAnchor, { type CardRef } from './CardAnchor'
 import Labels, { type LabelRefs } from './Labels'
 import { groundAt, type MapRef } from './ground'
 import { AreaMesh, Ping, Ruler, StrokeLine, type PingView, type RulerView } from './Fx'
@@ -67,6 +68,7 @@ interface Props {
   controlsRef: ControlsRef
   onError: (e: unknown) => void
   labelRefs: LabelRefs
+  cardRef: CardRef // cartão do item selecionado (só abre com um)
   onSettle: ((groundY: GroundFn) => void) | null
   canDragAssets: boolean
   onPreview: (items: Moving[]) => void // arrasto em andamento ([] = nada sendo arrastado)
@@ -93,7 +95,7 @@ interface Props {
   pings: PingView[]
   strokes: StrokeView[] // desenhos salvos e ao vivo (B-28)
   areas: AreaView[] // áreas salvas e sendo puxadas (B-29)
-  turnId: string | null // token da vez no combate (B-16): ganha o anel azul
+  turnId: string | null // token da vez no combate (B-16): ganha o anel roxo
 }
 
 // botões do mouse da câmera.
@@ -110,7 +112,7 @@ function gridAt(m: THREE.Mesh | null, mid: { x: number; z: number }) {
   m.geometry.translate(mid.x, mid.z, 0) // o y do plano vira o z da mesa dentro da Grid
 }
 
-export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, fog, fogView, isHost, settleKey, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
+export default function Scene({ map, tokens, assets, selKeys, onPick, snap, showGrid, controlsRef, onError, labelRefs, cardRef, onSettle, canDragAssets, onPreview, onDrop, interactive, camLeft, projRef, pickRef, rulers, pings, strokes, areas, turnId, groundRef, fog, fogView, isHost, settleKey, floors, walls, openings, wallView, wallPickRef, shakeRef, lockTip, onUnlock, build }: Props) {
   rendered('Scene')
   const mapRef = useRef<THREE.Group>(null) // o mapa e os blocos de chão: tudo em que se pisa
   const baseRef = useRef<THREE.Group>(null) // só o mapa
@@ -183,6 +185,8 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
   // tamanho da área (B-63): a grade cobre o mapa; câmera, neblina, luz e sombra acompanham os mapas grandes
   const cells = mapCells(map), mid = mapCenter(cells), k = viewScale(map)
   const common = { mapRef, snap, setDragging, interactive }
+  const one = selKeys.size === 1 ? [...selKeys][0] : ''
+  const picked = one && (one[0] === 't' ? tokens : assets).find(i => `${one[0]}:${i.id}` === one)
   return (
     <>
       <color attach="background" args={['#1e202c']} />
@@ -218,6 +222,7 @@ export default function Scene({ map, tokens, assets, selKeys, onPick, snap, show
       {fogView && <FloorPreview g={fogView} />}
       {fog.on && <FogCover fog={fog} tokens={tokens} isHost={isHost} />}
       <Labels tokens={tokens} labelRefs={labelRefs} />
+      {picked && <CardAnchor key={one} item={picked} cardRef={cardRef} />}
       {areas.map(a => <AreaMesh key={a.key} a={a} />)}
       {strokes.map(s => <StrokeLine key={s.key} s={s} />)}
       {rulers.map(r => <Ruler key={r.key} r={r} />)}

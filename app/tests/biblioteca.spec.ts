@@ -67,12 +67,13 @@ test('biblioteca: mestre salva e coloca de volta (B-62/B-33)', async ({ browser 
   await pick(host, 'Aria')
   await host.locator('.lib-save').click()
   check('salvo no navegador do mestre, com a ficha', await until(async () => (await lib(host)).some(e => e.name === 'Aria' && e.sheet?.alignment === 'Leal')))
-  check('o botão vira "Atualizar" e a lista marca "Na mesa"', (await host.locator('.lib-save').innerText()) === 'Atualizar na biblioteca'
+  check('o botão vira "Atualizar" e a lista marca "Na mesa"', (await host.locator('.lib-save').innerText()) === 'Atualizar'
     && (await panel.locator('li', { hasText: 'Aria' }).locator('.lib-place').isDisabled()))
   await pick(player, 'Thalos')
   check('o jogador não tem o botão de salvar', (await player.locator('.lib-save').count()) === 0)
 
   // tira da mesa e coloca de volta
+  await host.locator('.card-more').click()
   await host.locator('button', { hasText: 'Remover token' }).click()
   check('Aria saiu da mesa e continua na biblioteca', await until(async () => !(await names(host)).includes('Aria')) && (await lib(host)).length === 1)
   await panel.locator('li', { hasText: 'Aria' }).locator('.lib-place').click()
@@ -93,7 +94,7 @@ test('biblioteca: mestre salva e coloca de volta (B-62/B-33)', async ({ browser 
   await host.screenshot({ path: path.join(OUT, 'biblioteca_mestre.png') })
   await host.keyboard.press('Escape')
   await pick(host, 'Goblin 2')
-  check('a cópia sabe de onde veio', (await host.locator('.lib-save').innerText()) === 'Atualizar na biblioteca')
+  check('a cópia sabe de onde veio', (await host.locator('.lib-save').innerText()) === 'Atualizar')
   await host.locator('.lib-save').click()
   check('atualizar pela cópia não cria item nem muda o nome', await until(async () => { const l = await lib(host); return l.length === 2 && l.filter(e => e.kind === 'enemy').map(e => e.name).join() === 'Goblin' }))
 

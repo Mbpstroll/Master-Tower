@@ -152,7 +152,8 @@ test('mesas: abas do mestre (B-36)', async ({ browser }) => {
   await host.locator('.board-tab[data-board=m1]').click()
   check('clicar na aba volta pra Mesa 1', await until(async () => (await current(host)) === 'm1' && (await here(host)).includes('Aria')))
   await openToken(host, 'Aria')
-  await host.locator(`.to-board button[data-board=${m2}]`).click()
+  await host.locator('.card-move').click()
+  await host.locator(`.token-card button[data-board=${m2}]`).click()
   check('Trocar de mesa: o token sai da Mesa 1', await until(async () => !(await here(host)).includes('Aria')))
   check('...e chega na Caverna', (await sess(host)).boards[1].tokens.some(t => t.name === 'Aria'))
   await synced(host, player)
@@ -191,7 +192,7 @@ test('mesas: abas do mestre (B-36)', async ({ browser }) => {
   await host.locator('.board-tab.on').click()
   check('abrir uma janela fecha a outra', (await host.locator('.board-menu').count()) === 1 && !(await host.locator('.copy-link').isVisible()))
   await host.keyboard.press('Escape')
-  check('Esc fecha só a janela: o token continua selecionado', (await host.locator('.board-menu').count()) === 0 && (await host.locator('.panel.right').count()) === 1)
+  check('Esc fecha só a janela: o token continua selecionado', (await host.locator('.board-menu').count()) === 0 && (await host.locator('.token-card').count()) === 1)
   await host.locator('.people-open').click()
   await host.mouse.click(700, 700)
   check('clicar na mesa fecha a janela', !(await host.locator('.copy-link').isVisible()))
@@ -220,8 +221,9 @@ test('mesas: jogador entre as mesas liberadas (B-36)', async ({ browser }) => {
 
   // Trocar de mesa pelo painel do personagem: o jogador vai junto
   await openToken(player, 'Aria')
-  check('o painel do personagem mostra só a mesa liberada', (await player.locator('.to-board button').count()) === 1)
-  await player.locator(`.to-board button[data-board=${m2}]`).click()
+  await player.locator('.card-move').click()
+  check('o cartão do personagem mostra só a mesa liberada', (await player.locator('.token-card [data-board]').count()) === 1)
+  await player.locator(`.token-card [data-board=${m2}]`).click()
   check('o jogador vai pra Mesa 2 junto com a Aria', await until(async () => (await current(player)) === m2 && (await here(player)).includes('Aria')))
   check('...e a Aria sai da Mesa 1 do mestre', await until(async () => !(await here(host)).includes('Aria')))
   // "Olhem pra cá": mesa escondida não leva ninguém; mesa liberada puxa quem está em outra

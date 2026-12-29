@@ -29,7 +29,7 @@ export default function GlbObject({ src, fit, onReady, onError }: Props) {
   useEffect(() => { if (obj) onReady?.() }, [obj, onReady])
   useEffect(() => { if (error) onError?.(error) }, [error, onError])
   if (!obj) return fit < 4 ? (
-    <mesh position={[0, 0.4, 0]}><boxGeometry args={[0.6, 0.8, 0.6]} /><meshBasicMaterial color={error ? '#d0473f' : '#f2c14e'} wireframe /></mesh>
+    <mesh position={[0, 0.4, 0]}><boxGeometry args={[0.6, 0.8, 0.6]} /><meshBasicMaterial color={error ? '#d0473f' : '#bfc0d1'} wireframe /></mesh>
   ) : null
   return <primitive object={obj} />
 }

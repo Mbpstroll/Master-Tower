@@ -1,24 +1,23 @@
-/* etiquetas sobre os tokens */
-.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.labels .tag { position: absolute; top: 0; left: 0; margin-top: -8px; will-change: transform; }
-.tag.sel { border-color: var(--gold); }
-.tag { width: 104px; padding: 4px 6px 5px; background: rgba(20, 21, 30, 0.88); border: 1px solid rgba(191, 192, 209, 0.25); border-radius: 9px; user-select: none; }
-.tag-name { font: 700 14px/1.1 'Alegreya Sans', sans-serif; text-align: center; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tag .bar { position: relative; height: 12px; border-radius: 3px; background: rgba(0, 0, 0, 0.55); overflow: hidden; }
-.tag .bar + .bar { margin-top: 3px; }
-.tag .bar i { position: absolute; inset: 0 auto 0 0; }
+/* etiquetas sobre os tokens: cápsula com o nome e barras finas; os números só com o mouse em cima (scene/Labels põe o .hover) */
+.labels { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.tag { position: absolute; top: 0; left: 0; margin-top: -4px; display: flex; flex-direction: column; align-items: center; gap: 3px; user-select: none; will-change: transform; }
+.tag.hover { z-index: 200000 !important; }
+.tag-name { height: 22px; padding: 0 9px; border-radius: 11px; display: flex; align-items: center; gap: 5px; font-weight: 700; white-space: nowrap; background: var(--panel); }
+.tag-name > span:first-of-type { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.tag.sel .tag-name { color: #1e202c; background: var(--light); }
+.tag-enemy-icon { flex: none; color: #f0918a; }
+.tag.sel .tag-enemy-icon { color: #a02c25; }
+.tag-nums { display: none; gap: 7px; }
+@media (hover: hover) { .tag.hover .tag-nums { display: inline-flex; } }
+.tag-nums .hp { color: #e0645c; }
+.tag-nums .mp { color: #5f9be0; }
+.tag.sel .tag-nums .hp { color: #a02c25; }
+.tag.sel .tag-nums .mp { color: #1f569b; }
+.tag .bar { width: 50px; height: 8px; border: 1px solid #14151e; border-radius: 4px; background: #14151e; overflow: hidden; }
+.tag .bar i { display: block; height: 100%; border-radius: 3px; }
+.tag .extra { height: 5px; } /* barras extras da ficha (cor vem da ficha) */
 .tag .hp i { background: var(--hp-fill); }
+.tag .bar.mp { height: 6px; margin-top: -1px; }
 .tag .mp i { background: var(--mp-fill); }
-.tag .extra { height: 10px; } /* barras extras da ficha (cor vem da ficha) */
-.tag .extra span { font-size: 9px; line-height: 10px; }
-.tag .bar span { position: relative; display: block; text-align: center; font: 700 10px/12px 'Alegreya Sans', sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
 .tag.down { opacity: 0.55; }
 .tag.down .tag-name { text-decoration: line-through; }
-
-.labels { z-index: 1; }
-
-/* inimigo (B-01): borda vermelha + ícone acima */
-.tag.enemy { border: 2px solid var(--hp); padding: 3px 5px 4px; }
-.tag.enemy.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--hp); }
-.tag-enemy-icon { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--hp); color: #fff; border: 2px solid #14151e; }
-.tag.enemy .tag-name { margin-top: 5px; }

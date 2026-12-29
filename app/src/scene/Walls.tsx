@@ -200,13 +200,13 @@ export function BuildPreview({ b, walls }: { b: BuildView; walls: Wall[] }) {
       {b.hover && (
         <mesh position={[b.hover.x, b.hover.y + 0.06, b.hover.z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={10} raycast={noRay}>
           <circleGeometry args={[0.16, 20]} />
-          <meshBasicMaterial color="#f2c14e" transparent depthTest={false} toneMapped={false} />
+          <meshBasicMaterial color="#bfc0d1" transparent depthTest={false} toneMapped={false} />
         </mesh>
       )}
       {toRuns(b.ghost).map(r => <Bar key={r.key} r={r} color={r.w.color} opacity={0.7} />)}
       {toRuns(b.erase).map(r => <Bar key={r.key} r={r} color="#ff4d3d" opacity={0.55} grow={0.04} />)}
       {b.erasePieces.map(o => <group key={wallKey(o)}>{tint(o, '#ff4d3d')}</group>)}
-      {b.piece && tint(b.piece.o, b.piece.ok ? '#f2c14e' : '#ff4d3d')}
+      {b.piece && tint(b.piece.o, b.piece.ok ? '#bfc0d1' : '#ff4d3d')}
       {last && b.label && (
         <Html position={[last.x + (last.d === 'x' ? last.len / 2 : 0), last.y + last.h + 0.3, last.z + (last.d === 'z' ? last.len / 2 : 0)]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="ruler-label wall-label">{b.label}</div>

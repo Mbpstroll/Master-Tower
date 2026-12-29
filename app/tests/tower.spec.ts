@@ -199,7 +199,7 @@ test('Tower Uno: aba Ficha entre mestre e jogador, e celular', async ({ browser 
   await typeInto(player, '.sheet [aria-label="Vida atual"]', '9')
   check('mestre vê título, números, proteção e vida', await until(async () => (await val(host, 'Título ou descrição curta')).startsWith('O prodígio') && (await val(host, 'Força')) === '4'
     && (await val(host, 'Proteção atual')) === '8' && (await val(host, 'Proteção máximo')) === '20' && (await val(host, 'Vida atual')) === '9'))
-  check('proteção e vida chegam na etiqueta do token', await until(async () => (await host.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Proteção"]').innerText()) === '8/20'))
+  check('proteção e vida chegam na etiqueta do token', await until(async () => (await host.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Proteção"]').getAttribute('data-n').catch(() => '')) === '8/20'))
 
   await player.click('[aria-label="Rolar teste de Força"]')
   await host.waitForSelector('.panel.chat li.entry')

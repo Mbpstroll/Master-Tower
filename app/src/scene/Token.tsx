@@ -43,7 +43,7 @@ export default function Token({ t, selected, turn, ...dragProps }: Props) {
         </mesh>
       </Billboard>
       {selected && <SelectRing />}
-      {turn && <SelectRing r={0.7} color="#78dcff" />}
+      {turn && <SelectRing r={0.7} color="#a08fe0" />}
     </Draggable>
   )
 }

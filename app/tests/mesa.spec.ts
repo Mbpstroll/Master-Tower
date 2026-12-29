@@ -5,6 +5,7 @@
 import { test } from '@playwright/test'
 import path from 'node:path'
 import { PENDING_MS, settle } from '../src/screens/table/useLivePositions'
+import { placeCard } from '../src/ui/placeCard'
 import { noticeFor } from '../src/ui/notice'
 import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, openToken, until } from './helpers'
 
@@ -50,7 +51,7 @@ test('mesa básica (mestre + jogador)', async ({ browser }) => {
 
   const [x, y] = await tagPos(player, 'Kira')
   await player.mouse.click(x + 52, y + 100)
-  await player.locator('.panel.right [aria-label="Vida atual"]').fill('20') // sem botões -5/+5 desde 04/12: digita o número
+  await player.locator('.token-card [aria-label="Vida atual"]').fill('20') // sem botões -5/+5 desde 04/12: digita o número
   check('vida editada pelo jogador chega no mestre', await until(async () => (await hpText(host, 'Kira')) === '20/26'))
 
   await host.click('text=+ Token')
@@ -81,22 +82,22 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   // painel do mestre não tem mais troca de tipo (o tipo só se escolhe ao criar)
   let [x, y] = await tagPos(host, 'Kira')
   await host.mouse.click(x + 52, y + 100)
-  await host.locator('.panel.right').waitFor()
-  check('painel do token do mestre sem troca de tipo', (await host.locator('.panel.right').count()) === 1 && (await host.locator('.panel.right .kind-switch').count()) === 0)
-  await host.locator('.panel.right [aria-label="Fechar"]').click()
+  await host.locator('.token-card').waitFor()
+  check('painel do token do mestre sem troca de tipo', (await host.locator('.token-card').count()) === 1 && (await host.locator('.token-card .kind-switch').count()) === 0)
+  await host.locator('.token-card [aria-label="Fechar"]').click()
 
   // jogador abre o Goblin (inimigo): tudo só pra leitura
   await player.locator('[aria-label="Reduzir o chat"]').click()
   await until(async () => (await player.locator('.panel.chat.small').count()) === 1)
   ;[x, y] = await tagPos(player, 'Goblin')
   await player.mouse.click(x + 52, y + 100)
-  const ins = player.locator('.panel.right')
+  const ins = player.locator('.token-card')
   await ins.locator('.stat-value').first().waitFor()
   const values = await ins.locator('.stat-value').allInnerTexts()
   check('jogador vê o inimigo só pra leitura (sem botões nem texto explicativo)',
-    (await ins.locator('.steps').count()) === 0 && (await ins.locator('.stat-num input').count()) === 0 &&
-    values.join(' | ') === '7 / 12 | 0 / 4' && !(await ins.innerText()).includes('só o mestre') &&
-    (await ins.locator('.kind-switch').count()) === 0 && (await ins.locator('.swatches').count()) === 0,
+    (await ins.locator('.steps').count()) === 0 && (await ins.locator('input').count()) === 0 &&
+    values.join(' | ') === '7 de 12 | 0 de 4' && !(await ins.innerText()).includes('só o mestre') &&
+    (await ins.locator('.kind-switch').count()) === 0 && (await ins.locator('.card-more').count()) === 0,
     values.join(' | '))
   await ins.locator('[aria-label="Fechar"]').click()
 
@@ -112,7 +113,7 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   ;[x, y] = await tagPos(player, 'Thalos')
   await player.mouse.click(x + 52, y + 100)
   await until(async () => (await ins.locator('input.name').inputValue().catch(() => '')) === 'Thalos')
-  check('token de jogador continua editável pro jogador', (await ins.locator('input:disabled').count()) === 0 && (await ins.locator('.swatches').count()) === 1)
+  check('token de jogador continua editável pro jogador', (await ins.locator('input:disabled').count()) === 0 && (await ins.locator('input[aria-label="Vida atual"]').count()) === 1 && (await ins.locator('.card-more').count()) === 1)
   await player.screenshot({ path: path.join(OUT, 'tipos_jogador.png') })
   await host.screenshot({ path: path.join(OUT, 'tipos_mestre.png') })
 
@@ -164,7 +165,7 @@ test('novo token pelo formulário', async ({ browser }) => {
 
 test('clique abre o painel, arrasto não; tokens não se empilham', async ({ browser }) => {
   const { ctx, host, player, code, errors } = await openPair(browser)
-  const panel = player.locator('.panel.right')
+  const panel = player.locator('.token-card')
   const aria0 = (await savedTokens(host)).find(t => t.id === 't1')!
   await dragToken(player, 'Aria')
   // o painel abriria ao soltar; quando o movimento já chegou no mestre, já teria dado tempo
@@ -230,6 +231,51 @@ test('faixa de avisos: um por vez, na ordem certa (B-07, sem navegador)', () => 
   n = { ...n, busy: null, got: null }
   check('mensagem rápida na frente do erro ao salvar', text() === 'Oi' && noticeFor({ ...n, tip: null })?.action === 'close')
   check('mapa em 0% ainda aparece, e nada pra dizer não mostra nada', noticeFor({ ...n, got: 0 })?.part === 0 && noticeFor({ ...n, tip: null, saveErr: null }) === null)
+})
+
+test('cartão do token: onde ele abre (B-07, sem navegador)', () => {
+  const size = { w: 268, h: 340 }, screen = { w: 1280, h: 800 }, item = (x: number, y: number) => ({ x, y, w: 110, h: 130 })
+  const chat = { x: 960, y: 304, w: 304, h: 480 }, panel = { x: 16, y: 68, w: 248, h: 670 }
+  const hits = (a: { x: number; y: number }, b: typeof chat) => a.x < b.x + b.w && a.x + size.w > b.x && a.y < b.y + b.h && a.y + size.h > b.y
+  const free = placeCard(item(500, 300), size, screen, 68, [])
+  check('tela livre: à direita e centralizado no token', free.x === 622 && free.y === 195, JSON.stringify(free))
+  const left = placeCard(item(780, 420), size, screen, 68, [panel, chat])
+  check('com o chat à direita vai pra esquerda', left.x === 500 && !hits(left, chat), JSON.stringify(left))
+  for (const [x, y] of [[-40, 80], [1200, 60], [1200, 760], [300, 760], [640, 60]]) {
+    const c = placeCard(item(x, y), size, screen, 68, [panel, chat])
+    check(`token em ${x},${y}: cartão inteiro na tela`, c.x >= 16 && c.x + size.w <= 1264 && c.y >= 68 && c.y + size.h <= 784, JSON.stringify(c))
+  }
+  const near = placeCard(item(505, 300), size, screen, 68, [], 'left-mid')
+  check('não troca de lado à toa', near.spot === 'left-mid')
+})
+
+test('etiqueta com números no hover e cartão do objeto (B-07)', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
+  const nums = host.locator('.tag', { hasText: 'Bram' }).locator('.tag-nums')
+  check('números escondidos sem o mouse', await nums.isHidden())
+  const [x, y] = await tagPos(host, 'Bram')
+  await host.mouse.move(x + 52, y + 85)
+  check('mouse no token mostra vida e mana, só dele', await until(() => nums.isVisible()) && (await host.locator('.tag.hover').count()) === 1, await nums.textContent() ?? '')
+  await host.mouse.move(600, 200)
+  check('tirar o mouse esconde', await until(() => nums.isHidden()))
+
+  type Obj = { id: string; name: string; x: number; z: number; rot: number; scale: number }
+  const objs = async () => (await savedState(host)).assets as Obj[]
+  const n0 = (await objs()).length
+  await host.getByRole('button', { name: 'Baú' }).click()
+  const card = host.locator('.object-card')
+  await card.locator('input[type=range]').first().fill('90')
+  await card.locator('input[type=range]').last().fill('1.5')
+  await until(async () => (await objs()).at(-1)?.scale === 1.5)
+  await card.locator('.asset-copy').click()
+  await until(async () => (await objs()).length === n0 + 2)
+  const [a, b] = (await objs()).slice(-2)
+  check('Duplicar põe a cópia ao lado, com o mesmo giro e tamanho', b.id !== a.id && b.name === a.name && b.x === a.x + 1 && b.z === a.z && b.scale === 1.5 && Math.abs(b.rot - Math.PI / 2) < 1e-6 && b.rot === a.rot, JSON.stringify([a, b]))
+  check('o jogador recebe a cópia', await until(async () => (await player.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { assets: { id: string }[] } } }).__mesaNet.state.assets.map(o => o.id))).includes(b.id)))
+  await host.locator('.undo-btn.undo').click()
+  check('desfazer tira só a cópia', await until(async () => (await objs()).length === n0 + 1) && (await objs()).at(-1)?.id === a.id)
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
 })
 
 test('espera do movimento (B-43, sem navegador)', () => {
@@ -350,7 +396,7 @@ test('painel do token: jogador digita rápido e nada se perde (B-68)', async ({ 
   const { ctx, host, player, errors } = await openPair(browser)
   const token = async (id: string) => (await savedTokens(host)).find(t => t.id === id)!
   const kira = (await savedTokens(host)).find(t => t.name === 'Kira')!.id
-  const ins = player.locator('.panel.right')
+  const ins = player.locator('.token-card')
   // tecla em cima de tecla dentro da página: a resposta do mestre nunca chega no meio
   const type = (sel: string, text: string) => player.evaluate(([sel, text]) => {
     const el = document.querySelector<HTMLInputElement>(sel)!
@@ -360,18 +406,18 @@ test('painel do token: jogador digita rápido e nada se perde (B-68)', async ({ 
   }, [sel, text])
 
   await openToken(player, 'Kira')
-  await type('.panel.right input.name', ' da Lua')
+  await type('.token-card input.name', ' da Lua')
   check('nome: aparece inteiro na hora', (await ins.locator('input.name').inputValue()) === 'Kira da Lua', await ins.locator('input.name').inputValue())
   check('nome: chega inteiro no mestre', await until(async () => (await token(kira)).name === 'Kira da Lua'), (await token(kira)).name)
 
   for (const [label, key, text, want] of [['Vida atual', 'hp', '17', 17], ['Mana atual', 'mp', '13', 13]] as const) {
     await ins.locator(`[aria-label="${label}"]`).fill('')
-    await type(`.panel.right [aria-label="${label}"]`, text)
+    await type(`.token-card [aria-label="${label}"]`, text)
     check(`${label}: chega certo no mestre`, await until(async () => (await token(kira))[key] === want), String((await token(kira))[key]))
   }
 
   // troca de token no meio da digitação: o texto fica no token de onde saiu
-  await type('.panel.right input.name', ' Nova')
+  await type('.token-card input.name', ' Nova')
   const [x, y] = await tagPos(player, 'Aria')
   await player.mouse.click(x + 52, y + 100)
   check('outro token: o painel mostra o nome dele', await until(async () => (await ins.locator('input.name').inputValue()) === 'Aria'))

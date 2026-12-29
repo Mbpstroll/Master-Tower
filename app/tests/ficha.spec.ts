@@ -187,13 +187,12 @@ test('ficha básica entre mestre e jogador', async ({ browser }) => {
   await player.keyboard.press('Escape')
   check('Esc fecha a ficha', (await player.locator('.sheet').count()) === 0)
   await player.keyboard.press('Escape') // fecha o painel do token (ele fica por cima do Goblin)
-  await until(async () => (await player.locator('.panel.right').count()) === 0)
+  await until(async () => (await player.locator('.token-card').count()) === 0)
   check('inimigo não tem botão de ficha', await (async () => {
-    const goblin = await player.locator('.tag', { hasText: 'Goblin' }).first().boundingBox()
-    if (!goblin) return false
-    await player.mouse.click(goblin.x + 52, goblin.y + 100)
+    const [gx, gy] = await tagPos(player, 'Goblin')
+    await player.mouse.click(gx + 52, gy + 100)
     // o painel abre junto com o resto dele: se o botão de ficha existisse, já estaria ali
-    return await until(async () => (await player.locator('.panel.right').count()) === 1) && (await player.locator('.open-sheet').count()) === 0
+    return await until(async () => (await player.locator('.token-card').count()) === 1) && (await player.locator('.open-sheet').count()) === 0
   })())
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
@@ -246,7 +245,7 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   await typeInto(player, '.extra-bar:nth-last-child(3) [aria-label="Nome da barra"]', 'Fôlego')
   const kiraTag = (pg: typeof host) => pg.locator('.tag', { hasText: 'Kira' }).locator('.bar.extra[data-name="Fôlego"]')
   check('barra nova aparece no token pro jogador e pro mestre', await until(async () => (await kiraTag(player).count()) === 1 && (await kiraTag(host).count()) === 1))
-  check('barra do token usa a cor e o valor da ficha', (await kiraTag(host).innerText()) === '10/10')
+  check('barra do token usa a cor e o valor da ficha', (await kiraTag(host).getAttribute('data-n')) === '10/10')
   const tagOrder = await host.locator('.tag', { hasText: 'Kira' }).locator('.bar').evaluateAll(els => els.map(e => e.classList.contains('extra') ? e.getAttribute('data-name') : e.classList.contains('hp') ? 'vida' : 'mana').join(','))
   check('no token, barras extras ficam acima da vida', tagOrder === 'Sanidade,Fôlego,vida,mana', tagOrder)
   const sheetOrder = await player.locator('.sheet-bars .stat').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
@@ -254,12 +253,12 @@ test('ficha: cards de combate, inventário em blocos e barra extra no token', as
   check('sem botões de somar/subtrair nas barras da ficha', (await player.locator('.sheet .steps').count()) === 0)
   await player.keyboard.press('Escape')
   await until(async () => (await player.locator('.sheet').count()) === 0)
-  const ins = player.locator('.panel.right')
-  const insOrder = await ins.locator('.stat').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
+  const ins = player.locator('.token-card')
+  const insOrder = await ins.locator('[data-name]').evaluateAll(els => els.map(e => e.getAttribute('data-name')).join(','))
   check('painel do token mostra as barras extras acima da vida', insOrder === 'Sanidade,Fôlego,Vida,Mana', insOrder)
   check('painel do token sem botões de somar/subtrair', (await ins.locator('.steps').count()) === 0)
   await ins.locator('[aria-label="Fôlego atual"]').fill('4')
-  check('mudar a barra extra no painel atualiza o token pro mestre', await until(async () => (await kiraTag(host).innerText()) === '4/10'))
+  check('mudar a barra extra no painel atualiza o token pro mestre', await until(async () => (await kiraTag(host).getAttribute('data-n')) === '4/10'))
   await player.click('.open-sheet')
   await player.waitForSelector('.sheet')
   check('e a ficha também', (await player.locator('.sheet [aria-label="Fôlego atual"]').inputValue()) === '4')
@@ -369,7 +368,7 @@ test('ficha flutuante (B-59): mesa continua funcionando com ela aberta', async (
   check('mouse na mesa: a cena volta ao normal', await until(async () => (await loop()) === '0'))
 
   // ---- mover token e clicar na mesa com a ficha aberta ----
-  await host.locator('.panel.right .x').click() // o painel do token cobre parte da mesa nesta largura
+  await host.locator('.token-card .x').click() // o painel do token cobre parte da mesa nesta largura
   const name = 'Thalos'
   const at0 = (await savedTokens(host)).find(t => t.name === name)!
   await dragToken(host, name, { dx: 5, dy: 8 })
@@ -393,7 +392,7 @@ test('ficha flutuante (B-59): mesa continua funcionando com ela aberta', async (
   const n0 = (await savedTokens(host)).length
   const [tx, ty] = await tagPos(host, name)
   await host.mouse.click(tx + 52, ty + 100)
-  await host.waitForSelector('.panel.right')
+  await host.waitForSelector('.token-card')
   await host.locator('.sheet-tab', { hasText: 'Combate' }).click()
   await host.keyboard.press('Delete'); await host.keyboard.press('r')
   await host.mouse.move(760, 740) // só tirar o mouse não basta: o foco continua na ficha
@@ -438,7 +437,7 @@ test('ficha flutuante (B-59): mesa continua funcionando com ela aberta', async (
   // ---- trocar de ficha sem perder o que estava sendo digitado ----
   await host.click('.sheet-tab:has-text("Anotações")')
   await host.locator('[aria-label="Anotações"]').fill('da Kira')
-  await host.locator('.panel.right .x').click()
+  await host.locator('.token-card .x').click()
   await host.locator('[aria-label="Fechar ficha"]').click()
   await openSheet(host, 'Aria')
   check('abre a ficha do outro token', (await sheet.getAttribute('aria-label')) === 'Ficha de Aria')
