@@ -110,13 +110,13 @@ test('sons: mestre e jogador', async ({ browser }) => {
   // mensagem: quem recebe ouve, quem mandou não
   await clear(host); await clear(player)
   const chat = player.locator('.panel.chat')
-  await chat.locator('.chat-tab', { hasText: 'Chat' }).click()
   await chat.locator('.msg-input').fill('Olá, mestre!')
-  await chat.locator('.msg-input').press('Enter')
+  await chat.locator('button.send').click()
   check('mensagem: o mestre ouve o aviso', await heard(host, 'chat.msg'))
   await until(async () => (await host.locator('.panel.chat').innerText()).includes('Olá'), 3000)
   check('mensagem: quem mandou não ouve o aviso', !(await played(player)).includes('chat.msg'), (await played(player)).join())
-  check('clique em botão ou aba: som de interface', (await played(player)).includes('ui.click'))
+  await chat.locator('.dice-open').click()
+  check('clique em botão: som de interface', (await played(player)).includes('ui.click'))
 
   // combate
   await clear(host); await clear(player)

@@ -35,6 +35,12 @@ export function formula(dice: readonly DieSides[], bonus = 0): string {
   return parts.map((p, i) => (i === 0 ? p : (i === parts.length - 1 && bonus < 0 ? '- ' : '+ ') + p)).join(' ')
 }
 
+// o que saiu em cada dado: "2d6 (3, 5) + 1d20 (14) + 3"
+export function rolled(results: ResolvedRoll['results'], bonus = 0): string {
+  const parts = DICE.flatMap(s => { const v = results.filter(r => r.s === s).map(r => r.v); return v.length ? [`${v.length}d${s} (${v.join(', ')})`] : [] })
+  return parts.join(' + ') + (bonus ? ` ${bonus > 0 ? '+' : '-'} ${Math.abs(bonus)}` : '')
+}
+
 // "/r 2d6+3" digitado no chat (B-22): só a parte depois do comando, ex "2d6 + 1d20 - 1".
 // Devolve os dados e o bônus, ou o motivo de não ter entendido.
 export function parseDiceText(text: string): { dice: DieSides[]; bonus: number } | { error: string } {

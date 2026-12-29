@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf, projector, addBoard, boardMenu, openSound, toggleBoard } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, rollDice, samePoint, savedTokens, steady, tagPos, until, textOf, projector, addBoard, boardMenu, openSound, toggleBoard } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -106,24 +106,19 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   check('vida editada pelo jogador chega no mestre', await until(async () => (await hpText(host, 'Kira')) === '20/26'))
 
   const chat = player.locator('.panel.chat')
-  await chat.locator('[aria-label="Adicionar d20"]').click()
-  await chat.locator("button:has-text('Rolar')").click()
+  await rollDice(chat, 20)
   await host.waitForSelector('.panel.chat li.entry')
   await player.waitForSelector('.panel.chat li.entry')
   const rh = await readResult(host), rp = await readResult(player)
   check('rolagem do jogador: mestre sorteia e os dois veem igual', rh.total === rp.total && rh.who === 'Ana' && rh.values[0]?.[0] === 20)
 
   // mensagem de texto (B-22) pela conexão direta: tópico novo 'say'
-  await chat.locator('.chat-tab', { hasText: 'Chat' }).click()
   await chat.locator('.msg-input').fill('Oi pela internet')
   await chat.locator('.msg-input').press('Enter')
-  await host.locator('.panel.chat .chat-tab', { hasText: 'Chat' }).click()
   await host.waitForSelector('.panel.chat li.entry.msg', { timeout: 8000 }).catch(() => {})
   await until(async () => (await textOf(host.locator('.panel.chat li.entry.msg').last())).includes('Oi pela internet'))
   const hm = await textOf(host.locator('.panel.chat li.entry.msg').last())
   check('mensagem do jogador chega no mestre pela conexão direta, com o nome dele', hm.includes('Oi pela internet') && hm.includes('Ana'), hm)
-  await chat.locator('.chat-tab', { hasText: 'Dados' }).click()
-  await host.locator('.panel.chat .chat-tab', { hasText: 'Dados' }).click()
 
   await host.click('text=+ Token')
   await host.locator('.new-token').getByRole('button', { name: 'Adicionar' }).click()
@@ -240,8 +235,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
   await until(async () => (await hpText(host, 'Kira')) === '15/26')
   const chat = player.locator('.panel.chat')
   for (let i = 0; i < 3; i++) {
-    await chat.locator('[aria-label="Adicionar d20"]').click()
-    await chat.locator("button:has-text('Rolar')").click()
+    await rollDice(chat, 20)
     await until(async () => (await host.locator('.panel.chat li.entry').count()) === i + 1)
   }
   await host.click('text=+ Token')

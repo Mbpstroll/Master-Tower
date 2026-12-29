@@ -187,9 +187,13 @@ export async function readResult(page: Page, nth = -1): Promise<RollRead> {
   }
 }
 
-// monta e rola dados pelo chat; depois de cada rolagem a seleção volta pro zero (B-58)
-export async function rollDice(chat: Locator, ...sides: number[]) {
+// abre a janela dos dados e escolhe; rollDice também rola. Depois de rolar ela fecha e volta pro começo (B-58)
+export async function pickDice(chat: Locator, ...sides: number[]) {
+  if ((await chat.locator('.dice-open').getAttribute('aria-expanded')) === 'false') await chat.locator('.dice-open').click()
   for (const s of sides) await chat.locator(`[aria-label="Adicionar d${s}"]`).click()
+}
+export async function rollDice(chat: Locator, ...sides: number[]) {
+  await pickDice(chat, ...sides)
   await chat.locator("button:has-text('Rolar')").click()
 }
 

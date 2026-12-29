@@ -1,7 +1,7 @@
 // Testes do chat: dados 3D (B-17), mensagens (B-22) e rolagens no chat. Modo local: mestre e jogador em abas do mesmo navegador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, openSheet, OUT, readResult, results, rollDice, until, textOf } from './helpers'
+import { check, openPair, openSheet, OUT, pickDice, readResult, results, rollDice, until, textOf } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -38,9 +38,7 @@ test('dados 3D (B-17)', async ({ browser }) => {
   const chat = player.locator('.panel.chat'), hc = host.locator('.panel.chat')
 
   // jogador rola 2d6 + 1d20 + 2
-  await chat.locator('[aria-label="Adicionar d6"]').click()
-  await chat.locator('[aria-label="Adicionar d6"]').click()
-  await chat.locator('[aria-label="Adicionar d20"]').click()
+  await pickDice(chat, 6, 6, 20)
   for (let i = 0; i < 2; i++) await chat.locator('[aria-label="Aumentar bônus"]').click()
   await armChatTimer(player)
   await chat.locator("button:has-text('Rolar')").click()
@@ -65,8 +63,7 @@ test('dados 3D (B-17)', async ({ browser }) => {
   check('depois de uns 3 s parados, os dados somem', (await player.locator('.dice3d canvas').count()) === 0)
 
   // d100 vira dois d10 (dezena e unidade) e vários dados de uma vez
-  await hc.locator('[aria-label="Adicionar d100"]').click()
-  for (const d of [4, 8, 10, 12]) await hc.locator(`[aria-label="Adicionar d${d}"]`).click()
+  await pickDice(hc, 100, 4, 8, 10, 12)
   const before = await shownCount(player)
   await hc.locator("button:has-text('Rolar')").click()
   await player.waitForFunction(n => ((document.querySelector('.dice3d')?.getAttribute('data-shown') ?? '').split(';').filter(Boolean).length) > n, before, { timeout: 8000 })
@@ -128,27 +125,19 @@ test('dados 3D (B-17)', async ({ browser }) => {
 test('mensagens no chat (B-22)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const pc = player.locator('.panel.chat'), hc = host.locator('.panel.chat')
-  const tab = (c: import('@playwright/test').Locator, name: string) => c.locator('.chat-tab', { hasText: name })
-  check('abas Chat e Dados logo acima da área de envio, começa em Dados', await pc.locator('.chat-tabs + .composer .dice-buttons').count() === 1 && await tab(pc, 'Dados').getAttribute('aria-selected') === 'true')
-  await tab(pc, 'Chat').click()
-  check('aba Chat: campo de digitar no lugar dos dados', await pc.locator('.msg-input').count() === 1 && await pc.locator('.dice-buttons').count() === 0)
-  check('Chat vazio explica o /r', (await pc.locator('.log .empty').innerText()).includes('/r'))
+  check('campo de escrever e botão dos dados juntos, com a janela dos dados fechada', await pc.locator('.msg-input').isVisible() && await pc.locator('.dice-open').isVisible() && await pc.locator('.dice-fan').isHidden())
   check('Enviar desligado com campo vazio ou só espaço', await pc.locator('button.send').isDisabled())
   await pc.locator('.msg-input').fill('   ')
   check('só espaço também não envia', await pc.locator('button.send').isDisabled())
 
-  // jogador manda; mestre vê na aba Chat, com contador de não lidas
+  // jogador manda; mestre vê
   await pc.locator('.msg-input').fill('Olá, mestre!')
   await pc.locator('.msg-input').press('Enter')
-  await host.waitForFunction(() => /1/.test(document.querySelectorAll('.panel.chat .chat-tab')[0]?.textContent ?? ''), undefined, { timeout: 5000 }).catch(() => {})
-  check('mestre em Dados: aba Chat ganha 1 não lida', await until(async () => (await textOf(tab(hc, 'Chat').locator('.badge'))) === '1'))
-  await tab(hc, 'Chat').click()
+  await until(async () => (await hc.locator('li.entry.msg').count()) === 1)
   const hm = hc.locator('li.entry.msg').last()
   check('mestre vê a mensagem com o nome de quem mandou', (await hm.locator('.msg-text').innerText()) === 'Olá, mestre!' && (await hm.locator('.who').innerText()).includes('Ana'))
-  check('não lida some ao abrir a aba', await tab(hc, 'Chat').locator('.badge').count() === 0)
   const pm = pc.locator('li.entry.msg').last()
   check('quem mandou vê "você" e o campo limpa', (await pm.locator('.who').innerText()).includes('você') && (await pc.locator('.msg-input').inputValue()) === '')
-  check('mensagem não aparece na aba Dados', await pc.locator('li.entry.roll').count() === 0)
 
   // Shift+Enter quebra linha; mensagem seguida da mesma pessoa não repete o nome
   await pc.locator('.msg-input').fill('linha 1')
@@ -202,13 +191,10 @@ test('mensagens no chat (B-22)', async ({ browser }) => {
   // /r no campo de mensagem
   await pc.locator('.msg-input').fill('/r 2d6+3')
   await pc.locator('.msg-input').press('Enter')
-  await player.waitForFunction(() => (document.querySelectorAll('.panel.chat .chat-tab')[1]?.textContent ?? '').match(/\d/), undefined, { timeout: 5000 }).catch(() => {})
-  check('/r rola e a aba Dados avisa com não lida', await until(async () => (await textOf(tab(pc, 'Dados').locator('.badge'))) === '1'))
-  await tab(pc, 'Dados').click()
+  check('/r rola e entra na mesma lista, depois das mensagens', await until(async () => ((await pc.locator('.log li.entry').last().getAttribute('class')) ?? '').includes('roll')) && (await pc.locator('li.entry.msg').count()) > 0)
   const r = pc.locator('li.entry.roll').last()
   check('/r 2d6+3 vira 2 dados de 6 com bônus 3', (await r.getAttribute('data-values'))?.split(',').every(v => v.startsWith('6:')) === true
     && (await r.getAttribute('data-values'))?.split(',').length === 2 && (await r.getAttribute('data-bonus')) === '3')
-  await tab(pc, 'Chat').click()
   for (const [cmd, want] of [['/r 2d7', 'Não existe d7'], ['/x oi', 'Comando desconhecido'], ['/r 5', 'Faltou pelo menos um dado'], ['/r 1d20-1d4', 'não pode ser subtraído'], ['/roll', 'Faltou a rolagem']] as const) {
     await pc.locator('.msg-input').fill(cmd)
     await pc.locator('.msg-input').press('Enter')
@@ -218,18 +204,14 @@ test('mensagens no chat (B-22)', async ({ browser }) => {
   }
   await pc.locator('.msg-input').fill('/roll d20 + d4 - 1')
   await pc.locator('.msg-input').press('Enter')
-  await until(async () => (await textOf(tab(pc, 'Dados').locator('.badge'))) === '1') // a rolagem chegou
-  await tab(pc, 'Dados').click()
+  await until(async () => (await pc.locator('li.entry.roll').count()) === 2) // a rolagem chegou
   const r2 = pc.locator('li.entry.roll').last()
   check('"/roll d20 + d4 - 1" também funciona', (await r2.getAttribute('data-values'))?.replace(/:\d+/g, '') === '20,4' && (await r2.getAttribute('data-bonus')) === '-1')
 
-  // aba escolhida fica lembrada
-  await tab(pc, 'Chat').click()
   await player.reload()
   await player.fill('.field input', 'Ana')
   await player.click("button:has-text('Entrar')")
   await player.waitForSelector('.tag', { timeout: 20000 })
-  check('aba Chat fica lembrada depois de recarregar', await tab(pc, 'Chat').getAttribute('aria-selected') === 'true')
   check('mensagens continuam na mesa depois de recarregar', (await pc.locator('li.entry.msg').count()) >= 4)
   await player.screenshot({ path: path.join(OUT, 'chat_mensagens_jogador.png') })
   await host.screenshot({ path: path.join(OUT, 'chat_mensagens_mestre.png') })
@@ -242,13 +224,11 @@ test('dados no chat', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const chat = player.locator('.panel.chat')
   check('chat aberto e vazio no começo', (await chat.count()) === 1 && (await chat.locator('li.entry').count()) === 0)
-  await chat.locator('[aria-label="Adicionar d6"]').click()
-  await chat.locator('[aria-label="Adicionar d6"]').click()
-  await chat.locator('[aria-label="Adicionar d20"]').click()
+  await pickDice(chat, 6, 6, 20)
   for (let i = 0; i < 3; i++) await chat.locator('[aria-label="Aumentar bônus"]').click()
   check('fórmula montada', (await chat.locator('.pool').innerText()) === '2d6 + 1d20 + 3')
   await chat.locator("button:has-text('Rolar')").click()
-  check('depois de rolar, dados e bônus voltam pro zero (B-58)', await until(async () => (await textOf(chat.locator('.pool'))) === 'Escolha os dados') && (await chat.locator('[aria-label="Bônus"]').inputValue()) === '0' && await chat.locator("button:has-text('Rolar')").isDisabled())
+  check('depois de rolar, a janela fecha e volta pra 1d20 sem bônus (B-58)', await until(() => chat.locator('.dice-fan').isHidden()) && (await chat.locator('.pool').textContent()) === '1d20' && (await chat.locator('[aria-label="Bônus"]').inputValue()) === '0')
   await host.waitForSelector('.panel.chat li.entry[data-values]')
   await player.waitForSelector('.panel.chat li.entry[data-values]')
   const rh = await readResult(host), rp = await readResult(player)
@@ -258,28 +238,44 @@ test('dados no chat', async ({ browser }) => {
   check('total = soma dos dados + bônus', rh.total === rh.values.reduce((t, [, v]) => t + v, 0) + 3, String(rh.total))
   check('mestre e jogador veem a mesma rolagem no chat', rh.total === rp.total && JSON.stringify(rh.values) === JSON.stringify(rp.values))
   check('jogador vê "você", mestre vê o nome', rp.who.includes('você') && rh.who === 'Ana', `${rp.who} / ${rh.who}`)
-  const bk = await player.locator('.panel.chat li.entry .breakdown .chip').count()
-  check('rolagem mais nova aberta com cada dado', bk === 3, `${bk} dados`)
+  const vs = rp.values.map(([, v]) => v), shown = await textOf(player.locator('.panel.chat .roll-dice'))
+  check('a rolagem mostra cada dado', shown === `2d6 (${vs[0]}, ${vs[1]}) + 1d20 (${vs[2]}) + 3`, shown)
 
   const hc = host.locator('.panel.chat')
-  await chat.locator('[aria-label="Adicionar d6"]').click()
+  await pickDice(chat, 6)
   await rollDice(hc, 4)
   await chat.locator("button:has-text('Rolar')").click()
   await until(async () => (await host.locator('.panel.chat li.entry').count()) === 3 && (await player.locator('.panel.chat li.entry').count()) === 3)
   const nh = await host.locator('.panel.chat li.entry').count(), np = await player.locator('.panel.chat li.entry').count()
   check('rolagens ao mesmo tempo entram as duas no chat', nh === 3 && np === 3, `mestre ${nh} jogador ${np}`)
-  const opened = await player.locator('.panel.chat .roll-card.open').count()
-  check('só a mais nova fica aberta', opened === 1, String(opened))
-  await player.locator('.panel.chat li.entry').nth(0).locator('.roll-card').click()
-  check('rolagem antiga abre com clique', (await player.locator('.panel.chat .roll-card.open').count()) === 2)
 
-  // chat fechado: botão com contador de não lidas
-  await player.locator('[aria-label="Fechar chat"]').click()
+  // janela dos dados: Esc fecha e devolve o foco, e a escolha fica
+  await pickDice(chat, 8)
+  await player.keyboard.press('Escape')
+  check('Esc fecha a janela dos dados e volta pro botão', await until(() => chat.locator('.dice-fan').isHidden()) && await player.evaluate(() => !!document.activeElement?.matches('.dice-open')))
+  const last = async (n: number) => (await until(async () => (await player.locator('.panel.chat li.entry').count()) === n)) ? (await readResult(player)).values.map(([s]) => s).join() : 'não chegou'
+  await rollDice(chat)
+  const kept = await last(4)
+  check('a escolha continuou lá', kept === '8', kept)
+
+  // reduzido: uma linha por entrada, com o total. Sem escolher nada rola 1d20
+  await player.locator('[aria-label="Reduzir o chat"]').click()
+  await rollDice(chat)
+  await last(5)
+  const line = (await textOf(chat.locator('li.entry').last())).replace(/\s+/g, ' ').trim()
+  check('reduzido: numa linha, com o nome e o total', new RegExp(`^Ana 1d20 ?${(await readResult(player)).total}$`).test(line), line)
+  await player.screenshot({ path: path.join(OUT, 'chat_reduzido.png') })
+
+  // celular: chat fechado vira botão com contador de não lidas
+  await player.setViewportSize({ width: 390, height: 800 })
+  await player.locator('.chat-fab').waitFor()
   await rollDice(hc, 4)
   await until(async () => (await player.locator('.chat-fab .badge').count()) === 1)
   const badge = (await player.locator('.chat-fab .badge').count()) ? await player.locator('.chat-fab .badge').innerText() : '0'
   check('chat fechado mostra rolagem não lida', badge === '1', badge)
   await player.locator('.chat-fab').click()
+  check('no celular abre o chat inteiro', await player.locator('.panel.chat:not(.small)').isVisible())
+  await player.setViewportSize({ width: 1280, height: 800 })
 
   // passa do limite de 150 entradas (B-22: rolagens e mensagens juntas). Clique direto no botão: o clique de verdade
   // já foi testado acima, e muitos cliques do Playwright com a cena 3D desenhando por software levam minutos
@@ -288,7 +284,6 @@ test('dados no chat', async ({ browser }) => {
     const next = () => new Promise(r => setTimeout(r)) // dá tempo do React aplicar o clique anterior
     const btn = (text: string) => [...el.querySelectorAll('button')].find(b => b.textContent === text)!
     for (let i = 0; i < 150; i++) {
-      el.querySelector<HTMLButtonElement>('[aria-label="Adicionar d4"]')!.click(); await next()
       btn('Rolar').click(); await next()
     }
   })

@@ -2,7 +2,7 @@
 // Todas as chaves ficam nesta lista. Não trocar os nomes: é o que já está salvo no navegador de cada um.
 export const PREFS = [
   'mesa-nick', 'mesa-last-host', 'mesa-last-system', 'mesa-direct', // entrada
-  'mesa-left-open', 'mesa-chat-tab', 'mesa-dice3d', // painéis
+  'mesa-left-open', 'mesa-dice3d', // painéis
   'mesa-wall-view', 'mesa-wall-color', 'mesa-wall-h', 'mesa-floor-color', 'mesa-floor-h', // construir
   'mesa-area-shape', 'mesa-cone-angle', // área de efeito
   'mesa-music-vol', 'mesa-music-mute', // música

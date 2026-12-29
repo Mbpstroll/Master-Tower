@@ -202,8 +202,7 @@ test('ficha básica entre mestre e jogador', async ({ browser }) => {
 test('chat: d100', async ({ browser }) => {
   const { ctx, player, errors } = await openPair(browser)
   const chat = player.locator('.panel.chat')
-  await chat.locator('[aria-label="Adicionar d100"]').click()
-  await chat.locator("button:has-text('Rolar')").click()
+  await rollDice(chat, 100)
   await player.waitForSelector('.panel.chat li.entry[data-values]')
   const r = await readResult(player)
   check('d100 rola de 1 a 100', r.values.length === 1 && r.values[0][0] === 100 && r.values[0][1] >= 1 && r.values[0][1] <= 100, JSON.stringify(r.values))

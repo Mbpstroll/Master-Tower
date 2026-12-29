@@ -430,7 +430,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
           onRemove={removeSel} onClose={clearSel} />
       )}
 
-      <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} open={chatOpen} setOpen={setChatOpen} />
+      <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} open={chatOpen} setOpen={setChatOpen} narrow={narrow} />
 
       {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} waitingInit={state.combat?.list.some(e => e.id === sheetToken.id && e.init === null) ?? false} dispatch={dispatch} hostHere={hostHere} onPortrait={rt.assets ? sendPortrait : undefined} onItemImage={rt.assets ? sendItemImage : undefined} busy={!!busy} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
 

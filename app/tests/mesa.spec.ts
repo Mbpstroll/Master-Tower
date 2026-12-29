@@ -86,8 +86,8 @@ test('tipos de token: jogador e inimigo (B-01)', async ({ browser }) => {
   await host.locator('.panel.right [aria-label="Fechar"]').click()
 
   // jogador abre o Goblin (inimigo): tudo só pra leitura
-  await player.locator('[aria-label="Fechar chat"]').click()
-  await until(async () => (await player.locator('[aria-label="Fechar chat"]').count()) === 0)
+  await player.locator('[aria-label="Reduzir o chat"]').click()
+  await until(async () => (await player.locator('.panel.chat.small').count()) === 1)
   ;[x, y] = await tagPos(player, 'Goblin')
   await player.mouse.click(x + 52, y + 100)
   const ins = player.locator('.panel.right')
