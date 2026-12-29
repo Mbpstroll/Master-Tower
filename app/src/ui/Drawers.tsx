@@ -1,6 +1,7 @@
-// Gavetas da barra de cima (B-07, computador): Biblioteca (e o Novo token, que abre dela), Mapa e Opções.
-// O conteúdo vem pronto do Table; quem não recebe uma gaveta (jogador) não vê o botão dela.
+// Gavetas da barra de cima (B-07): Biblioteca (e o Novo token, que abre dela), Mapa e Opções. No celular sobem de baixo.
+// O conteúdo vem pronto do Table; quem não recebe uma gaveta (o jogador só tem Opções) não vê o botão dela.
 import type { ReactNode } from 'react'
+import Grip from './Grip'
 import type { Pop } from './usePop'
 
 const BUTTONS: [Pop, string, string][] = [
@@ -21,7 +22,7 @@ export default function Drawers({ pop, onPop, onClose, panels }: { pop: Pop | nu
           </button>
         )
       })}
-      {body && <div className="win drawer"><button className="x" onClick={onClose} aria-label="Fechar">×</button>{body}</div>}
+      {body && <div className="win drawer"><Grip onClose={onClose} /><button className="x" onClick={onClose} aria-label="Fechar">×</button>{body}</div>}
     </div>
   )
 }

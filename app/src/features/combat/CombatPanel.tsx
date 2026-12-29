@@ -1,42 +1,34 @@
 // Lista completa do combate (B-16): ordem de iniciativa, de quem é a vez e a rodada.
 // Só avisa: ninguém fica travado. O mestre monta, arrasta, digita valores e encerra;
 // qualquer um rola a iniciativa de token de jogador (inimigo só o mestre).
-// No computador abre no lugar da fila (TurnQueue); no celular é a seção "Combate" do painel.
+// Abre pela fila (TurnQueue): no computador no lugar dela, no celular numa folha que sobe de baixo.
 import { memo, useRef, useState } from 'react'
 import { rid } from '../../net/ids'
 import { initiativePlan, sheetFor } from '../../table/combat'
 import { formula } from '../../table/dice'
-import type { Action, CombatOp, TableState } from '../../table/types'
+import type { Action, Combat, CombatOp, TableState } from '../../table/types'
 import { rendered } from '../../renders'
 import D20 from '../../ui/D20'
 import Face from '../../ui/Face'
+import Grip from '../../ui/Grip'
 
 interface Props {
   state: TableState
+  c: Combat
   isHost: boolean
   dispatch: (a: Action) => void
-  onClose?: () => void // só na lista flutuante do computador
+  onClose: () => void
 }
 
-function CombatPanel({ state, isHost, dispatch, onClose }: Props) {
+function CombatPanel({ state, c, isHost, dispatch, onClose }: Props) {
   rendered('CombatPanel')
-  const c = state.combat
   const send = (op: CombatOp) => dispatch({ type: 'combat', c: op })
   // quem está sendo arrastado: na ref (muda na hora; o estado só pinta a linha)
   const dragRef = useRef<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [full, setFull] = useState(false) // celular: folha inteira ou até a metade
   const [dragId, setDragIdState] = useState<string | null>(null)
   const setDragId = (id: string | null) => { dragRef.current = id; setDragIdState(id) }
-
-  if (!c) {
-    if (!isHost) return null
-    return (
-      <section className="combat">
-        <h2>Combate</h2>
-        <button className="btn wide combat-start" disabled={!state.tokens.length} onClick={() => send({ op: 'start', ids: state.tokens.map(t => t.id) })}>Começar combate</button>
-      </section>
-    )
-  }
 
   const byId = new Map(state.tokens.map(t => [t.id, t]))
   // tokens que dá pra pôr no combate (B-16, entrar depois): mestre qualquer um; jogador só token de jogador (invocação)
@@ -59,13 +51,14 @@ function CombatPanel({ state, isHost, dispatch, onClose }: Props) {
   }
 
   return (
-    <section className={`combat ${onClose ? 'float' : ''}`} aria-label="Combate" data-round={c.round} data-turn={c.turn ?? ''}>
+    <section className={`combat ${full ? 'full' : ''}`} aria-label="Combate" data-round={c.round} data-turn={c.turn ?? ''}>
+      <Grip onClose={onClose} full={full} setFull={setFull} />
       <div className="combat-head">
         <h2>Combate</h2>
         {c.turn && <span>Rodada {c.round}</span>}
-        {onClose && <button className="x" onClick={onClose} aria-label="Recolher a lista" title="Recolher a lista">
+        <button className="x" onClick={onClose} aria-label="Recolher a lista" title="Recolher a lista">
           <svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4L6 9l5 5" /></svg>
-        </button>}
+        </button>
       </div>
       {!c.turn && <p className="combat-tip">Rolem a iniciativa. {isHost ? 'Quando estiver pronto, comece a primeira vez.' : 'O mestre começa a primeira vez.'}</p>}
       <ol className="init-list">

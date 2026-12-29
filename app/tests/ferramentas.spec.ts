@@ -2,7 +2,7 @@
 // desenho, borracha, área de efeito e painel da esquerda. Modo local: mestre e jogador em abas do mesmo navegador.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until, textOf, camera, lookHere, drawer, openNewToken } from './helpers'
+import { check, dragToken, openPair, OUT, results, samePoint, savedState, savedTokens, steady, tagPos, until, textOf, camera, lookHere, drawer, openNewToken, addBoard, toggleBoard } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -277,7 +277,7 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   await ctx.close()
 })
 
-test('gavetas da barra de cima, e o painel só no celular', async ({ browser }) => {
+test('gavetas da barra de cima, e as folhas do celular', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
   const rail = (p: Page) => p.locator('[data-drawer]').evaluateAll(l => l.map(e => e.getAttribute('aria-label')).join())
   check('mestre tem as três gavetas, jogador só Opções', (await rail(host)) === 'Biblioteca,Mapa,Opções' && (await rail(player)) === 'Opções', `${await rail(host)} / ${await rail(player)}`)
@@ -323,17 +323,26 @@ test('gavetas da barra de cima, e o painel só no celular', async ({ browser }) 
   check('Névoa de guerra liga pela gaveta do Mapa', await until(async () => (await player.locator('.stage').getAttribute('data-fog')) !== 'off'))
   await drawer(host, 'mapa', d => d.locator('.map-fog').uncheck())
 
-  // celular: continua o painel de baixo, recolhível, com a escolha lembrada
+  // celular (B-32): a barra tem mesa, música e opções, e as janelas sobem de baixo
   await player.setViewportSize({ width: 390, height: 780 })
-  const panel = player.locator('aside.panel.left'), tab = player.locator('.left-tab')
-  check('no celular o painel aparece e as gavetas não', await until(() => panel.isVisible()) && (await player.locator('[data-drawer]').count()) === 0)
   await player.locator('[aria-label="Fechar chat"]').click()
-  await player.locator('.left-close').click()
-  const tb = await tab.boundingBox()
-  check('recolher mostra a aba inteira na tela', !(await panel.isVisible()) && !!tb && tb.x >= 0 && tb.x + tb.width <= 390, JSON.stringify(tb))
-  check('a escolha fica guardada', (await player.evaluate(() => localStorage.getItem('mesa-left-open'))) === '0')
-  await tab.click()
-  check('a aba abre o painel', await panel.isVisible())
+  check('barra do celular: nome da mesa, música e opções', (await textOf(player.locator('.board-name'))) === 'Mesa 1' && (await player.locator('.sound-open').isVisible()) && (await rail(player)) === 'Opções' && (await player.locator('.people-open, .code-pill').count()) === 0)
+  const sheet = player.locator('.drawer')
+  await drawer(player, 'opcoes')
+  const sb = (await sheet.boundingBox())!
+  check('Opções sobe de baixo, na largura toda', sb.x === 0 && sb.width === 390 && Math.abs(sb.y + sb.height - 780) < 1 && sb.y >= 60, JSON.stringify(sb))
+  check('com o código, o sistema e quem está na mesa', (await textOf(sheet.locator('.code-part'))).includes('Tower Uno') && (await sheet.locator('.people li').count()) === 2)
+  await player.screenshot({ path: path.join(OUT, 'celular_opcoes.png') })
+  // tocar fora fecha, e não mexe no token que está embaixo
+  const [ax, ay] = await tagPos(player, 'Thalos')
+  await player.keyboard.press('Escape')
+  await player.locator('.sound-open').click()
+  await player.mouse.click(ax + 52, Math.min(ay + 100, 300))
+  check('tocar fora fecha a folha sem selecionar nada na mesa', await until(async () => (await player.locator('.dim').count()) === 0) && (await player.locator('.token-card').count()) === 0)
+  await addBoard(host); await toggleBoard(host)
+  await player.locator('button.board-name').click()
+  await player.locator('.board-pick .btn', { hasText: 'Mesa 2' }).click()
+  check('tocar no nome troca de mesa', await until(async () => (await textOf(player.locator('.board-name'))).trim() === 'Mesa 2'))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })

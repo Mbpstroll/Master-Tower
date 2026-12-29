@@ -1,4 +1,5 @@
-// Combate no computador (B-07): a fila de turnos em pé, na esquerda da mesa. A cápsula de cima abre a lista completa no lugar dela.
+// Fila de turnos (B-07): em pé na esquerda da mesa, e no celular deitada embaixo da barra. A cápsula abre a lista completa
+// (no computador no lugar da fila, no celular numa folha que sobe de baixo).
 // Clicar num retrato só seleciona o token; passar a vez direto pra alguém é na lista.
 import { memo, useEffect, useRef, useState } from 'react'
 import { turnText } from '../../table/combat'
@@ -10,20 +11,21 @@ import CombatPanel from './CombatPanel'
 interface Props {
   state: TableState
   isHost: boolean
+  narrow: boolean
   many: boolean // vários selecionados: quem começa o combate é a faixa deles
   dispatch: (a: Action) => void
   onPick: (tokenId: string | null) => void // null: só fecha o cartão
 }
 
-function TurnQueue({ state, isHost, many, dispatch, onPick }: Props) {
+function TurnQueue({ state, isHost, narrow, many, dispatch, onPick }: Props) {
   rendered('TurnQueue')
   const c = state.combat
-  if (c) return <Turns {...{ state, isHost, dispatch, onPick }} c={c} />
+  if (c) return <Turns {...{ state, isHost, narrow, dispatch, onPick }} c={c} />
   if (!isHost || many || !state.tokens.length) return null
   return <div className="turns"><button className="btn primary combat-start" onClick={() => dispatch({ type: 'combat', c: { op: 'start', ids: state.tokens.map(t => t.id) } })}>Começar combate</button></div>
 }
 
-function Turns({ state, c, isHost, dispatch, onPick }: Omit<Props, 'many'> & { c: Combat }) {
+function Turns({ state, c, isHost, narrow, dispatch, onPick }: Omit<Props, 'many'> & { c: Combat }) {
   // enquanto rolam a iniciativa a lista vem aberta. Pro jogador ela fecha sozinha quando a primeira vez começa
   const [choice, setChoice] = useState<boolean | null>(isHost ? c.turn === null : null)
   const open = choice ?? c.turn === null
@@ -37,8 +39,9 @@ function Turns({ state, c, isHost, dispatch, onPick }: Omit<Props, 'many'> & { c
   return (
     <div className="turns">
       <span className="turn-status" role="status">{turnText(state)}. Rodada {c.round}</span>
-      {open ? <CombatPanel state={state} isHost={isHost} dispatch={dispatch} onClose={() => setChoice(false)} /> : <>
-        <button className="turns-open" onClick={() => { setChoice(true); onPick(null) }} aria-label="Abrir a lista do combate" title="Abrir a lista do combate" aria-expanded={false}>
+      {open && <CombatPanel {...{ state, c, isHost, dispatch }} onClose={() => setChoice(false)} />}
+      {(!open || narrow) && <>
+        <button className="turns-open" onClick={() => { setChoice(true); onPick(null) }} aria-label="Abrir a lista do combate" title="Abrir a lista do combate" aria-expanded={open}>
           {c.turn ? <>Rodada <b>{c.round}</b></> : 'Iniciativa'}
           <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5" /></svg>
         </button>

@@ -84,7 +84,7 @@ test('combate: regras (sem navegador)', () => {
 const panel = (p: Page) => p.locator('.combat')
 const row = (p: Page, name: string) => panel(p).locator('.init-row', { has: p.locator('.iname', { hasText: new RegExp(`^${name}$`) }) })
 const listNames = (p: Page) => panel(p).locator('.init-row .iname').allInnerTexts()
-const banner = (p: Page) => p.locator('.turn-status, .turn-banner') // no computador, o texto do leitor de tela
+const banner = (p: Page) => p.locator('.turn-status') // o texto do leitor de tela
 
 test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
@@ -169,15 +169,34 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   await ctx.close()
 })
 
-test('combate no celular (B-16)', async ({ browser }) => {
-  const { ctx, host, player } = await openPair(browser)
-  await host.locator('.combat-start').click()
-  await host.locator('.combat-next').click()
+test('combate no celular (B-32): fila embaixo da barra e lista que sobe de baixo', async ({ browser }) => {
+  const { ctx, host, player, errors } = await openPair(browser)
   await player.setViewportSize({ width: 390, height: 780 })
+  await host.locator('.combat-start').click()
+  const sheet = player.locator('section.combat'), grip = sheet.locator('.grip-bar')
+  const top = async () => Math.round((await sheet.boundingBox())!.y)
+  check('a lista sobe sozinha pra rolar a iniciativa, até a metade', await until(async () => (await sheet.count()) === 1) && (await top()) > 300, String(await top()))
+  await sheet.locator('.init-row[data-id=t1] .init-roll').click()
+  check('rolar pela folha chega no mestre', await until(async () => /\d/.test(await host.locator('.init-row[data-id=t1] .init-val').inputValue())))
+  const pull = async (dy: number) => { const b = (await grip.boundingBox())!, x = b.x + b.width / 2, y = b.y + 13; await player.mouse.move(x, y); await player.mouse.down(); await player.mouse.move(x, y + dy, { steps: 3 }); await player.mouse.up() }
+  await pull(-80)
+  check('puxar a alça pra cima abre inteira, sem cobrir a barra', await until(async () => (await top()) === 64), String(await top()))
+  await player.screenshot({ path: path.join(OUT, 'combate_celular_lista.png') })
+  await pull(80)
+  check('puxar pra baixo reduz', await until(async () => (await top()) > 300))
+  await pull(80)
+  check('e de novo fecha', await until(async () => (await sheet.count()) === 0))
+  await player.locator('.turns-open').click()
+  check('a cápsula abre a lista', (await sheet.count()) === 1)
+  await sheet.locator('.x').click()
+  await host.locator('.combat-next').click()
   await until(async () => /Vez de/.test(await banner(player).innerText()))
-  const b = (await banner(player).boundingBox())!
-  check('celular: faixa aparece inteira na tela', b.x >= 0 && b.x + b.width <= 390 && b.y >= 0, JSON.stringify(b))
+  const q = (await player.locator('.queue').boundingBox())!, now = (await player.locator('.queue .now').boundingBox())!
+  check('a fila fica na tela, com o da vez à vista', q.y >= 56 && q.y + q.height <= 130 && q.x + q.width <= 390 && now.x >= q.x && now.x < 390, JSON.stringify([q, now]))
   await player.screenshot({ path: path.join(OUT, 'combate_celular.png') })
+  await player.locator('.queue .now button').click()
+  check('tocar no retrato abre o cartão', await until(async () => (await player.locator('.token-card').count()) === 1))
+  check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
 

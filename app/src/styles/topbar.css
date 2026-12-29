@@ -73,7 +73,9 @@
 .bar-pop > .win { top: calc(100% + 10px); }
 .win .music-now .muted { font-size: 15px; }
 
-/* gavetas: Biblioteca, Novo token, Mapa e Opções (ui/Drawers). O miolo é o mesmo no painel do celular, que é escuro */
+/* gavetas: Biblioteca, Novo token, Mapa e Opções (ui/Drawers) */
+/* volta do jeito das paredes, nas Opções do celular */
+.wall-view.as-row { display: flex; justify-content: space-between; align-items: center; min-height: 46px; padding: 0; font: inherit; color: inherit; background: none; border: 0; }
 .rail { gap: 2px; }
 .drawer { width: 304px; }
 .win.drawer h2 { margin-bottom: 0; font-size: 29px; line-height: 30px; }
@@ -111,11 +113,4 @@
 @media (max-width: 1100px) { .top h1 { display: none; } .pill-now { width: 80px; } }
 @media (max-width: 900px) { .pill-now { display: none; } }
 /* celular: como era, sem a barra (a parte do celular vem depois) */
-@media (max-width: 760px) {
-  .top { height: 48px; padding: 0 12px; background: none; border: 0; box-shadow: none; pointer-events: none; }
-  .top h1 { display: block; font-size: 20px; }
-  .top button, .top .win { pointer-events: auto; }
-  .board-menu, .board-new { left: auto !important; right: 0; }
-  .board-label { max-width: 96px; }
-}
 @media (prefers-reduced-motion: reduce) { .switch input::after { transition: none; } }

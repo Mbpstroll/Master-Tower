@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { MAX_PEOPLE } from '../table/state'
 import { newCode } from '../net/runtime'
 import { store, tabRole } from '../ui/storage'
+import { useNarrow } from '../ui/useNarrow'
 import { DEFAULT_SYSTEM, SYSTEMS, isSystemId, type SystemId } from '../system'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
@@ -26,7 +27,8 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
   const [hostCode, setHostCode] = useState(() => store.get('mesa-last-host') || '')
   // link da mesa abre como jogador; sem link, quem já foi mestre neste navegador começa como mestre
   const [role, setRole] = useState<Role>(() => tabRole.get() ?? (hostCode && !hashCode ? 'mestre' : 'jogador'))
-  const master = canHost && role === 'mestre'
+  const phone = useNarrow() // no celular só dá pra ser jogador (B-32)
+  const master = canHost && !phone && role === 'mestre'
   // sistema da mesa nova (lembra o último escolhido)
   const [system, setSystem] = useState<SystemId>(() => { const v = store.get('mesa-last-system'); return isSystemId(v) ? v : DEFAULT_SYSTEM })
   // fora do Claude dá pra escolher a conexão: direta pela internet (WebRTC) ou só entre abas.
@@ -50,7 +52,7 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
       <main className="entry">
         <header>
           <h1>Mesa de RPG</h1>
-          <p>Uma mesa em 3D pra até {MAX_PEOPLE} pessoas.</p>
+          <p>{phone ? 'Peça o código da mesa pro mestre.' : `Uma mesa em 3D pra até ${MAX_PEOPLE} pessoas.`}</p>
         </header>
         {session.phase !== 'lobby' ? (
           <div className="opening">
@@ -60,7 +62,7 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
             <button className="btn" onClick={session.leave}>Voltar</button>
           </div>
         ) : <>
-          {canHost && (
+          {canHost && !phone && (
             <div className="seg roles" role="group" aria-label="Como você vai entrar">
               {ROLES.map(([id, name]) => <button key={id} className={`opt ${role === id ? 'on' : ''}`} aria-pressed={role === id} data-role={id} onClick={() => { setRole(id); session.dropError() }}>{name}</button>)}
             </div>
@@ -78,7 +80,7 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
                   <button className="btn primary" disabled={!named || joinCode.length !== 6}>Entrar</button>
                 </span>
               </label>
-              <p>Peça o código pro mestre. Pelo link da mesa, ele já vem preenchido.</p>
+              {!phone && <p>Peça o código pro mestre. Pelo link da mesa, ele já vem preenchido.</p>}
             </form>
           ) : <>
             <section>
@@ -101,7 +103,7 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
               </label>
             </form>
           </>}
-          {canDirect && <div className="conn"><span>Conexão: <b>{direct ? 'direta pela internet' : 'só entre abas'}</b></span><button onClick={swapDirect}>Trocar</button></div>}
+          {canDirect && !phone && <div className="conn"><span>Conexão: <b>{direct ? 'direta pela internet' : 'só entre abas'}</b></span><button onClick={swapDirect}>Trocar</button></div>}
         </>}
       </main>
     </div>

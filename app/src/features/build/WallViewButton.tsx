@@ -16,11 +16,10 @@ const ICONS: Record<WallView, [fill: string, lines: string]> = {
 function WallViewButton({ view, setView, text }: { view: WallView; setView: (v: WallView) => void; text?: boolean }) {
   const label = `Paredes ${NAMES[view]}. Clique pra ver ${NAMES[NEXT[view]]}`
   return (
-    <button type="button" className={`wall-view ${text ? 'btn wide' : ''}`} data-view={view} title={label} aria-label={label} onClick={() => setView(NEXT[view])}>
-      <svg viewBox="0 0 20 20" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true">
+    <button type="button" className={`wall-view ${text ? 'as-row' : ''}`} data-view={view} title={label} aria-label={label} onClick={() => setView(NEXT[view])}>
+      {text ? <>Paredes <b>{NAMES[view]}</b></> : <svg viewBox="0 0 20 20" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true">
         <path d={ICONS[view][0]} fill="currentColor" fillOpacity="0.35" stroke="none" /><path d={ICONS[view][1]} />
-      </svg>
-      {text && <>Paredes {NAMES[view]}</>}
+      </svg>}
     </button>
   )
 }

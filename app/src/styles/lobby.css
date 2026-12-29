@@ -49,7 +49,20 @@
   .system-opt { padding-block: 5px; }
   .entry .resume { padding-top: 12px; }
 }
-@media (max-width: 760px) { .entry { padding-inline: 24px; } .entry h1 { font-size: 44px; } }
+/* celular: a cena em cima e a entrada subindo de baixo */
+@media (max-width: 760px) {
+  .lobby { display: grid; align-items: end; overflow-y: auto; }
+  .lobby::before { inset: -60px 0 60px; background-image: url(./textures/entrada-celular.jpg); background-position: center top; }
+  .entry { width: 100%; height: auto; padding: 30px 24px 40px; gap: 18px; border-radius: 22px 22px 0 0; box-shadow: 0 -14px 34px rgba(8, 8, 16, 0.6); }
+  .entry h1 { font-size: 44px; }
+  .entry header p { margin-top: 8px; font-size: 17px; }
+  .entry .field input { height: 54px; }
+  .entry .btn, .opening .btn { width: 100%; height: 56px; }
+  .code-row { flex-direction: column; gap: 18px; }
+  .entry .code-row input { flex: none; }
+  .opening { margin: 0; justify-items: stretch; }
+  .opening strong { font-size: 29px; line-height: 31px; }
+}
 
 .field { display: grid; gap: 6px; margin-top: 20px; color: var(--dim); font-size: 14px; }
 .field input, input.code { font: 500 16px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-height: 44px; }

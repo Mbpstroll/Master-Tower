@@ -1,4 +1,4 @@
-// "Na mesa" na barra de cima (computador): as iniciais de quem está e a janela com a lista
+// "Na mesa" na barra de cima (no celular a lista fica nas Opções): as iniciais de quem está e a janela com a lista
 import { memo } from 'react'
 import { MAX_PEOPLE } from '../table/state'
 import PeopleList, { Avatar } from './PeopleList'

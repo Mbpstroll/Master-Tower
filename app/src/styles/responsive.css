@@ -1,13 +1,48 @@
-/* Telas estreitas (celular) */
-@media (max-width: 760px) {
-  :root { --top: 60px; }
-  .left { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 38%; }
-  .notices { top: 106px; left: 8px; right: 8px; } /* embaixo do código, das mesas e da aba do painel */
-  .app:has(> .drawer, > .token-card):not(:has(> .sheet)) .notices { top: 4px; } /* cartão ou formulário aberto: não cobre os botões dele */
-  .app:has(> .sheet) .notices { bottom: 14px; }
-  .notice { min-height: 52px; border-radius: 26px; }
-  .notice button { min-width: 44px; min-height: 44px; }
-  .app > .drawer { z-index: 5; top: 54px; right: 12px; left: 12px; width: auto; max-height: calc(100% - 66px); } /* Novo token */
-}
-@media (prefers-reduced-motion: reduce) { .meter i, .btn { transition: none; } .spin { animation: none; } }
+/* Celular. `.phone` no .app = interface do jogador no celular (B-32); as media queries valem pra tela estreita de qualquer um */
+.grip-bar { display: none; }
+.phone .grip-bar { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 26px; display: grid; place-items: center; padding: 0; background: none; border: 0; touch-action: none; cursor: pointer; }
+.grip-bar::before { content: ''; width: 44px; height: 5px; border-radius: 3px; background: #8d8da6; }
 
+/* barra de cima: mesa, música e opções */
+.phone .top { gap: 6px; padding: 0 8px; }
+.phone .board-name { overflow: hidden; font: 700 23px 'Cormorant Garamond', Georgia, serif; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; }
+.phone h1.board-name { display: block; padding: 0 8px; }
+.phone button.board-name { height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 6px; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.board-name span { overflow: hidden; text-overflow: ellipsis; }
+.phone .board-pick { order: 0; flex: 0 1 auto; }
+.phone .music-pill { min-width: 0; width: 146px; }
+.phone .music-pill .music-mute { display: none; }
+.phone .music-pill .music-unlock { flex: 1; height: 34px; }
+.phone .pill-now { flex: 1; width: auto; display: block; padding-right: 8px; }
+
+/* janelas da barra: folhas que sobem de baixo */
+.dim { position: absolute; z-index: 6; inset: 0; padding: 0; background: rgba(8, 8, 16, 0.45); border: 0; }
+.phone .bar-pop { position: static; }
+.phone .bar-pop > .win { position: fixed; inset: auto 0 0; width: auto; max-height: calc(100% - 64px); padding: 30px 18px 22px; border-radius: 22px 22px 0 0; box-shadow: 0 -14px 34px rgba(8, 8, 16, 0.6); }
+.phone .bar-pop > .win > .x { top: 22px; right: 6px; width: 44px; height: 44px; }
+.phone .win h2 { font-size: 27px; }
+.phone .win .btn { min-height: 48px; border-radius: 24px; }
+.phone .win .switch { min-height: 46px; }
+.phone .switch input { width: 50px; height: 28px; border-radius: 14px; }
+.phone .switch input::after { top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 10px; }
+.phone .switch input:checked::after { transform: translateX(22px); }
+.phone .view-panel { gap: 4px; }
+.phone .board-pick .win .btn { margin-top: 8px; }
+.phone .win .sfx-row { min-height: 38px; }
+.phone .win .yt-slot, .phone .win .yt-slot :is(iframe, .yt-fake) { height: 190px; }
+.code-part { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; }
+.code-part + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.code-part b { letter-spacing: 0.1em; }
+.code-part small { display: block; font-size: 15px; color: var(--dim); }
+.code-part .btn { padding: 0 24px; }
+.phone .drawer .people li { min-height: 44px; }
+.phone .drawer .about { display: none; } /* o sistema já está do lado do código */
+
+.phone .notices { top: 64px; left: 8px; right: 8px; }
+.phone:has(> .turns) .notices { top: 132px; }
+.phone:has(> .token-card):not(:has(> .sheet)) .notices { top: 4px; } /* cartão aberto: não cobre os botões dele */
+.phone:has(> .dim) .notices { z-index: 8; top: 4px; }
+.phone:has(> .sheet) .notices { top: auto; bottom: 14px; }
+.phone .notice { min-height: 52px; border-radius: 26px; }
+.phone .notice button { min-width: 44px; min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .meter i, .btn { transition: none; } .spin { animation: none; } }

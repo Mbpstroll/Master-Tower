@@ -1,6 +1,5 @@
-// Volume de cada grupo de efeitos, só deste navegador. No computador as linhas ficam na janela da música;
-// no celular, na seção "Efeitos" do painel.
-import { memo, useSyncExternalStore } from 'react'
+// Volume de cada grupo de efeitos, só deste navegador: linhas da janela da música.
+import { useSyncExternalStore } from 'react'
 import { GROUPS } from './catalog'
 import { sfxVolumes } from './player'
 
@@ -19,7 +18,3 @@ export function SfxRows() {
     </>
   )
 }
-
-const SfxPanel = () => <section className="sfx"><h2>Efeitos</h2><SfxRows /></section>
-
-export default memo(SfxPanel)

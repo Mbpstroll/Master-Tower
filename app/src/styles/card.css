@@ -35,5 +35,5 @@
 
 /* celular: fixo no alto da tela, como era, por cima das abas das mesas (senão elas cobrem o ×) */
 @media (max-width: 760px) {
-  .token-card { z-index: 5; top: 54px; left: 12px; right: 12px; width: auto; max-height: 45%; visibility: visible !important; transform: none !important; }
+  .token-card { z-index: 5; top: 62px; left: 12px; right: 12px; width: auto; max-height: 45%; visibility: visible !important; transform: none !important; }
 }

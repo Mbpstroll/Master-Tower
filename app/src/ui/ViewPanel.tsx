@@ -12,7 +12,7 @@ interface Props {
   dice3d: boolean // dados 3D ligados (B-17): só deste navegador
   setDice3d: (v: boolean) => void
   onLookHere?: () => void // só o mestre: leva a câmera de todos pra visão dele (B-31)
-  wallButton?: ReactNode // só no celular: lá não tem a barra, onde esse botão fica no desktop
+  wallButton?: ReactNode // só no celular: no computador ele fica na barra de ferramentas
 }
 
 function ViewPanel({ cam, showGrid, setShowGrid, snap, setSnap, dice3d, setDice3d, onLookHere, wallButton }: Props) {

@@ -67,10 +67,10 @@ app/
                          de arquivo (youtube.ts, file.ts) com a mesma forma (device.ts), o que a tela sabe da música
                          (view.ts) e o player falso dos testes (fake.ts)
       combat/            turnos e iniciativa (B-16): TurnQueue (computador: fila em pé na esquerda, abre a lista no lugar dela), CombatPanel (a
-                         lista completa; no celular é uma seção do painel) e TurnBanner (faixa do celular)
+                         lista completa; no celular a fila fica deitada e a lista sobe de baixo)
       sfx/               efeitos sonoros (B-61): catalog.ts (o ÚNICO lugar que liga evento a arquivo, volume e grupo),
                          player.ts (Web Audio, volume por grupo em 'mesa-sfx-vol'), fromChange.ts (sons que a mesa pede
-                         ao mudar, puro), useSfx (liga isso e o clique dos botões) e SfxPanel (seção "Efeitos").
+                         ao mudar, puro), useSfx (liga isso e o clique dos botões) e SfxRows (os volumes, na janela da música).
                          Arquivos em app/public/sfx/ (provisórios, gerados por app/scripts/make-sfx.py): trocar um som =
                          pôr outro arquivo com o mesmo nome. Som novo = linha no catálogo + sfx('nome') onde acontece.
                          Nada de som vai pela rede: cada pessoa toca na própria máquina
@@ -109,7 +109,7 @@ app/
     scene/               tudo que é 3D (cena, token, arrasto, mapas, props)
     assets/              de onde vêm os arquivos (.glb, imagens, texturas, áudio): src.ts (do id até o endereço que a
                          tela abre, e quanto já chegou), fileStore.ts (guarda no navegador, conexão direta) e claudeSource.ts (envio)
-    ui/                  painéis e componentes da interface (a barra de cima é montada no Table com TopBar, BoardTabs, SoundBar, PeopleBar e Drawers, as gavetas Biblioteca, Novo token, Mapa e Opções, que no celular viram um painel só; as janelas dela abrem pelo usePop, uma por vez, e o CSS fica no styles/topbar.css, com a janela clara `.win`; TokenInspector e AssetInspector são os cartões do item selecionado: scene/CardAnchor prende o cartão ao lado do item e placeCard.ts escolhe o lugar, desviando dos painéis e dos outros tokens; Notice é a faixa única de avisos, e a ordem deles fica no notice.ts), storage.ts (preferências do navegador:
+    ui/                  painéis e componentes da interface (a barra de cima é montada no Table com TopBar, BoardTabs, SoundBar, PeopleBar e Drawers, as gavetas Biblioteca, Novo token, Mapa e Opções; no celular, só pro jogador (classe `phone` no .app, CSS no styles/responsive.css), a barra tem BoardPick, música e Opções, e as janelas sobem de baixo com a alça do Grip; as janelas dela abrem pelo usePop, uma por vez, e o CSS fica no styles/topbar.css, com a janela clara `.win`; TokenInspector e AssetInspector são os cartões do item selecionado: scene/CardAnchor prende o cartão ao lado do item e placeCard.ts escolhe o lugar, desviando dos painéis e dos outros tokens; Notice é a faixa única de avisos, e a ordem deles fica no notice.ts), storage.ts (preferências do navegador:
                          todas as chaves mesa-* na lista PREFS) e useStable (função que não muda, pros painéis com memo)
       sheet/             ficha do personagem: SheetWindow (janela com abas), pages/ (uma página por arquivo),
                          fields/ (campos reaproveitáveis: texto, número, lista arrastável, liga/desliga, tirar)

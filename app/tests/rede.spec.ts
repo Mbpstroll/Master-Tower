@@ -200,6 +200,7 @@ test('tela de entrada fora do Claude: escolha da conexão', async ({ page }) => 
   await page.setViewportSize({ width: 390, height: 844 })
   const w = await page.evaluate(() => document.documentElement.scrollWidth)
   check('celular: nada passa da largura da tela', w <= 390, `${w}px`)
+  check('celular: só dá pra entrar como jogador (B-32)', (await page.locator('.roles, .system-opt, .conn').count()) === 0 && (await page.getByRole('button', { name: 'Entrar', exact: true }).count()) === 1)
   await page.screenshot({ path: path.join(OUT, 'entrada_conexao_celular.png'), fullPage: true })
 })
 
@@ -623,43 +624,44 @@ test('arquivos: canal de envio (B-47, sem navegador)', async () => {
   check('pedido em canal fechado também', await fail(p.get(small.id, () => {})) === 'fechou')
 })
 
-test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ browser }) => {
-  test.setTimeout(300_000)
-  type Net = { state: TableState; getFile: (id: string) => Promise<number> }
-  const net = <T,>(p: Page, f: (n: Net) => T) => p.evaluate(`(${f.toString()})(globalThis.__mesaNet)`) as Promise<T>
-  const mapId = (p: Page) => net(p, n => (n.state.map.kind === 'image' ? n.state.map.src.id : ''))
-  const has = (p: Page, id: string) => p.evaluate(id => new Promise<number>(res => {
-    const r = indexedDB.open('mesa-files', 1)
-    r.onsuccess = () => { const g = r.result.transaction('files').objectStore('files').get(id); g.onsuccess = () => { res((g.result as Blob | undefined)?.size ?? 0); r.result.close() } }
-    r.onerror = () => res(0)
-  }), id)
-  // quanto da cena está magenta (a cor das imagens de teste)
-  const pink = async (p: Page) => p.evaluate(async data => {
-    const i = new Image(); i.src = 'data:image/png;base64,' + data; await i.decode()
-    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height
-    const g = c.getContext('2d')!; g.drawImage(i, 0, 0)
-    const d = g.getImageData(0, 0, i.width, i.height).data
-    let n = 0
-    for (let k = 0; k < d.length; k += 4) if (d[k] > 70 && d[k + 2] > 70 && d[k + 1] < d[k] * 0.6) n++
-    return n / (d.length / 4)
-  }, (await p.screenshot()).toString('base64'))
-  const picture = async (p: Page, w: number, h: number, name: string) => {
-    const url = await p.evaluate(([w, h]) => {
-      const c = document.createElement('canvas'); c.width = w; c.height = h
-      const g = c.getContext('2d')!, d = g.createImageData(w, h)
-      for (let k = 0; k < d.data.length; k += 4) { d.data[k] = 200 + Math.random() * 55; d.data[k + 1] = Math.random() * 60; d.data[k + 2] = 200 + Math.random() * 55; d.data[k + 3] = 255 }
-      g.putImageData(d, 0, 0)
-      return c.toDataURL('image/jpeg', 0.95)
-    }, [w, h])
-    return { name, mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') }
-  }
-  // guarda tudo que o aviso "Recebendo mapa" mostrou
-  const spy = (c: { addInitScript: (f: () => void) => Promise<unknown> }) => c.addInitScript(() => {
-    const seen: string[] = (globalThis as unknown as { __prog: string[] }).__prog = []
-    new MutationObserver(() => { const t = document.querySelector('.notice')?.textContent; if (t?.startsWith('Recebendo mapa') && seen[seen.length - 1] !== t) seen.push(t) }).observe(document, { subtree: true, childList: true, characterData: true })
-  })
-  const seen = (p: Page) => p.evaluate(() => (globalThis as unknown as { __prog: string[] }).__prog)
+// arquivos (B-47): dois cenários, porque três navegadores em 3D num só passavam do tempo no GitHub (B-52)
+type FileNet = { state: TableState; getFile: (id: string) => Promise<number> }
+const fnet = <T,>(p: Page, f: (n: FileNet) => T) => p.evaluate(`(${f.toString()})(globalThis.__mesaNet)`) as Promise<T>
+const mapId = (p: Page) => fnet(p, n => (n.state.map.kind === 'image' ? n.state.map.src.id : ''))
+const has = (p: Page, id: string) => p.evaluate(id => new Promise<number>(res => {
+  const r = indexedDB.open('mesa-files', 1)
+  r.onsuccess = () => { const g = r.result.transaction('files').objectStore('files').get(id); g.onsuccess = () => { res((g.result as Blob | undefined)?.size ?? 0); r.result.close() } }
+  r.onerror = () => res(0)
+}), id)
+// quanto da cena está magenta (a cor das imagens de teste)
+const pink = async (p: Page) => p.evaluate(async data => {
+  const i = new Image(); i.src = 'data:image/png;base64,' + data; await i.decode()
+  const c = document.createElement('canvas'); c.width = i.width; c.height = i.height
+  const g = c.getContext('2d')!; g.drawImage(i, 0, 0)
+  const d = g.getImageData(0, 0, i.width, i.height).data
+  let n = 0
+  for (let k = 0; k < d.length; k += 4) if (d[k] > 70 && d[k + 2] > 70 && d[k + 1] < d[k] * 0.6) n++
+  return n / (d.length / 4)
+}, (await p.screenshot()).toString('base64'))
+const picture = async (p: Page, w: number, h: number, name: string) => {
+  const url = await p.evaluate(([w, h]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const g = c.getContext('2d')!, d = g.createImageData(w, h)
+    for (let k = 0; k < d.data.length; k += 4) { d.data[k] = 200 + Math.random() * 55; d.data[k + 1] = Math.random() * 60; d.data[k + 2] = 200 + Math.random() * 55; d.data[k + 3] = 255 }
+    g.putImageData(d, 0, 0)
+    return c.toDataURL('image/jpeg', 0.95)
+  }, [w, h])
+  return { name, mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') }
+}
+// guarda tudo que o aviso "Recebendo mapa" mostrou
+const spy = (c: { addInitScript: (f: () => void) => Promise<unknown> }) => c.addInitScript(() => {
+  const seen: string[] = (globalThis as unknown as { __prog: string[] }).__prog = []
+  new MutationObserver(() => { const t = document.querySelector('.notice')?.textContent; if (t?.startsWith('Recebendo mapa') && seen[seen.length - 1] !== t) seen.push(t) }).observe(document, { subtree: true, childList: true, characterData: true })
+})
+const seen = (p: Page) => p.evaluate(() => (globalThis as unknown as { __prog: string[] }).__prog)
 
+test('mapa do mestre na conexão direta (B-47)', async ({ browser }) => {
+  test.setTimeout(300_000)
   const H = await openDirect(browser), host = H.page
   await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
@@ -678,7 +680,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   const id = await mapId(host)
   const size = await has(host, id)
   check('mapa: guardado no navegador do mestre', size > 1_000_000, String(size))
-  check('mapa: jogador não consegue pedir arquivo de mesa escondida', await ana.evaluate(id => (globalThis as unknown as { __mesaNet: Net }).__mesaNet.getFile(id).then(() => 'veio', () => 'recusado'), id) === 'recusado')
+  check('mapa: jogador não consegue pedir arquivo de mesa escondida', await ana.evaluate(id => (globalThis as unknown as { __mesaNet: FileNet }).__mesaNet.getFile(id).then(() => 'veio', () => 'recusado'), id) === 'recusado')
   await toggleBoard(host)
   await ana.locator('.board-tab[role=tab]').nth(1).click()
   check('mapa: a imagem chega e aparece pro jogador', await until(async () => (await pink(ana)) > 0.05, 30_000), String(await pink(ana)))
@@ -694,17 +696,35 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await ana.locator('.board-tab[role=tab]').nth(1).click()
   check('jogador recarrega e a imagem volta', await until(async () => (await pink(ana)) > 0.05, 20_000))
   check('...sem baixar de novo', (await seen(ana)).length === 0, (await seen(ana)).join())
+  const errors = [...H.errors, ...A.errors]
+  check('mapa: sem erros de JavaScript', !errors.length, errors.join('; '))
+  for (const c of [H.ctx, A.ctx]) await c.close()
+})
+
+test('retrato do jogador, e o mapa depois que o mestre volta, na conexão direta (B-47)', async ({ browser }) => {
+  test.setTimeout(300_000)
+  const H = await openDirect(browser), host = H.page
+  await createTable(host, 'Mestre')
+  await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  const code = await host.locator('.code-pill b').innerText()
+  await addBoard(host)
+  await until(async () => (await host.locator('.board-tabs').getAttribute('data-current')) !== 'm1')
+  await sendMap(host, 'image', await picture(host, 2400, 1600, 'mapa.jpg'))
+  await until(async () => !!(await mapId(host)), 30_000)
+  const id = await mapId(host)
+  await toggleBoard(host)
+  const A = await openDirect(browser, '#' + code), ana = A.page
+  await joinAs(ana, 'Ana')
+  await ana.waitForSelector('.tag', { timeout: 20000 })
 
   // retrato: o jogador envia, o mestre e um segundo jogador recebem
   const B = await openDirect(browser, '#' + code), bia = B.page
   await joinAs(bia, 'Bia')
   await bia.waitForSelector('.tag', { timeout: 20000 })
-  await ana.locator('.board-tab[role=tab]').first().click()
-  await until(async () => (await ana.locator('.tag').count()) > 0)
   await openToken(ana, 'Kira')
   await ana.locator('.card-more').click()
   await ana.locator('.token-card input[type=file]').setInputFiles(await picture(ana, 400, 500, 'kira.jpg'))
-  const img = (p: Page) => net(p, n => n.state.tokens.find(t => t.name === 'Kira')?.img ?? '')
+  const img = (p: Page) => fnet(p, n => n.state.tokens.find(t => t.name === 'Kira')?.img ?? '')
   check('retrato do jogador entra na mesa', await until(async () => !!(await img(bia)), 15_000))
   const pid = await img(bia)
   check('retrato chega no mestre e no outro jogador', await until(async () => (await has(host, pid)) > 0 && (await has(bia, pid)) > 0, 15_000))
@@ -714,7 +734,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await host.reload(); await goDirect(host)
   await host.fill('.field input', 'Mestre')
   await resumeTable(host)
-  await host.waitForSelector('.board-tab', { timeout: 20000 })
+  await host.waitForSelector('.board-tab', { timeout: 60000 }) // três navegadores em 3D: no GitHub a mesa demora pra desenhar
   await host.locator('.board-tab[role=tab]').nth(1).click()
   check('mestre recarrega e a imagem continua', await until(async () => (await pink(host)) > 0.05, 20_000))
   await until(async () => (await bia.locator('.board-tab[role=tab]').count()) === 2 && (await bia.locator('.people li').count()) >= 2, 30_000)

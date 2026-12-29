@@ -1,10 +1,11 @@
-// Música na barra de cima (computador): a cápsula com o que toca e a janela "Música e som".
+// Música na barra de cima: a cápsula com o que toca e a janela "Música e som".
 // A janela fica sempre montada, só invisível: é dentro dela que o player do YouTube toca.
 import { memo, type ComponentProps } from 'react'
+import Grip from '../../ui/Grip'
 import type { Pop } from '../../ui/usePop'
 import MusicPanel from './MusicPanel'
 
-interface Props extends Omit<ComponentProps<typeof MusicPanel>, 'win'> {
+interface Props extends ComponentProps<typeof MusicPanel> {
   open: boolean
   onPop: (p: Pop) => void
   top: { title: string; by: string } | null // só enquanto há o que tocar
@@ -38,8 +39,9 @@ function SoundBar({ open, onPop, top, ...panel }: Props) {
         <svg viewBox="0 0 20 20" width="21" height="21" aria-hidden><path d="M7 15V4.5l9-2V13M7 15a2.2 2.2 0 1 1-2.2-2.2A2.2 2.2 0 0 1 7 15zM16 13a2.2 2.2 0 1 1-2.2-2.2A2.2 2.2 0 0 1 16 13z" /></svg>
       </button>
       <div className={`win ${open ? '' : 'shut'}`}>
+        <Grip onClose={toggle} />
         <button className="x" onClick={toggle} aria-label="Fechar">×</button>
-        <MusicPanel {...panel} win />
+        <MusicPanel {...panel} />
       </div>
     </div>
   )

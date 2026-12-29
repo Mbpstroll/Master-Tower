@@ -7,7 +7,3 @@
 .board-label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-add { flex: none; width: 44px; height: 44px; align-self: center; font: inherit; font-size: 22px; color: var(--ink); background: none; border: 0; border-radius: 22px; cursor: pointer; }
 .top .board-tab:focus-visible { outline-offset: -3px; }
-@media (max-width: 760px) {
-  .board-tabs { position: absolute; top: 48px; right: 12px; max-width: calc(100% - 130px); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; }
-  .board-tab { height: 44px; }
-}

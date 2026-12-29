@@ -10,7 +10,7 @@ import { addWalls, dragToSpan, eraseWalls, lowersNear, MAX_WALL_CELLS, roomSides
 import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, moveOpening, openingAt, PLAIN, putOpening as put, setDoor, spotFor, WOOD_COLOR } from '../src/table/openings'
 import { toRuns } from '../src/scene/wallPieces'
 import type { Action, DoorLook, Opening, TableState, Wall, WallEdge } from '../src/table/types'
-import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until, camera, leaveTable, resumeTable } from './helpers'
+import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until, camera, leaveTable, resumeTable, drawer } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -284,11 +284,11 @@ test('paredes: construir e apagar entre mestre e jogador (B-35)', async ({ brows
   check('Limpar paredes pede confirmação', (await host.locator('.clear-walls-yes').count()) === 1 && (await cells(host)) === 24)
   await host.locator('.clear-walls-yes').click()
   check('Limpar paredes tira todas nos dois', await both(0), `mestre ${await cells(host)}, jogador ${await cells(player)}`)
-  // celular: sem a barra, o botão fica no painel Visão
+  // celular: sem a barra, o botão fica nas Opções
   await player.setViewportSize({ width: 390, height: 800 })
   await player.locator('[aria-label="Fechar chat"]').click()
-  await player.locator('.panel.left .wall-view').click()
-  check('no celular o botão fica no painel Visão', (await view(player).count()) === 1 && (await textOf(view(player))).trim() === 'Paredes baixas', await textOf(view(player)))
+  await drawer(player, 'opcoes'); await view(player).click()
+  check('no celular o botão fica nas Opções', (await view(player).count()) === 1 && /^Paredes\s+baixas$/.test((await textOf(view(player))).trim()), await textOf(view(player)))
   await player.screenshot({ path: path.join(OUT, 'paredes_celular.png') })
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()

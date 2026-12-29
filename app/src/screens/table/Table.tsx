@@ -1,6 +1,6 @@
 // Tela da mesa: monta a cena 3D, as etiquetas, os painéis e as funcionalidades (features/).
 // Toda mudança na mesa sai daqui como uma ação: session.dispatch({ type, ... }).
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import CalmTick from '../../scene/CalmTick'
 import Scene, { type ControlsRef, type GroundFn } from '../../scene/Scene'
@@ -8,9 +8,11 @@ import { selKey, type GroundPickRef, type Moving, type Picked, type ProjectRef }
 import { useRulerPing } from '../../features/ruler/useRulerPing'
 import { useStageInput } from '../../features/tools/useStageInput'
 import TopBar from '../../ui/TopBar'
+import BoardPick from '../../features/boards/BoardPick'
 import PeopleBar from '../../ui/PeopleBar'
 import { usePop } from '../../ui/usePop'
 import Drawers from '../../ui/Drawers'
+import { useNarrow } from '../../ui/useNarrow'
 import SoundBar from '../../features/music/SoundBar'
 import { useDrawTools } from '../../features/draw/useDrawTools'
 import { useDice3d } from '../../features/dice/useDice3d'
@@ -34,18 +36,13 @@ import Notice from '../../ui/Notice'
 import type { Say, Tip } from '../../ui/notice'
 import { uploadAudio, uploadGlb, uploadItemImage, uploadMapImage, uploadPortrait } from '../../assets/claudeSource'
 import { useMusic, useMusicControls } from '../../features/music/useMusic'
-import MusicPanel from '../../features/music/MusicPanel'
-import CombatPanel from '../../features/combat/CombatPanel'
-import TurnBanner from '../../features/combat/TurnBanner'
 import TurnQueue from '../../features/combat/TurnQueue'
 import { useLivePositions } from './useLivePositions'
 import TokenLabels from '../../ui/TokenLabels'
 import PeopleList from '../../ui/PeopleList'
 import MapPanel from '../../ui/MapPanel'
 import WallViewButton from '../../features/build/WallViewButton'
-import { store } from '../../ui/storage'
 import ViewPanel from '../../ui/ViewPanel'
-import SfxPanel from '../../features/sfx/SfxPanel'
 import { useSfx } from '../../features/sfx/useSfx'
 import BoardTabs from '../../features/boards/BoardTabs'
 import { useBoards } from '../../features/boards/useBoards'
@@ -67,11 +64,6 @@ import type { Runtime } from '../../net/types'
 import type { Session } from '../../net/useSession'
 import type { AssetRef, PropKind, TableAsset, TokenInit, Stroke, Area, LogEntry, Floor, Opening, Wall, TokenPatch } from '../../table/types'
 import { rendered } from '../../renders'
-
-// tela estreita (celular): sem barra de ferramentas, a mesa fica sempre em Selecionar (B-32)
-const NARROW = '(max-width: 760px)'
-const subNarrow = (cb: () => void) => { const m = matchMedia(NARROW); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
-const useNarrow = () => useSyncExternalStore(subNarrow, () => matchMedia(NARROW).matches)
 
 // listas vazias fixas (evita refazer o desenho a cada render enquanto a mesa carrega)
 const NONE_S: Stroke[] = [], NONE_A: Area[] = [], NONE_L: LogEntry[] = [], NONE_W: Wall[] = [], NONE_O: Opening[] = [], NONE_F: Floor[] = []
@@ -107,7 +99,8 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const rp = useRulerPing(session, peers, controlsRef, say)
   const clearRuler = rp.ruler.clear
   const [toolPick, setToolPick] = useState<Tool>('select') // ferramenta da barra (só deste navegador)
-  const narrow = useNarrow()
+  const small = useNarrow()
+  const narrow = small && !isHost // a interface do celular é só do jogador (B-32); mestre com a janela estreita segue com a do computador
   const tool: Tool = narrow ? 'select' : toolPick
   const selecting = tool === 'select' // só Selecionar muda coisas na mesa (B-24)
   const setTool = useStable((t: Tool) => {
@@ -119,9 +112,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   })
   const [snap, setSnap] = useState(true)
   const [showGrid, setShowGrid] = useState(true)
-  // painel do celular, recolhível: lembrado no navegador de cada um
-  const [leftOpen, setLeftOpenState] = useState(() => store.get('mesa-left-open') !== '0')
-  const setLeftOpen = (v: boolean) => { setLeftOpenState(v); store.set('mesa-left-open', v ? '1' : '0') }
   const [wallView, setWallView] = useWallView() // visualização das paredes (B-35)
   const [busy, setBusy] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(() => !matchMedia('(max-width: 760px)').matches)
@@ -209,7 +199,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const sheetToken = sheetFor ? state?.tokens.find(t => t.id === sheetFor && t.kind === 'player') : null
 
   // ficha aberta (B-59): com o mouse nela (ou no celular, onde ela cobre tudo) a cena descansa
-  const calm = !!sheetToken && (sheetHover || narrow)
+  const calm = !!sheetToken && (sheetHover || small)
   const hostHere = peers.some(p => p.presence?.role === 'mestre')
 
   const undo = useStable((dir: 'undo' | 'redo') => session.undo(dir))
@@ -245,7 +235,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       if (sheetToken && !(e.key === 'Escape' && stage.pressed())) {
         if (e.key === 'Escape') { closeSheet(); return }
         // mexendo na ficha: as teclas da mesa ficam paradas (Delete ali não apaga o token selecionado)
-        if (sheetHover || narrow || document.activeElement?.closest('.sheet')) return
+        if (sheetHover || small || document.activeElement?.closest('.sheet')) return
       }
       // objeto selecionado (mestre): Q/E giram, antes do atalho da Borracha (E)
       if (asset && isHost && selecting && (e.key === 'q' || e.key === 'e')) { dispatch({ type: 'patchAsset', id: asset.id, patch: { rot: (asset.rot || 0) + (e.key === 'q' ? 1 : -1) * Math.PI / 4 } }); return }
@@ -307,7 +297,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   // "Novo token" abre o formulário; o token só entra na mesa no "Adicionar"
   const [newKind, setNewKind] = useState<TokenInit['kind']>('player')
   const openNewToken = useStable((kind: TokenInit['kind']) => { setPicked([]); setNewKind(kind); togglePop('novo') })
-  const cancelNewToken = (kind: TokenInit['kind']) => { library.setTab(kind === 'enemy' ? 'enemy' : 'character'); if (narrow) closePop(); else togglePop('lib') }
+  const cancelNewToken = (kind: TokenInit['kind']) => { library.setTab(kind === 'enemy' ? 'enemy' : 'character'); togglePop('lib') }
   const addToken = async (init: TokenInit, image: File | null, joinCombat = false) => {
     let img: string | null = null
     if (image) {
@@ -361,16 +351,21 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
   if (!state) return null // o App só abre a mesa com ela carregada
 
-  // o que mora nas gavetas (no celular, no painel)
+  const people = { peers, boards: boards.tabs, system: getSystem(state.system).short, rev: session.rev }
+  // o que mora nas gavetas
   const mapPanel = isHost && <MapPanel key={state.map.kind} map={state.map} fog={fog.on} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />
   const viewPanel = <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
   const libPanel = isHost && <LibraryPanel tab={library.tab} setTab={library.setTab} mana={mana} busy={busy} characters={library.characters} enemies={library.enemies} onTable={library.onTable} error={library.error}
     onAddProp={onAddProp} onGlb={onAssetGlb} onNewToken={openNewToken} onPlace={library.place} onRemove={library.remove} />
   const newForm = isHost && <NewTokenForm mana={mana} combat={!!state.combat} defaults={tokenDefaults(state.tokens.length + 1, newKind)} canUpload={!!rt.assets} busy={busy} onAdd={addToken} onCancel={cancelNewToken} />
+  // celular: o código e quem está na mesa ficam nas Opções
+  const phoneInfo = narrow && <>
+    <div className="win-part code-part"><span>Mesa <b>{code}</b><small>{people.system}</small></span><button className="btn primary" onClick={copyLink} aria-label={copyText}>Copiar</button></div>
+    <PeopleList {...people} />
+  </>
   const leave = <button className="btn wide leave" onClick={session.leave}>Sair da mesa</button>
-  const people = { peers, boards: boards.tabs, system: getSystem(state.system).short, rev: session.rev }
   return (
-    <div className={`app ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
+    <div className={`app ${narrow ? 'phone' : ''} ${chatOpen ? 'chat-open' : ''} tool-${tool}`}>
       {/* mouse na ficha: a cena só redesenha quando algo muda, mais o ritmo baixo do CalmTick (poupa a placa de vídeo) */}
       <div className="stage" ref={stage.stageRef} onPointerDown={stage.onDown} onPointerMove={stage.onMove} onPointerUp={stage.onUp} onPointerCancel={stage.onCancel}
         data-pings={rp.pings.length} data-rulers={rp.rulers.length} data-strokes={state.strokes.length} data-areas={state.areas.length} data-walls={wallCells(state.walls)} data-openings={state.openings.length} data-floors={floorCells(floors)} data-fog={fog.on ? fogCells(fog) : 'off'} data-live={draw.liveCount} data-turn={state.combat?.turn ?? ''} data-calm={calm ? 1 : 0}>
@@ -386,20 +381,21 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       <TokenLabels tokens={tokens} selKeys={selKeys} labelRefs={labelRefs}
         mana={mana} extraBars={t => (t.kind === 'player' ? tokenBars(state.sheets?.[t.id] ?? blankSheet) : [])} />
 
-      <header className={`top ${pop && !(narrow && newTok) ? 'popped' : ''}`}>
-        <TopBar code={code} copyText={copyText} onCopy={copyLink} />
-        <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} pop={pop} onPop={togglePop} onClose={closePop} onPick={boards.pick}
-          onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
-          busy={!!busy} onExport={boardFile.exportBoard} onImport={boardFile.importBoard} />
-        {/* no celular a música e a lista de pessoas ficam no painel (até a parte do celular da B-07) */}
-        {!narrow && <SoundBar open={pop === 'som'} onPop={togglePop} top={musicCtl.top} music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />}
+      {/* celular: a folha aberta escurece a mesa, e tocar fora fecha sem mexer nela */}
+      {narrow && pop && <button className="dim" data-pop={pop} onClick={closePop} aria-label="Fechar o painel" />}
+      <header className={`top ${pop ? 'popped' : ''}`}>
+        {narrow ? <BoardPick boards={boards.tabs} current={boards.current} pop={pop} onPop={togglePop} onClose={closePop} onPick={boards.pick} /> : <>
+          <TopBar code={code} copyText={copyText} onCopy={copyLink} />
+          <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} pop={pop} onPop={togglePop} onClose={closePop} onPick={boards.pick}
+            onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
+            busy={!!busy} onExport={boardFile.exportBoard} onImport={boardFile.importBoard} />
+        </>}
+        <SoundBar open={pop === 'som'} onPop={togglePop} top={musicCtl.top} music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
         {!narrow && <PeopleBar open={pop === 'gente'} onPop={togglePop} copyText={copyText} onCopy={copyLink} {...people} />}
-        {!narrow && <Drawers pop={pop} onPop={togglePop} onClose={closePop} panels={{ lib: libPanel, novo: newForm, mapa: mapPanel, opcoes: <>{viewPanel}{leave}</> }} />}
+        <Drawers pop={pop} onPop={togglePop} onClose={closePop} panels={{ lib: libPanel, novo: newForm, mapa: mapPanel, opcoes: <>{viewPanel}{phoneInfo}{leave}</> }} />
       </header>
 
-      {narrow
-        ? <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
-        : <TurnQueue state={state} isHost={isHost} many={selected.length > 1} dispatch={dispatch} onPick={pickToken} />}
+      <TurnQueue state={state} isHost={isHost} narrow={narrow} many={selected.length > 1} dispatch={dispatch} onPick={pickToken} />
 
       {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo}>
         <SelectionBar count={selected.length} tokens={state.tokens.filter(t => selectedTokens.includes(t.id))} area={selecting ? draw.picked : null} isHost={isHost}
@@ -410,25 +406,6 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       <Notice connected={session.connected} gaveUp={session.gaveUp} direct={session.direct} isHost={isHost} hostHere={hostHere}
         busy={busy} mapFile={state.map.kind === 'placeholder' ? null : state.map.src.id} tip={tip} saveErr={session.saveErr}
         onReconnect={onReconnect} onCloseErr={session.dropSaveErr} />
-
-      {/* celular: as mesmas coisas num painel só (até a parte do celular da B-07) */}
-      {narrow && !leftOpen && (
-        <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
-          Painel <span className="chev" aria-hidden>›</span>
-        </button>
-      )}
-      {narrow && <aside className="panel left" hidden={!leftOpen}>
-        <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
-        <PeopleList {...people} />
-        {mapPanel}
-        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
-        <CombatPanel state={state} isHost={isHost} dispatch={dispatch} />
-        {viewPanel}
-        <SfxPanel />
-        {libPanel}
-        {leave}
-      </aside>}
-      {narrow && newTok && newForm && <div className="win drawer"><button className="x" onClick={closePop} aria-label="Fechar">×</button>{newForm}</div>}
 
       {token && !newTok && (
         <TokenInspector key={`ins-${token.id}`} ref={cardRef} token={token} isHost={isHost} canUpload={!!rt.assets} busy={busy}
@@ -443,7 +420,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <ChatPanel log={visibleLog} rolling={dice.hidden} dispatch={dispatch} hostHere={hostHere} open={chatOpen} setOpen={setChatOpen} narrow={narrow} />
 
-      {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} waitingInit={state.combat?.list.some(e => e.id === sheetToken.id && e.init === null) ?? false} dispatch={dispatch} hostHere={hostHere} onPortrait={rt.assets ? sendPortrait : undefined} onItemImage={rt.assets ? sendItemImage : undefined} busy={!!busy} full={narrow} onHover={setSheetHover} onClose={closeSheet} />}
+      {sheetToken && <SheetWindow key={sheetToken.id} token={sheetToken} system={state.system} saved={state.sheets?.[sheetToken.id]} log={visibleLog} rolling={dice.hidden} waitingInit={state.combat?.list.some(e => e.id === sheetToken.id && e.init === null) ?? false} dispatch={dispatch} hostHere={hostHere} onPortrait={rt.assets ? sendPortrait : undefined} onItemImage={rt.assets ? sendItemImage : undefined} busy={!!busy} full={small} onHover={setSheetHover} onClose={closeSheet} />}
 
       <Dice3d dice={dice} />
     </div>

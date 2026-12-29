@@ -1,4 +1,4 @@
-/* Combate (B-16, visual da B-07). section.combat, porque a página de combate da ficha é um div com a mesma classe. A lista completa (.combat) é a mesma flutuando no computador e no painel do celular */
+/* Combate (B-16, visual da B-07). section.combat, porque a página de combate da ficha é um div com a mesma classe. */
 section.combat { display: flex; flex-direction: column; gap: 8px; }
 section.combat button { cursor: pointer; }
 .combat-head { display: flex; align-items: center; gap: 4px; }
@@ -35,12 +35,12 @@ input.init-val::-webkit-inner-spin-button { appearance: none; }
 .turns button { cursor: pointer; }
 .turns .btn:disabled, .turns .combat-prev:disabled { opacity: 0.45; cursor: default; }
 .turn-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* só pro leitor de tela */
-.combat.float { width: 340px; min-height: 0; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
-.combat.float > * { flex: none; }
-.combat.float .combat-head { padding-left: 6px; }
-.combat.float h2 { font: 700 25px/28px 'Cormorant Garamond', Georgia, serif; color: var(--ink); }
-.combat.float .x { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--ink); }
-.combat.float .init-list { flex: 0 1 auto; min-height: 50px; overflow-y: auto; }
+section.combat { width: 340px; min-height: 0; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
+section.combat > * { flex: none; }
+section.combat .combat-head { padding-left: 6px; }
+section.combat h2 { font: 700 25px/28px 'Cormorant Garamond', Georgia, serif; color: var(--ink); }
+section.combat .x { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--ink); }
+section.combat .init-list { flex: 0 1 auto; min-height: 50px; overflow-y: auto; }
 .turns-open { flex: none; height: 40px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 7px; font: inherit; color: var(--ink); background: var(--panel); border: 0; border-radius: 20px; box-shadow: 0 8px 20px rgba(10, 10, 18, 0.5); }
 .turns-open b { font: 700 22px 'Cormorant Garamond', Georgia, serif; }
 .turns-gm, .turn-name { height: 36px; padding: 0 16px 0 18px; font-weight: 700; line-height: 36px; white-space: nowrap; color: #1e202c; background: var(--light); border-radius: 18px; }
@@ -58,8 +58,27 @@ input.init-val::-webkit-inner-spin-button { appearance: none; }
 .turns > .btn, .turns-pass > * { box-shadow: 0 8px 20px rgba(10, 10, 18, 0.5); }
 .turns-pass .combat-prev { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; color: var(--ink); background: var(--panel); border: 0; border-radius: 22px; }
 
-/* celular: faixa de quem é a vez */
-.turn-banner { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px;
-  font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid rgba(120, 220, 255, 0.7); border-radius: 99px; padding: 5px 14px; white-space: nowrap; }
-.turn-banner.enemy { border-color: rgba(255, 120, 100, 0.75); }
-.turn-banner .round { color: var(--dim); font-size: 13px; }
+/* celular: a fila deitada embaixo da barra, e a lista numa folha que sobe de baixo */
+.phone .turns { top: 62px; left: 10px; right: 0; height: 64px; max-height: none; flex-direction: row; align-items: center; gap: 8px; }
+.phone .turns:has(> .combat) { z-index: 6; }
+.phone .turns-open { height: 44px; padding: 0 12px 0 14px; }
+.phone .turns-open svg { transform: rotate(90deg); }
+.phone .turns > .queue { flex: 1; width: auto; height: 64px; flex-direction: row; align-items: center; gap: 8px; padding-right: 10px; overflow: auto hidden; scrollbar-width: none; pointer-events: auto; }
+.phone .queue button { min-width: 44px; max-width: none; }
+.phone .queue .ring { padding: 4px; }
+.phone .queue .face { width: 38px; height: 38px; font-size: 22px; }
+.phone .queue .now .face { width: 46px; height: 46px; }
+.phone .queue .turn-name { height: 32px; padding: 0 14px 0 16px; line-height: 32px; }
+.phone .turn-init { margin: 28px 0 0 -12px; }
+.phone section.combat { position: fixed; z-index: 1; inset: auto 0 0; width: auto; height: min(430px, 60%); padding: 26px 12px 16px; border-width: 1px 0 0; border-radius: 22px 22px 0 0; box-shadow: 0 -14px 34px rgba(8, 8, 16, 0.6); }
+.phone section.combat.full { height: calc(100% - 64px); }
+.phone section.combat h2 { font-size: 27px; }
+.phone section.combat .x { width: 44px; height: 44px; }
+.phone section.combat .x svg { transform: rotate(-90deg); }
+.phone section.combat .init-list { flex: 1 1 auto; gap: 5px; }
+.phone .init-row { height: 56px; gap: 12px; border-radius: 14px; }
+.phone .init-row .face { width: 42px; height: 42px; font-size: 24px; }
+.phone .init-row .iname { font-size: 17px; }
+.phone .init-val { font: 700 25px 'Cormorant Garamond', Georgia, serif; }
+.phone .init-row .init-roll { width: 48px; height: 48px; border-radius: 24px; }
+.phone :is(.combat-add-open, .combat-add-list button) { min-height: 48px; border-radius: 24px; }
