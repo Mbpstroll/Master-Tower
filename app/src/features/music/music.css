@@ -1,4 +1,4 @@
-/* Música (B-04): seção do painel da esquerda e a pílula no topo */
+/* Música (B-04): janela da barra de cima ou, no celular, seção do painel. A cápsula fica no styles/topbar.css */
 .music-now { display: grid; gap: 2px; margin-bottom: 8px; }
 .music-title { font-weight: 600; overflow-wrap: anywhere; }
 .music-now .muted { font-size: 13px; color: var(--dim); }
@@ -16,5 +16,5 @@
 .music-vol .btn.sm { flex: 0 0 76px; }
 .music-vol input { flex: 1; min-width: 0; accent-color: var(--gold); }
 .music-vol b { font-size: 13px; font-weight: 500; min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
-.pill.music-pill { color: var(--gold); border-color: var(--btn-edge); pointer-events: auto; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pill.music-pill .mini { margin-left: 6px; }
+.win .yt-slot, .win .yt-slot :is(iframe, .yt-fake) { width: 100%; height: 148px; }
+.win .music .sfx-row { margin: 0; font-size: 15px; }

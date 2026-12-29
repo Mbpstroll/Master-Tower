@@ -1,4 +1,5 @@
-// Seção "Música" do painel da esquerda (B-04): o que está tocando, controles, link do YouTube,
+// Música (B-04): no computador é a janela da barra de cima (`win`, com os cinco volumes), no celular a seção do painel.
+// Mostra o que está tocando, controles, link do YouTube,
 // arquivo de áudio (só o mestre) e o volume desta pessoa.
 import { memo, useEffect, useRef, useState } from 'react'
 import FileButton from '../../ui/FileButton'
@@ -6,8 +7,10 @@ import { fmtTime, srcKey } from './sync'
 import type { Music } from '../../table/types'
 import type { MusicView } from './view'
 import { rendered } from '../../renders'
+import { SfxRows } from '../sfx/SfxPanel'
 
 interface Props {
+  win?: boolean
   music: Music | null
   view: MusicView
   isHost: boolean
@@ -23,7 +26,7 @@ interface Props {
 
 const STATUS: Record<string, string> = { loading: 'carregando…', playing: 'tocando', paused: 'pausada', ended: 'terminou', blocked: 'som barrado pelo navegador', error: '' }
 
-function MusicPanel({ music, view, isHost, busy, onLink, onFile, onPlay, onPause, onSeek, onLoop, onStop }: Props) {
+function MusicPanel({ win, music, view, isHost, busy, onLink, onFile, onPlay, onPause, onSeek, onLoop, onStop }: Props) {
   rendered('MusicPanel')
   const [link, setLink] = useState('')
   const [bad, setBad] = useState(false)
@@ -38,13 +41,13 @@ function MusicPanel({ music, view, isHost, busy, onLink, onFile, onPlay, onPause
   return (
     <section className="music" data-status={status} data-time={time.toFixed(1)} data-dur={dur?.toFixed(1) ?? ''}
       data-target={view.target?.pos.toFixed(1) ?? ''} data-loop={music?.loop ? '1' : '0'}>
-      <h2>Música</h2>
+      <h2>{!win ? 'Música' : music ? title : 'Nenhuma música'}</h2>
       {music ? (
         <div className="music-now">
-          <b className="music-title">{title}</b>
+          {!win && <b className="music-title">{title}</b>}
           <span className="muted">colocada por {music.by}{status !== 'error' && STATUS[status] ? ` · ${STATUS[status]}` : ''}</span>
         </div>
-      ) : <p className="note">Nenhuma música tocando.</p>}
+      ) : <p className="note">{win ? 'Coloque uma pra todo mundo ouvir' : 'Nenhuma música tocando.'}</p>}
       {/* vídeo pequeno do YouTube: o player monta aqui dentro (o React não mexe no que tem dentro) */}
       <div className="yt-slot" ref={view.slotRef} hidden={!(music?.src.kind === 'yt' && !failed)} />
       {failed && <p className="note warn music-err">{failed}</p>}
@@ -53,8 +56,8 @@ function MusicPanel({ music, view, isHost, busy, onLink, onFile, onPlay, onPause
         <>
           <div className="row music-ctrl">
             {on
-              ? <button className="btn music-pause" onClick={onPause}>Pausar</button>
-              : <button className="btn music-play" onClick={onPlay}>Tocar</button>}
+              ? <button className={`btn music-pause ${win ? 'primary' : ''}`} onClick={onPause}>Pausar</button>
+              : <button className={`btn music-play ${win ? 'primary' : ''}`} onClick={onPlay}>Tocar</button>}
             <button className={`btn music-loop ${music.loop ? 'on' : ''}`} aria-pressed={music.loop} onClick={() => onLoop(!music.loop)}
               title="Quando a faixa acabar, começa de novo (pra todo mundo)">Repetir</button>
             <button className="btn ghost music-stop" onClick={onStop} title="Tira a música da mesa (pra todo mundo)">Parar</button>
@@ -63,21 +66,35 @@ function MusicPanel({ music, view, isHost, busy, onLink, onFile, onPlay, onPause
           <Seek key={srcKey(music.src)} time={time} dur={dur} onSeek={onSeek} />
         </>
       )}
+      {win && <b className="win-part">{music ? 'Trocar música' : 'Colocar música'}</b>}
       <form className="row music-link" onSubmit={submit}>
         <input className={bad ? 'bad' : ''} value={link} onChange={e => { setLink(e.target.value); setBad(false) }}
           placeholder="Link do YouTube" aria-label="Link do YouTube" />
-        <button className="btn" type="submit">{music ? 'Trocar' : 'Tocar'}</button>
+        <button className={`btn ${win ? 'primary' : ''}`} type="submit">{music && !win ? 'Trocar' : 'Tocar'}</button>
       </form>
       {bad && <p className="note warn">Esse link não é de um vídeo do YouTube.</p>}
       {isHost && <div className="row"><FileButton accept="audio/*" disabled={!!busy} onFile={onFile}>Arquivo de áudio</FileButton></div>}
-      <div className="row music-vol">
-        <button className={`btn sm music-mute ${view.muted ? 'on' : ''}`} aria-pressed={view.muted} onClick={() => view.setMuted(!view.muted)}>
-          {view.muted ? 'Sem som' : 'Som'}
-        </button>
-        <input type="range" min={0} max={100} step={1} value={view.vol} aria-label="Volume (só pra você)"
-          onChange={e => { view.setVol(+e.target.value); if (view.muted) view.setMuted(false) }} />
-        <b>{view.vol}</b>
-      </div>
+      {win ? (
+        <div className="win-part">
+          <b>Volume, só pra você</b>
+          <label className="sfx-row music-vol">
+            <span>Música</span>
+            <input type="range" min={0} max={100} step={5} value={view.muted ? 0 : view.vol} aria-label="Volume da música"
+              onChange={e => { view.setVol(+e.target.value); if (view.muted) view.setMuted(false) }} />
+            <span className="sfx-val">{view.muted || !view.vol ? 'mudo' : view.vol}</span>
+          </label>
+          <SfxRows />
+        </div>
+      ) : (
+        <div className="row music-vol">
+          <button className={`btn sm music-mute ${view.muted ? 'on' : ''}`} aria-pressed={view.muted} onClick={() => view.setMuted(!view.muted)}>
+            {view.muted ? 'Sem som' : 'Som'}
+          </button>
+          <input type="range" min={0} max={100} step={1} value={view.vol} aria-label="Volume (só pra você)"
+            onChange={e => { view.setVol(+e.target.value); if (view.muted) view.setMuted(false) }} />
+          <b>{view.vol}</b>
+        </div>
+      )}
     </section>
   )
 }

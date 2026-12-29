@@ -186,7 +186,6 @@ textarea.sheet-input { resize: vertical; line-height: 1.4; }
 .system-opt.on b, .conn-opt.on b { color: inherit; }
 .system-opt:focus-visible, .conn-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-.system-pill { color: var(--gold); }
 
 /* janela estreita (e celular) */
 @container sheet (max-width: 700px) {

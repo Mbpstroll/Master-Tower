@@ -1,32 +1,35 @@
 import { memo } from 'react'
 import { MAX_PEOPLE } from '../table/state'
 import type { Peer } from '../net/types'
-import type { BoardTab } from '../features/boards/BoardTabs'
 import { rendered } from '../renders'
+import { byArrival, isGm, nameOf, samePeople, type PeopleProps } from './people'
+
+export const Avatar = ({ p }: { p: Peer }) => <span className={`avatar ${isGm(p) ? 'gm' : ''}`} aria-hidden>{[...nameOf(p)][0]}</span>
 
 // Quem está na mesa, em ordem de chegada. Com mais de uma mesa, mostra em qual cada um está (B-36);
 // mesa que eu não recebo (escondida, pro jogador) fica sem nome
-function PeopleList({ peers, boards }: { peers: Peer[]; boards: BoardTab[] }) {
+function PeopleList({ peers, boards, system, rev }: PeopleProps) {
   rendered('PeopleList')
-  const people = [...peers].sort((a, b) => (a.presence?.joinedAt || 0) - (b.presence?.joinedAt || 0))
   return (
     <section>
-      <h2>Na mesa <span className="count">{people.length}/{MAX_PEOPLE}</span></h2>
+      <h2>Na mesa <span className="count">{peers.length}/{MAX_PEOPLE}</span></h2>
       <ul className="people">
-        {people.map(p => (
+        {byArrival(peers).map(p => (
           <li key={p.peer}>
-            <span className={`dot ${p.presence?.role === 'mestre' ? 'gm' : ''}`} />
-            <span className="pname">{String(p.presence?.nick || 'Chegando…')}</span>
-            {p.isMe && p.sameTab && <span className="you">você</span>}
-            {p.presence?.role === 'mestre' && <span className="role">mestre</span>}
+            <Avatar p={p} />
+            <span className="who">
+              <span className="pname">{nameOf(p)}</span>
+              {p.isMe && p.sameTab && <span className="you">você</span>}
+              <span className="role">{isGm(p) ? 'mestre' : 'jogador'}</span>
+            </span>
             {boards.length > 1 && <span className="where">{boards.find(b => b.id === (p.presence?.board ?? boards[0].id))?.name ?? ''}</span>}
           </li>
         ))}
       </ul>
+      {!peers.some(isGm) && <p className="gm-away"><b>Mestre</b> Fora da mesa</p>}
+      <p className="note about">Sistema da mesa: <b className="system-name">{system}</b> <span className="ver">v{rev}</span></p>
     </section>
   )
 }
 
-// a presença muda a cada movimento de mouse dos outros, mas a lista só mostra quem está e o papel de cada um
-const shown = (peers: Peer[]) => peers.map(p => `${p.peer}|${p.presence?.nick ?? ''}|${p.presence?.role ?? ''}|${p.presence?.joinedAt ?? 0}|${p.isMe && p.sameTab}|${p.presence?.board ?? ''}`).join(';')
-export default memo(PeopleList, (a, b) => a.boards === b.boards && shown(a.peers) === shown(b.peers))
+export default memo(PeopleList, samePeople)

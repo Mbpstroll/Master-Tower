@@ -1,7 +1,6 @@
 /* Telas estreitas (celular) */
 @media (max-width: 760px) {
-  .top h1 { font-size: 20px; }
-  .pill:not(.code-pill) { display: none; }
+  :root { --top: 60px; }
   .left { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 38%; }
   .notices { top: 106px; left: 8px; right: 8px; } /* embaixo do código, das mesas e da aba do painel */
   .app:has(> .panel.right):not(:has(> .sheet)) .notices { top: 4px; } /* painel do token aberto: não cobre os botões dele */

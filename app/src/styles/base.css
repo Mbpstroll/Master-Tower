@@ -18,7 +18,9 @@ Variável nova usada em botão, campo ou barra comum também precisa do valor an
   --ink: #dcdbe6;
   --dim: #a3a4b8;
   --gold: #bfc0d1; /* destaque em texto, borda: lavanda na mesa, e cada ficha põe a cor dela. O roxo como texto não dá contraste */
+  --mark: #8d7fc0; /* risco da aba aberta e bolinhas: roxo claro, nunca em texto */
   --focus: #dcdbe6;
+  --top: 68px; /* onde começa o que fica embaixo da barra de cima */
   --hp: #d0473f;
   --mp: #3f86d8;
   --hp-fill: var(--hp) url(./textures/vermelho.jpg) 0 0 / 170px;

@@ -1,13 +1,13 @@
-// Seção "Efeitos" do painel da esquerda: um volume por grupo, só deste navegador.
+// Volume de cada grupo de efeitos, só deste navegador. No computador as linhas ficam na janela da música;
+// no celular, na seção "Efeitos" do painel.
 import { memo, useSyncExternalStore } from 'react'
 import { GROUPS } from './catalog'
 import { sfxVolumes } from './player'
 
-function SfxPanel() {
+export function SfxRows() {
   const vol = useSyncExternalStore(sfxVolumes.subscribe, sfxVolumes.get)
   return (
-    <section className="sfx">
-      <h2>Efeitos</h2>
+    <>
       {GROUPS.map(g => (
         <label key={g.id} className="sfx-row" data-group={g.id}>
           <span>{g.label}</span>
@@ -16,8 +16,10 @@ function SfxPanel() {
           <span className="sfx-val">{vol[g.id] ? Math.round(vol[g.id] * 100) : 'mudo'}</span>
         </label>
       ))}
-    </section>
+    </>
   )
 }
+
+const SfxPanel = () => <section className="sfx"><h2>Efeitos</h2><SfxRows /></section>
 
 export default memo(SfxPanel)

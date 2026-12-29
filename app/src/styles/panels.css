@@ -1,10 +1,9 @@
-/* Barra do topo, painéis, botões, inspetor, dica e avisos */
-.top { position: absolute; top: 14px; left: 16px; display: flex; gap: 12px; align-items: center; pointer-events: none; }
+/* Etiquetas, painéis, botões, inspetor, dica e avisos */
 .pill { font-size: 13px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); padding: 3px 10px; border-radius: 99px; }
 
-.panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); max-height: calc(100% - 120px); overflow-y: auto; }
-.left { top: 60px; left: 16px; width: 248px; }
-.right { top: 60px; right: 16px; width: 272px; }
+.panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); max-height: calc(100% - var(--top) - 60px); overflow-y: auto; }
+.left { top: var(--top); left: 16px; width: 248px; }
+.right { top: var(--top); right: 16px; width: 272px; }
 section + section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 
 .row { display: flex; gap: 8px; margin-bottom: 8px; }
@@ -54,7 +53,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .sw.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg) inset; }
 
 /* faixa única de avisos (ui/Notice): embaixo da barra de cima, um por vez. Só os botões dela pegam o clique */
-.notices { position: absolute; z-index: 6; top: 56px; left: 16px; right: 16px; display: flex; justify-content: center; align-items: flex-start; pointer-events: none; }
+.notices { position: absolute; z-index: 6; top: 66px; left: 16px; right: 16px; display: flex; justify-content: center; align-items: flex-start; pointer-events: none; }
 .notice { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; max-width: 440px; min-height: 48px; padding: 4px 6px 4px 20px; border-radius: 24px; border: 1px solid rgba(191, 192, 209, 0.35); box-shadow: 0 12px 30px rgba(8, 8, 16, 0.65); background: var(--light); color: #1e202c; font-weight: 700; line-height: 20px; }
 .notice.info { background: var(--panel); color: var(--ink); }
 .notice.late { animation: notice-in 0.2s 0.8s backwards; }
@@ -68,13 +67,13 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .spin { flex: none; width: 18px; height: 18px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes notice-in { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-/* desvia do que divide o alto da tela com ela: faixa do combate, opções da ferramenta (até 136px) e painel do token */
-@media (min-width: 761px) { .turn-banner ~ .notices { top: 98px; } }
-.app:has(.tool-opts) .notices { top: 146px; }
+/* desvia do que divide o alto da tela com ela: faixa do combate, opções da ferramenta (até 144px) e painel do token */
+@media (min-width: 761px) { .turn-banner ~ .notices { top: 106px; } }
+.app:has(.tool-opts) .notices { top: 154px; }
 @media (min-width: 1300px) { .chat-open:has(> .panel.right) .notices { left: 334px; right: 616px; } }
 /* com a ficha aberta vai pro pé, pra não cobrir as abas dela */
 .app:has(> .sheet) .notices { top: auto; bottom: 14px; }
-.panel, .top { z-index: 2; }
+.panel { z-index: 2; }
 .ver { color: var(--dim); font-size: 11px; margin-left: 4px; font-variant-numeric: tabular-nums; }
 
 /* painel do token: tipo jogador/inimigo (B-01) */
@@ -94,7 +93,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .new-token .nt-actions .btn { flex: 1; min-height: 42px; }
 
 /* barra de ferramentas (B-24, B-25): coluna ao lado do painel da esquerda */
-.tool-col { position: absolute; top: 60px; left: 276px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
+.tool-col { position: absolute; top: var(--top); left: 276px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
 /* visualização das paredes: quadro próprio embaixo da barra; no celular é um botão do painel Visão */
 .wall-view { display: grid; place-items: center; height: 52px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; padding: 0; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
 .wall-view:hover { border-color: var(--btn-edge); }
@@ -142,7 +141,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .look-here { margin-top: 6px; }
 
 /* opções da ferramenta ativa (B-28, B-29), ao lado da barra */
-.tool-opts { position: absolute; top: 60px; left: 334px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
+.tool-opts { position: absolute; top: var(--top); left: 334px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
 .tool-opts .opt { min-height: 32px; padding: 0 12px; font: inherit; font-size: 13px; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
 .tool-opts .opt.sm { padding: 0 8px; }
 .tool-opts .opt:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
@@ -180,10 +179,9 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .left-close { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: grid; place-items: center; font-size: 20px; line-height: 1; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
 .left-close:hover { color: var(--ink); background: var(--hover); }
 .left-close:focus-visible, .left-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.left-tab { position: absolute; top: 60px; left: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; font: 700 15px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+.left-tab { position: absolute; top: var(--top); left: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; font: 700 15px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
 .left-tab:hover { border-color: var(--btn-edge); }
-.left-tab .count { font-weight: 400; color: var(--dim); font-size: 13px; }
 .left-tab .chev { font-size: 18px; color: var(--gold); }
 /* recolhido: a barra e as opções descem pra baixo da aba, encostadas na esquerda */
-.app.left-closed .tool-col { top: 112px; left: 16px; }
-.app.left-closed .tool-opts { top: 112px; left: 74px; }
+.app.left-closed .tool-col { top: calc(var(--top) + 52px); left: 16px; }
+.app.left-closed .tool-opts { top: calc(var(--top) + 52px); left: 74px; }

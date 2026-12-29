@@ -2,7 +2,7 @@
 // O som de verdade não dá pra ouvir aqui: confere pelo contador __mesaSfx.played (o que tocaria)
 // e que os arquivos do catálogo abrem como áudio no navegador.
 import { test, type Page } from '@playwright/test'
-import { check, dragToken, openPair, results, rollDice, savedTokens, until } from './helpers'
+import { check, dragToken, openPair, results, rollDice, savedTokens, until, openSound } from './helpers'
 import { defaultState } from '../src/table/state'
 import { applyAction } from '../src/table/actions'
 import { soundsFor } from '../src/features/sfx/fromChange'
@@ -124,9 +124,11 @@ test('sons: mestre e jogador', async ({ browser }) => {
   check('combate começa: os dois ouvem', await heard(host, 'combat.start') && await heard(player, 'combat.start'))
 
   // volume por grupo: Mesa no zero, só neste navegador
+  await openSound(host)
   await host.locator('.sfx-row[data-group="table"] input').fill('0')
   check('volume no zero mostra "mudo" e fica lembrado', (await host.locator('.sfx-row[data-group="table"] .sfx-val').innerText()) === 'mudo'
     && (await host.evaluate(() => localStorage.getItem('mesa-sfx-vol') ?? '')).includes('"table":0'))
+  await host.keyboard.press('Escape')
   await clear(host); await clear(player)
   await dragToken(host, 'Thalos', { dx: -15, dy: 12 })
   check('com Mesa no zero, o mestre não ouve o token', await heard(player, 'token.drop') && !(await played(host)).some(n => n.startsWith('token.')), (await played(host)).join())

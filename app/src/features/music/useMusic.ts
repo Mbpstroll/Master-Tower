@@ -140,6 +140,6 @@ export function useMusicControls(music: Music | null, mv: MusicView, dispatch: (
   // o que aparece no topo da mesa (só muda quando o que se vê muda)
   const show = !!music && mv.status !== 'ended' && mv.status !== 'none'
   const title = mv.title || music?.name || '', by = music?.by ?? ''
-  const top = useMemo(() => (show ? { title, by, blocked: mv.blocked, unlock: mv.unlock } : null), [show, title, by, mv.blocked, mv.unlock])
+  const top = useMemo(() => (show ? { title, by } : null), [show, title, by])
   return { send, handlers, top }
 }

@@ -285,7 +285,7 @@ test('painel da esquerda recolhível (mestre e jogador)', async ({ browser }) =>
     check(`${who}: painel aberto no começo, sem aba`, await panel.isVisible() && (await tab.count()) === 0)
     await page.locator('.left-close').click()
     check(`${who}: recolher esconde o painel e mostra a aba`, !(await panel.isVisible()) && await tab.isVisible())
-    check(`${who}: a aba mostra quantos estão na mesa`, /Na mesa\s*2\/10/.test(await tab.innerText()), await tab.innerText())
+    check(`${who}: a barra de cima mostra quantos estão na mesa`, (await page.locator('.people-open').innerText()).includes('2/10') && (await tab.innerText()).includes('Painel'), await tab.innerText())
     const barX1 = (await bar.boundingBox())!.x
     check(`${who}: a barra encosta na esquerda`, barX1 < 40 && barX1 < barX0, `${barX0} → ${barX1}`)
     check(`${who}: a escolha fica guardada no navegador`, (await page.evaluate(() => localStorage.getItem('mesa-left-open'))) === '0')

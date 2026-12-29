@@ -3,7 +3,7 @@
 // que carrega, toca pelo relógio da página e para no fim como o de verdade. O arquivo de áudio é de verdade.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, FIXTURES, openPair, OUT, results, savedState, until, verOf } from './helpers'
+import { check, FIXTURES, openPair, OUT, results, savedState, until, verOf, openSound } from './helpers'
 import { musicTarget } from '../src/features/music/sync'
 import { parseYouTube } from '../src/features/music/youtube'
 import type { Music } from '../src/table/types'
@@ -49,6 +49,7 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
   const { ctx, host, player, code, errors } = await openPair(browser, { musicFake: { dur: 60, loadMs: 300 }, playerSkew: 60_000 })
   check('começa sem música', (await status(host)) === 'none' && (await status(player)) === 'none')
 
+  await openSound(host); await openSound(player)
   // jogador cola um link que não é do YouTube, depois um que é
   await sec(player).locator('.music-link input').fill('https://vimeo.com/123')
   await sec(player).locator('.music-link button').click()
@@ -117,11 +118,11 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
   // volume: só desta pessoa, não muda a mesa
   const rev0 = await verOf(host) // a versão na tela, e não a do banco, que grava um pouco depois
   await sec(player).locator('.music-vol input').fill('30')
-  await sec(player).locator('.music-mute').click()
+  await player.locator('.music-pill .music-mute').click()
   await player.waitForTimeout(800) // fixa de propósito: prova que mexer no volume NÃO vira mudança na mesa
   check('volume não vai pra mesa', (await verOf(host)) === rev0)
   check('volume fica lembrado no navegador', await player.evaluate(() => localStorage.getItem('mesa-music-vol') === '30' && localStorage.getItem('mesa-music-mute') === '1'))
-  await sec(player).locator('.music-mute').click()
+  await player.locator('.music-pill .music-mute').click()
 
   // jogador não coloca arquivo: nem botão, nem pedido forjado
   check('jogador não tem botão de arquivo', (await sec(player).locator('button', { hasText: 'Arquivo de áudio' }).count()) === 0)
@@ -149,6 +150,14 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
   check('relógio da música não passa da duração', clocks.every(c => { const [a, b] = c.split(' / '); return toS(a) <= toS(b) && toS(b) === 20 }), clocks.join(' | '))
   await host.screenshot({ path: path.join(OUT, 'musica_mestre.png') })
 
+  // fechar a janela não para a música, e a cápsula pausa pra todo mundo
+  await player.keyboard.press('Escape')
+  const tShut = await time(player)
+  check('com a janela fechada a música segue tocando', !(await sec(player).isVisible()) && await until(async () => (await time(player)) > tShut + 1))
+  await player.locator('.music-pill .bar-play').click()
+  check('pausar pela cápsula para nos dois', await until(async () => (await status(host)) === 'paused' && (await status(player)) === 'paused'))
+  await openSound(player)
+
   // parar: some pros dois
   await sec(player).locator('.music-stop').click()
   check('parar tira a música pros dois', await until(async () => (await status(host)) === 'none' && (await status(player)) === 'none'))
@@ -159,6 +168,7 @@ test('música: YouTube e arquivo entre mestre e jogador (B-04)', async ({ browse
 test('música: som barrado pelo navegador até um clique (B-04)', async ({ browser }) => {
   // no jogador o player falso finge que o navegador barrou o som até o primeiro clique depois da música aparecer
   const { ctx, host, player, errors } = await openPair(browser, { musicFake: { dur: 60 }, playerFake: { dur: 60, block: true } })
+  await openSound(host)
   await sec(host).locator('.music-link input').fill('youtu.be/dQw4w9WgXcQ')
   await sec(host).locator('.music-link button').click()
   check('quem não clicou fica com o som barrado', await until(async () => (await status(player)) === 'blocked'))

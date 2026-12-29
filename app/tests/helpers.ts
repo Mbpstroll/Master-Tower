@@ -44,6 +44,23 @@ export async function steady(page: Page, name: string, ms = process.env.CI ? 20_
   return false
 }
 
+// ---- barra de cima (B-07, 1C) ----
+export const openSound = async (page: Page) => { await page.locator('.sound-open').click() }
+// mestre: menu da mesa aberta (se já não estiver aberto)
+export async function boardMenu(page: Page) {
+  if (!(await page.locator('.board-menu').count())) await page.locator('.board-tab.on').click()
+}
+export async function addBoard(page: Page) {
+  await page.locator('.board-add').click()
+  await page.locator('.board-empty').click()
+}
+// liberar ou esconder a mesa aberta, e fecha o menu
+export async function toggleBoard(page: Page) {
+  await boardMenu(page)
+  await page.locator('.board-open').click()
+  await page.keyboard.press('Escape')
+}
+
 // texto do (primeiro) elemento, ou '' se ele não existe agora. Nunca usar innerText() em algo que pode não existir:
 // o Playwright fica esperando ele aparecer até estourar o tempo do cenário (o check vira timeout em vez de falha)
 export const textOf = async (l: Locator) => (await l.allInnerTexts())[0] ?? ''

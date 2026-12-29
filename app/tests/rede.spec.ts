@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf, projector } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, samePoint, savedTokens, steady, tagPos, until, textOf, projector, addBoard, boardMenu, openSound, toggleBoard } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -439,6 +439,7 @@ test('música na conexão direta (B-04)', async ({ browser }) => {
 
   const off = await until(async () => Math.abs(((await player.evaluate(() => (globalThis as unknown as { __mesaNet: { clock?: number } }).__mesaNet.clock)) ?? 0) - 120_000) < 500, 10_000)
   check('direta: jogador acerta o relógio com o do mestre', off, String(await player.evaluate(() => (globalThis as unknown as { __mesaNet: { clock?: number } }).__mesaNet.clock)))
+  await openSound(host); await openSound(player)
   await sec(player).locator('.music-link input').fill('https://youtu.be/dQw4w9WgXcQ')
   await sec(player).locator('.music-link button').click()
   check('direta: música do jogador toca pros dois', await until(async () => (await st(host)) === 'playing' && (await st(player)) === 'playing', 10_000))
@@ -502,10 +503,10 @@ test('várias mesas na conexão direta (B-36)', async ({ browser }) => {
   await player.waitForSelector('.tag', { timeout: 20000 })
   const cur = (p: Page) => p.locator('.board-tabs').getAttribute('data-current')
   const names = (p: Page) => p.evaluate(() => (globalThis as unknown as { __mesaNet: { state: { tokens: { name: string }[] } } }).__mesaNet.state.tokens.map(t => t.name))
-  await host.locator('.board-add').click()
+  await addBoard(host)
   check('direta: mesa escondida não chega no jogador', await until(async () => (await cur(host)) !== 'm1') && (await player.locator('.board-tabs').count()) === 0)
   const m2 = (await cur(host))!
-  await host.locator('.board-open').click()
+  await toggleBoard(host)
   check('direta: liberar mostra as abas pro jogador', await until(async () => (await player.locator('.board-tab[role=tab]').count()) === 2))
   await openToken(player, 'Kira')
   await player.locator(`.to-board button[data-board=${m2}]`).click()
@@ -520,7 +521,7 @@ test('várias mesas na conexão direta (B-36)', async ({ browser }) => {
   await until(async () => (await cur(host)) === m2)
   await host.locator('.look-here').click()
   check('direta: e leva ele de volta pra Mesa 2', await until(async () => (await cur(player)) === m2 && (await names(player)).includes('Kira')))
-  await host.locator('.board-open').click()
+  await toggleBoard(host)
   check('direta: esconder manda o jogador pra Mesa 1', await until(async () => (await player.locator('.board-tabs').count()) === 0 && (await names(player)).includes('Thalos')))
   const errors = [...H.errors, ...P.errors]
   check('direta: sem erros de JavaScript (mesas)', !errors.length, errors.join('; '))
@@ -689,7 +690,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await ana.waitForSelector('.tag', { timeout: 20000 })
 
   // o caso do Miguel: mesa 2 liberada, imagem colocada nela, jogador vai pra ela
-  await host.locator('.board-add').click()
+  await addBoard(host)
   await until(async () => (await host.locator('.board-tabs').getAttribute('data-current')) !== 'm1')
   const file = host.locator('input[type=file][accept="image/*"]').first()
   await file.setInputFiles(await picture(host, 2400, 1600, 'mapa.jpg'))
@@ -698,7 +699,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   const size = await has(host, id)
   check('mapa: guardado no navegador do mestre', size > 1_000_000, String(size))
   check('mapa: jogador não consegue pedir arquivo de mesa escondida', await ana.evaluate(id => (globalThis as unknown as { __mesaNet: Net }).__mesaNet.getFile(id).then(() => 'veio', () => 'recusado'), id) === 'recusado')
-  await host.locator('.board-open').click()
+  await toggleBoard(host)
   await ana.locator('.board-tab[role=tab]').nth(1).click()
   check('mapa: a imagem chega e aparece pro jogador', await until(async () => (await pink(ana)) > 0.05, 30_000), String(await pink(ana)))
   check('mapa: chega inteira', (await has(ana, id)) === size, `${await has(ana, id)} de ${size}`)
@@ -759,9 +760,9 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
     await p.fill('.field input', 'Mestre')
     await p.locator('.system-opt', { hasText: system }).click()
     await p.click('text=Criar mesa nova')
-    await p.waitForSelector('.board-export', { timeout: 15000 })
+    await p.waitForSelector('.board-tab', { timeout: 15000 })
   }
-  const importIn = (p: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) => p.locator('input[accept=".mesa"]').setInputFiles(file)
+  const importIn = async (p: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) => { await p.locator('.board-add').click(); await p.locator('input[accept=".mesa"]').setInputFiles(file) }
 
   // computador 1: mapa de imagem, retrato e o mesmo .glb duas vezes
   const H = await openDirect(browser), host = H.page
@@ -787,6 +788,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   await host.keyboard.press('Escape')
 
   const download = async (name: string, players: boolean) => {
+    await boardMenu(host)
     await host.locator('.board-export').click()
     const box = host.locator('.board-with input')
     if (players) check('a caixinha dos personagens vem marcada', await box.isChecked())
@@ -818,7 +820,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   check('mapa, objetos e tokens vieram', got.map.src?.id === used[0] && got.assets.filter(a => a.src?.id === glb).length === 2 && got.tokens.length === 6 && got.tokens.find(t => t.name === 'Aria')!.img === used[2])
   check('os arquivos vieram inteiros', (await Promise.all(used.map(id => size(other, id)))).join() === sizes.join() && sizes.every(n => n > 0))
   await importIn(other, bare)
-  check('sem personagens: só os inimigos, e com 3 mesas o Importar some', await until(async () => (await boards(other)).length === 3 && (await other.locator('.board-import').count()) === 0) && (await boards(other))[2].tokens.length === 2)
+  check('sem personagens: só os inimigos, e com 3 mesas o "+" some', await until(async () => (await boards(other)).length === 3 && (await other.locator('.board-add').count()) === 0) && (await boards(other))[2].tokens.length === 2)
 
   // jogador entra: só vê quando o mestre libera, e o mapa chega nele
   const code = await other.locator('.code-pill b').innerText()
@@ -827,7 +829,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   await ana.waitForSelector('.tag', { timeout: 20000 })
   check('jogador não recebe a mesa importada escondida', (await boards(ana)).length === 1)
   await other.locator('.board-tab[role=tab]').nth(1).click()
-  await other.locator('.board-open').click()
+  await toggleBoard(other)
   await ana.locator('.board-tab[role=tab]').nth(1).click()
   check('liberada: o mapa importado chega no jogador', await until(async () => (await size(ana, used[0])) === sizes[0], 20_000))
   check('a imagem do item também chega nele', (await itemImg(ana)) === item && (await size(ana, item)) === sizes[3], String(sizes[3]))

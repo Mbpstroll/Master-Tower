@@ -1,5 +1,5 @@
 /* Chat (coluna da direita): registro de rolagens + caixa de dados embaixo */
-.panel.chat { top: 60px; right: 16px; bottom: 16px; width: 300px; max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.panel.chat { top: var(--top); right: 16px; bottom: 16px; width: 300px; max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 .chat-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 16px; border-bottom: 1px solid var(--line); }
 .chat-head h2 { margin: 0; }
 

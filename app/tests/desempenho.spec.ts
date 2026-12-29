@@ -38,7 +38,7 @@ async function slowDrag(p: Page, name: string, moves: number) {
   return Date.now() - start
 }
 
-const PANELS = ['ChatPanel', 'MusicPanel', 'CombatPanel', 'PeopleList', 'ViewPanel', 'TopBar', 'MapPanel']
+const PANELS = ['ChatPanel', 'MusicPanel', 'CombatPanel', 'PeopleList', 'ViewPanel', 'TopBar', 'BoardTabs', 'MapPanel']
 
 test('desempenho: arrasto não redesenha os painéis', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)

@@ -69,7 +69,7 @@ test('regras da ficha (sem navegador)', () => {
 test('ficha básica entre mestre e jogador', async ({ browser }) => {
   test.setTimeout(600_000) // cenário longo, com a cena 3D renderizando por software
   const { ctx, host, player, errors } = await openPair(browser, { system: 'Call of Cthulhu' })
-  check('topo da mesa mostra o sistema', (await host.locator('.system-pill').innerText()) === 'Cthulhu')
+  check('"Na mesa" mostra o sistema', (await host.locator('.system-name').innerText()) === 'Cthulhu')
 
   // ---- Personagem ----
   await openSheet(player, 'Aria')

@@ -8,6 +8,9 @@ import { selKey, type GroundPickRef, type Moving, type Picked, type ProjectRef }
 import { useRulerPing } from '../../features/ruler/useRulerPing'
 import { useStageInput } from '../../features/tools/useStageInput'
 import TopBar from '../../ui/TopBar'
+import PeopleBar from '../../ui/PeopleBar'
+import { usePop } from '../../ui/usePop'
+import SoundBar from '../../features/music/SoundBar'
 import { useDrawTools } from '../../features/draw/useDrawTools'
 import { useDice3d } from '../../features/dice/useDice3d'
 import Dice3d from '../../features/dice/Dice3d'
@@ -23,7 +26,7 @@ import { floorCells } from '../../table/floors'
 import { defaultCols, viewScale } from '../../table/mapSize'
 import { raiseWalls, wallCells } from '../../table/walls'
 import type { LabelRefs } from '../../scene/Labels'
-import { MAX_PEOPLE, newId, tokenDefaults } from '../../table/state'
+import { newId, tokenDefaults } from '../../table/state'
 import { MissingFile } from '../../assets/src'
 import Notice from '../../ui/Notice'
 import type { Say, Tip } from '../../ui/notice'
@@ -253,6 +256,13 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     c.object.position.set(...pos).multiplyScalar(viewScale(state.map)); c.target.set(0, 0, 0); c.update()
   })
   const lookHere = useStable(() => rp.lookHere())
+  const { pop, toggle: togglePop, close: closePop } = usePop() // janelas da barra de cima
+  // na conexão direta copia o link pronto (quem abre já cai na mesa com o código preenchido)
+  const copyText = session.direct ? 'Copiar o link da mesa' : 'Copiar o código da mesa'
+  const copyLink = useStable(() => {
+    const text = session.direct ? `${location.origin}${location.pathname}#${code ?? ''}` : (code ?? '')
+    navigator.clipboard?.writeText(text).then(() => say(session.direct ? 'Link da mesa copiado.' : 'Código copiado.', true), () => say(`O código é ${code}`, true))
+  })
   const onReconnect = useStable(() => session.reconnect())
   const wallButton = useMemo(() => narrow && <WallViewButton view={wallView} setView={setWallView} text />, [narrow, wallView, setWallView])
 
@@ -338,6 +348,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     )
   }
 
+  const people = { peers, boards: boards.tabs, system: getSystem(state.system).short, rev: session.rev }
   return (
     <div className={`app ${chatOpen ? 'chat-open' : ''} ${leftOpen ? '' : 'left-closed'} tool-${tool}`}>
       {/* mouse na ficha: a cena só redesenha quando algo muda, mais o ritmo baixo do CalmTick (poupa a placa de vídeo) */}
@@ -355,15 +366,16 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       <TokenLabels tokens={tokens} selKeys={selKeys} labelRefs={labelRefs}
         mana={mana} extraBars={t => (t.kind === 'player' ? tokenBars(state.sheets?.[t.id] ?? blankSheet) : [])} />
 
-      <TopBar code={code} direct={session.direct} system={getSystem(state.system).short} selCount={selected.length}
-        pickedArea={selecting ? draw.picked : null} onRemoveArea={draw.removeArea}
-        isHost={isHost} rev={session.rev}
-        music={musicCtl.top}
-        say={say} />
-
-      <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} onPick={boards.pick}
-        onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
-        busy={!!busy} onExport={boardFile.exportBoard} onImport={boardFile.importBoard} />
+      <header className={`top ${pop ? 'popped' : ''}`}>
+        <TopBar code={code} copyText={copyText} onCopy={copyLink} selCount={selected.length}
+          pickedArea={selecting ? draw.picked : null} onRemoveArea={draw.removeArea} />
+        <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} pop={pop} onPop={togglePop} onClose={closePop} onPick={boards.pick}
+          onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
+          busy={!!busy} onExport={boardFile.exportBoard} onImport={boardFile.importBoard} />
+        {/* no celular a música e a lista de pessoas ficam no painel (até a parte do celular da B-07) */}
+        {!narrow && <SoundBar open={pop === 'som'} onPop={togglePop} top={musicCtl.top} music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />}
+        {!narrow && <PeopleBar open={pop === 'gente'} onPop={togglePop} copyText={copyText} onCopy={copyLink} {...people} />}
+      </header>
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
@@ -375,17 +387,17 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       {!leftOpen && (
         <button className="left-tab" onClick={() => setLeftOpen(true)} title="Abrir o painel" aria-label="Abrir o painel">
-          Na mesa <span className="count">{peers.length}/{MAX_PEOPLE}</span> <span className="chev" aria-hidden>›</span>
+          Painel <span className="chev" aria-hidden>›</span>
         </button>
       )}
       <aside className="panel left" hidden={!leftOpen}>
         <button className="left-close" onClick={() => setLeftOpen(false)} title="Recolher o painel" aria-label="Recolher o painel">‹</button>
-        <PeopleList peers={peers} boards={boards.tabs} />
+        {narrow && <PeopleList {...people} />}
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
-        <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />
+        {narrow && <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />}
         <CombatPanel state={state} isHost={isHost} selectedTokens={selectedTokens} dispatch={dispatch} />
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
-        <SfxPanel />
+        {narrow && <SfxPanel />}
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}
         {isHost && <LibraryPanel mana={mana} characters={library.characters} enemies={library.enemies} onTable={library.onTable} error={library.error} onPlace={library.place} onRemove={library.remove} />}
         <button className="btn wide ghost" onClick={session.leave}>Sair da mesa</button>
