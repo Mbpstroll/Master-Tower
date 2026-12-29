@@ -6,7 +6,6 @@
 .top button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .code-pill { flex: none; height: 32px; padding: 0 14px; font: inherit; letter-spacing: 0.14em; color: var(--ink); background: var(--block); border: 0; border-radius: 16px; cursor: pointer; }
 .code-pill:hover, .bar-btn:hover, .board-add:hover { background: var(--btn-hover); }
-.top .pill { order: 2; flex: none; } /* depois das abas */
 .bar-pop { order: 4; position: relative; flex: none; display: flex; align-items: center; }
 .bar-pop.sound { order: 3; margin-left: auto; background: var(--block); border-radius: 22px; }
 .bar-btn { height: 44px; min-width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--ink); background: none; border: 0; border-radius: 22px; cursor: pointer; }
@@ -81,7 +80,6 @@
   .top { height: 48px; padding: 0 12px; background: none; border: 0; box-shadow: none; pointer-events: none; }
   .top h1 { display: block; font-size: 20px; }
   .top button, .top .win { pointer-events: auto; }
-  .top .pill { display: none; }
   .board-menu, .board-new { left: auto !important; right: 0; }
   .board-label { max-width: 96px; }
 }

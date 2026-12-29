@@ -60,6 +60,11 @@ export function areaLabel(a: Pick<Area, 'shape' | 'size' | 'angle'>): string {
   return a.shape === 'cone' ? `Cone ${a.angle}° · ${len}` : `${SHAPE_NAMES[a.shape]} ${len}`
 }
 
+// por extenso, pra faixa do que está selecionado: "Círculo de 3 quadrados, 4,5 m"
+export function areaName(a: Pick<Area, 'shape' | 'size' | 'angle'>): string {
+  return `${SHAPE_NAMES[a.shape]}${a.shape === 'cone' ? ` ${a.angle}°` : ''} de ${fmtM(a.size)} quadrado${a.size === 1 ? '' : 's'}, ${fmtM(a.size * METERS_PER_CELL)} m`
+}
+
 // contorno da área no chão (x, z), sempre convexo: dá pra preencher em leque
 export function areaPolygon(a: Pick<Area, 'shape' | 'o' | 'dir' | 'size' | 'angle'>): [number, number][] {
   const { o, dir, size } = a

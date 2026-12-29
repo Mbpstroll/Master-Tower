@@ -1,7 +1,7 @@
 // Seção "Biblioteca" do painel da esquerda (B-62/B-33), só do mestre: personagens e inimigos salvos
 // pra colocar na mesa com um clique. Mostra só os do sistema desta sessão.
 import { memo, useState } from 'react'
-import { useFileUrl } from '../../assets/src'
+import Face from '../../ui/Face'
 import { rendered } from '../../renders'
 import type { LibraryEntry } from '../../library/library'
 
@@ -13,11 +13,6 @@ interface Props {
   error: string
   onPlace: (e: LibraryEntry) => void
   onRemove: (id: string) => void
-}
-
-function Face({ img, color }: { img: string | null; color: string }) {
-  const { url } = useFileUrl(img)
-  return <span className="lib-face" style={{ background: url ? `center/cover url("${url}")` : color }} aria-hidden="true" />
 }
 
 function LibraryPanel({ mana, characters, enemies, onTable, error, onPlace, onRemove }: Props) {

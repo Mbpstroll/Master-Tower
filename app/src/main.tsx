@@ -13,7 +13,7 @@ import './features/sfx/sfx.css'
 import './features/boards/boards.css'
 import './features/library/library.css'
 import './styles/topbar.css'
-import './features/undo/undo.css'
+import './features/tools/dock.css'
 import './styles/responsive.css'
 import App from './App'
 

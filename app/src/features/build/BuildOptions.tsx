@@ -1,4 +1,4 @@
-// Opções da ferramenta Construir (B-35), ao lado da barra: Parede, Porta, Janela, Chão (B-54) ou Apagar, cor, altura,
+// Opções da ferramenta Construir (B-35), em cima da barra: Parede, Porta, Janela, Chão (B-54) ou Apagar, cor, altura,
 // variações da porta (B-55) e, no Apagar, o que sai (paredes ou chão) e o "Limpar".
 import { useState } from 'react'
 import { WALL_COLORS, WALL_MAX_H, WALL_MIN_H } from '../../table/walls'
@@ -32,7 +32,7 @@ export default function BuildOptions({ mode, setMode, look, setLook, color, setC
   const [asking, setAsking] = useState(false) // "Limpar" pede confirmação aqui mesmo
   return (
     <div className="tool-opts build-opts" role="toolbar" aria-label="Opções de construir">
-      <div className="opt-row">{MODES.map(([m, label]) => (
+      <div className="seg">{MODES.map(([m, label]) => (
         <button key={m} className={`opt ${mode === m ? 'on' : ''}`} data-mode={m} aria-pressed={mode === m} onClick={() => { setMode(m); setAsking(false) }}>{label}</button>
       ))}</div>
       {mode === 'wall' && (
@@ -61,16 +61,16 @@ export default function BuildOptions({ mode, setMode, look, setLook, color, setC
           <Pair name="size" options={['Simples', 'Dupla']} second={look.wide} set={wide => setLook({ wide })} />
           <Pair name="material" options={['Madeira', 'Metal']} second={look.metal} set={metal => setLook({ metal })} />
           <Colors what="porta" list={DOOR_COLORS} color={look.color} setColor={c => setLook({ color: c })} />
-          <span className="opt-group"><button className={`opt lock ${look.locked ? 'on' : ''}`} aria-pressed={look.locked} onClick={() => setLook({ locked: !look.locked })}>Trancada</button></span>
+          <button className={`opt edge lock ${look.locked ? 'on' : ''}`} aria-pressed={look.locked} onClick={() => setLook({ locked: !look.locked })}>Trancada</button>
         </div>
       )}
       {mode === 'erase' && <div className="opt-row">
         <Pair name="erase" options={['Paredes', 'Chão']} second={erase === 'floor'} set={f => { setErase(f ? 'floor' : 'walls'); setAsking(false) }} />
         {asking && canClear
-          ? <>{erase === 'floor' ? 'Tirar todo o chão?' : 'Tirar todas?'}
-            <button className="opt sm clear-walls-yes" onClick={() => { onClear(); setAsking(false) }}>Sim</button>
-            <button className="opt sm" onClick={() => setAsking(false)}>Não</button></>
-          : <button className="opt clear-walls" disabled={!canClear} onClick={() => setAsking(true)}>{erase === 'floor' ? 'Limpar chão' : 'Limpar paredes'}</button>}
+          ? <>{erase === 'floor' ? 'Tirar todo o chão?' : 'Tirar todas as paredes?'}
+            <button className="opt on clear-walls-yes" onClick={() => { onClear(); setAsking(false) }}>Sim</button>
+            <button className="opt edge" onClick={() => setAsking(false)}>Não</button></>
+          : <button className="opt edge clear-walls" disabled={!canClear} onClick={() => setAsking(true)}>{erase === 'floor' ? 'Limpar chão' : 'Limpar paredes'}</button>}
       </div>}
     </div>
   )
@@ -89,9 +89,9 @@ function Colors({ what, list, color, setColor }: { what: string; list: string[];
 
 function Pair({ name, options, second, set }: { name: string; options: [string, string]; second: boolean; set: (second: boolean) => void }) {
   return (
-    <span className="opt-group">
+    <span className="seg">
       {options.map((label, i) => (
-        <button key={label} className={`opt sm ${second === !!i ? 'on' : ''}`} data-door={`${name}-${i}`} aria-pressed={second === !!i} onClick={() => set(!!i)}>{label}</button>
+        <button key={label} className={`opt ${second === !!i ? 'on' : ''}`} data-door={`${name}-${i}`} aria-pressed={second === !!i} onClick={() => set(!!i)}>{label}</button>
       ))}
     </span>
   )

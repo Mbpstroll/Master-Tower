@@ -1,6 +1,6 @@
 // Barra de ferramentas da mesa (B-24, B-25): uma ferramenta ativa por vez, com atalho de teclado.
 // A ferramenta escolhida é de cada pessoa: fica só neste navegador e não vai pela rede.
-// Ferramentas do mesmo grupo (B-65) dividem um botão, que mostra a última usada; as outras abrem com o mouse em cima.
+// Ferramentas do mesmo grupo (B-65) dividem um botão, que mostra a última usada; as outras abrem pra cima, com o mouse em cima.
 import { memo, useRef, useState } from 'react'
 import { TOOLS, type Tool, type ToolDef } from './tools'
 
@@ -26,14 +26,13 @@ function ToolGroup({ items, tool, setTool }: { items: ToolDef[]; tool: Tool; set
       onPointerLeave={e => { if (e.pointerType === 'mouse') setOpen(false) }}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(':hover')) setOpen(false) }}
       onKeyDown={e => {
-        if (e.key === 'ArrowRight' && !open) setOpen('keys')
+        if (e.key === 'ArrowUp' && !open) setOpen('keys')
         else if (e.key === 'Escape' && open) { e.stopPropagation(); btn.current?.focus(); setOpen(false) }
       }}>
       <button ref={btn} type="button" className={`tool-btn ${on ? 'on' : ''}`} data-tool={shown.id}
-        aria-pressed={on} aria-label={nameOf(shown)} aria-haspopup="true" aria-expanded={!!open}
+        aria-pressed={on} aria-label={nameOf(shown)} title={open ? undefined : nameOf(shown)} aria-haspopup="true" aria-expanded={!!open}
         onClick={() => { if (on) setOpen('mouse'); else setTool(shown.id) }}>{/* tocar de novo abre: na tela de toque não tem hover */}
         {shown.icon}
-        <kbd>{shown.key.toUpperCase()}</kbd>
       </button>
       {open && (
         <div className="tool-menu"><div>
@@ -64,7 +63,6 @@ function Toolbar({ tool, setTool, isHost }: Props) {
             aria-pressed={tool === t.id} aria-label={nameOf(t)} title={nameOf(t)}
             onClick={() => setTool(t.id)}>
             {t.icon}
-            <kbd>{t.key.toUpperCase()}</kbd>
           </button>
         )
       })}

@@ -1,0 +1,73 @@
+/* Pé da mesa (só no computador): faixa do que está selecionado, opções da ferramenta e a barra de ferramentas.
+   Fica entre o painel da esquerda e o chat; os cliques nos vãos passam pra mesa */
+.dock { position: absolute; z-index: 3; left: 276px; right: 336px; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+.app.left-closed .dock { left: 16px; }
+.dock > * { pointer-events: auto; background: var(--panel); box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
+.dock button { flex: none; }
+.dock-bar { height: 60px; padding: 0 8px; border-radius: 30px; display: flex; align-items: center; }
+.toolbar { display: flex; gap: 2px; }
+.tool-btn, .dock .wall-view, .undo-btn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); background: none; border: 0; border-radius: 22px; cursor: pointer; padding: 0; }
+:is(.tool-btn, .dock .wall-view, .undo-btn, .tool-item):hover:not(:disabled, .on) { background: var(--block); }
+:is(.tool-btn, .wall-view, .undo-btn, .tool-item, .opt):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+:is(.tool-btn, .tool-item).on { color: var(--on-accent); background: var(--accent); }
+.undo-btn:disabled { opacity: 0.35; cursor: default; }
+/* risco entre as ferramentas, as paredes e o desfazer */
+.toolbar + .wall-view, .undo-col { position: relative; margin-left: 15px; }
+.toolbar + .wall-view::before, .undo-col::before { content: ''; position: absolute; left: -8px; top: 6px; width: 1px; height: 32px; background: var(--btn-edge); opacity: 0.6; }
+.undo-col { display: flex; }
+/* visualização das paredes: no celular é um botão do painel Visão */
+.wall-view:not([data-view="up"]) { color: var(--gold); }
+.wall-view.btn { display: flex; justify-content: center; align-items: center; gap: 8px; height: auto; margin-top: 6px; }
+
+/* grupo: as opções abrem em coluna, em cima do botão. O padding tapa o vão, e o triângulo (invisível) segura o menu
+   quando o mouse vai na diagonal pras opções, senão ele passaria pelo botão vizinho e abriria o outro grupo */
+.tool-group { position: relative; }
+.tool-group > .tool-btn::after { content: ''; position: absolute; top: 6px; right: 6px; border: 3px solid transparent; border-top-color: var(--gold); border-right-color: var(--gold); }
+.tool-menu { position: absolute; z-index: 1; left: -8px; bottom: 44px; padding-bottom: 14px; }
+.tool-menu::before { content: ''; position: absolute; left: 50px; right: 0; bottom: -20px; height: 34px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.tool-menu > div { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
+.tool-item { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 10px; font: inherit; font-weight: 500; white-space: nowrap; color: var(--ink); background: none; border: 0; border-radius: 13px; cursor: pointer; }
+.tool-item kbd { margin-left: auto; padding-left: 14px; font: inherit; font-size: 14px; font-weight: 700; opacity: 0.8; }
+
+/* opções da ferramenta ativa (B-28, B-29, B-30, B-35) */
+.tool-opts { max-width: 100%; padding: 8px; border-radius: 26px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
+.build-opts { flex-direction: column; }
+.opt-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 21px; background: var(--block); }
+.opt { height: 36px; padding: 0 15px; font: inherit; font-weight: 700; white-space: nowrap; color: var(--ink); background: none; border: 0; border-radius: 18px; cursor: pointer; }
+.opt.edge { height: 42px; border: 1px solid var(--btn-edge); border-radius: 21px; }
+.opt:hover:not(:disabled, .on) { background: var(--btn-hover); }
+.opt.on { color: var(--on-accent); background: var(--accent); }
+.opt.edge.on { border-color: transparent; }
+.opt:disabled { opacity: 0.45; cursor: default; }
+.cone-angle, .wall-height { display: inline-flex; align-items: center; gap: 8px; }
+.cone-angle input { width: 56px; height: 40px; padding: 0 8px; font: inherit; font-weight: 700; color: var(--ink); background: var(--well); border: 0; border-radius: 10px; text-align: center; }
+.wall-height input { width: 110px; accent-color: var(--mark); }
+.wall-height b { width: 50px; white-space: nowrap; }
+.tool-opts .swatches { display: flex; align-items: center; gap: 4px; }
+.tool-opts .sw { width: 34px; height: 34px; }
+.wall-color { width: 38px; height: 34px; padding: 0 2px; margin-left: 4px; background: none; border: 0; cursor: pointer; }
+.tool-opts .fog-switch { display: inline-flex; align-items: center; gap: 8px; }
+.fog-switch .knob { width: 28px; height: 16px; border-radius: 8px; background: var(--btn-edge); position: relative; }
+.fog-switch .knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
+.fog-switch.on .knob::after { transform: translateX(12px); }
+
+/* o que está selecionado */
+.sel-bar { height: 60px; max-width: 100%; margin: 0; padding: 0 8px 0 20px; border: 0; border-radius: 30px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.dock .sel-bar + .sel-bar { margin: 0; padding: 0 8px 0 20px; border: 0; }
+.sel-bar .btn { min-height: 44px; padding: 0 20px; border-radius: 22px; font-size: 15px; font-weight: 700; }
+.sel-bar .sel-remove { background: none; border-color: var(--btn-edge); }
+.sel-bar .sel-remove:hover { background: var(--block); }
+.sel-bar .x { width: 44px; height: 44px; border-radius: 22px; color: var(--ink); }
+.sel-faces { display: flex; padding-left: 8px; }
+.sel-faces .face { width: 36px; height: 36px; margin-left: -8px; border: 2px solid var(--bg); }
+
+/* tela mais estreita: a barra passa por cima do pé do painel da esquerda, que encurta */
+@media (max-width: 1100px) and (min-width: 761px) {
+  .dock { left: 16px; }
+  .panel.left { max-height: calc(100% - var(--top) - 92px); }
+  .tool-btn, .dock .wall-view, .undo-btn { width: 40px; }
+  .toolbar { gap: 0; }
+  .sel-faces { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .fog-switch .knob::after { transition: none; } }

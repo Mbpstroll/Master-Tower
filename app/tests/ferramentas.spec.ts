@@ -245,12 +245,12 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   // ---- remover: o mestre clica na área no Selecionar ----
   await host.keyboard.press('v')
   await host.mouse.click(cx - 150, cy + 250)
-  const pill = host.locator('.area-pill')
+  const pill = host.locator('.sel-area')
   check('clicar na área seleciona e mostra o tamanho', await until(async () => (await pill.count()) === 1) && (await pill.innerText()).includes('Cone 63°'), await textOf(pill))
   await host.screenshot({ path: path.join(OUT, 'area_selecionada.png') })
   await host.keyboard.press('Delete')
   check('Delete remove a área nos dois', await both('data-areas', 0))
-  check('a etiqueta some junto', (await pill.count()) === 0)
+  check('a faixa some junto', (await pill.count()) === 0)
 
   // ---- jogador remove área do mestre pelo botão ----
   await host.keyboard.press('a')
@@ -260,7 +260,7 @@ test('desenho, borracha e área de efeito (B-28, B-29)', async ({ browser }) => 
   await player.keyboard.press('v')
   await player.mouse.click(cx + 165, cy + 252)
   await player.locator('.remove-area').click()
-  check('qualquer um remove qualquer área (botão Remover)', await both('data-areas', 0))
+  check('qualquer um remove qualquer área (botão Remover área)', await both('data-areas', 0))
 
   // ---- limite de áreas: 20, a mais antiga sai ----
   await player.evaluate(() => {
@@ -287,7 +287,7 @@ test('painel da esquerda recolhível (mestre e jogador)', async ({ browser }) =>
     check(`${who}: recolher esconde o painel e mostra a aba`, !(await panel.isVisible()) && await tab.isVisible())
     check(`${who}: a barra de cima mostra quantos estão na mesa`, (await page.locator('.people-open').innerText()).includes('2/10') && (await tab.innerText()).includes('Painel'), await tab.innerText())
     const barX1 = (await bar.boundingBox())!.x
-    check(`${who}: a barra encosta na esquerda`, barX1 < 40 && barX1 < barX0, `${barX0} → ${barX1}`)
+    check(`${who}: a barra volta pro meio do espaço livre`, barX1 < barX0 - 100, `${barX0} → ${barX1}`)
     check(`${who}: a escolha fica guardada no navegador`, (await page.evaluate(() => localStorage.getItem('mesa-left-open'))) === '0')
     if (who === 'mestre') await page.screenshot({ path: path.join(OUT, 'painel_recolhido.png') })
     // a mesa continua funcionando com o painel recolhido
@@ -366,13 +366,13 @@ test('caixa de seleção e mover em grupo', async ({ browser }) => {
   check('Shift + clique soma à seleção', await until(async () => (await count(player)) === 4), String(await count(player)))
   await player.keyboard.down('Shift'); await player.mouse.click(ax, ay); await player.keyboard.up('Shift')
   check('Shift + clique de novo tira da seleção', await until(async () => (await count(player)) === 3))
-  await player.mouse.click(corner[0] + 60, corner[1] + 40)
+  await player.mouse.click(corner[0] + 40, corner[1] + 40)
   check('clique no vazio limpa a seleção', await until(async () => (await count(player)) === 0 && (await player.locator('.tag.sel').count()) === 0))
 
   // botão direito arrasta a câmera; nenhum token sai do lugar
   const st0 = await savedTokens(host), tag0 = await tagPos(player, 'Aria')
-  await player.mouse.move(corner[0] + 60, corner[1] + 40); await player.mouse.down({ button: 'right' })
-  for (let i = 1; i <= 10; i++) { await player.mouse.move(corner[0] + 60 - i * 12, corner[1] + 40 - i * 5); await player.waitForTimeout(30) }
+  await player.mouse.move(corner[0] + 40, corner[1] + 40); await player.mouse.down({ button: 'right' })
+  for (let i = 1; i <= 10; i++) { await player.mouse.move(corner[0] + 40 - i * 12, corner[1] + 40 - i * 5); await player.waitForTimeout(30) }
   await player.mouse.up({ button: 'right' })
   check('botão direito move a câmera', await until(async () => !samePoint(tag0, await tagPos(player, 'Aria'))))
   await player.waitForTimeout(800) // fixa de propósito: prova que nenhum token foi movido
@@ -380,15 +380,40 @@ test('caixa de seleção e mover em grupo', async ({ browser }) => {
 
   // jogador: caixa grande pega só tokens (objetos ficam de fora)
   const vw = 1280, vh = 800
-  await box(player, [940, vh - 30], [290, 70])
+  await box(player, [940, vh - 100], [290, 70])
   const pn = await count(player), ntok = (await savedTokens(host)).length
   check('caixa do jogador pega só tokens', pn > 0 && pn <= ntok, `${pn} selecionados, ${ntok} tokens`)
   await player.keyboard.press('Escape')
   check('Esc limpa a seleção', (await count(player)) === 0)
+  await box(player, [940, vh - 100], [290, 70])
+  check('faixa do jogador só conta e limpa', await player.locator('.sel-many button').count() === 1, await textOf(player.locator('.sel-many')))
+  await player.locator('.sel-many .x').click()
+  check('o × da faixa limpa a seleção', await until(async () => (await count(player)) === 0))
+
+  // faixa do mestre: começa o combate só com os tokens selecionados, depois não oferece de novo, e remove
+  const combat = async () => ((await savedState(host)).combat as { list: { id: string }[] } | null)?.list.length ?? 0
+  const pickTwo = async (a: string, b: string) => {
+    await host.mouse.click(...(await base(host, a)) as [number, number])
+    await host.locator('.panel.right').waitFor()
+    await host.keyboard.down('Shift'); await host.mouse.click(...(await base(host, b)) as [number, number]); await host.keyboard.up('Shift')
+    await until(async () => (await count(host)) === 2)
+  }
+  await pickTwo('Aria', 'Kira')
+  await host.locator('.sel-combat').click()
+  check('faixa começa o combate com os 2 selecionados', await until(async () => (await combat()) === 2), String(await combat()))
+  await pickTwo('Aria', 'Bram')
+  check('com combate, a faixa oferece somar', (await textOf(host.locator('.sel-combat'))) === 'Somar ao combate')
+  await host.locator('.sel-combat').click()
+  check('só quem faltava entrou', await until(async () => (await combat()) === 3), String(await combat()))
+  await pickTwo('Aria', 'Kira')
+  check('todo mundo no combate: o botão some', (await host.locator('.sel-combat').count()) === 0)
+  const n0 = (await savedTokens(host)).length
+  await host.locator('.sel-remove').click()
+  check('Remover tira os 2 da mesa', await until(async () => (await savedTokens(host)).length === n0 - 2))
 
   // mestre: caixa grande pega tokens e objetos; Delete apaga todos os selecionados
   const s0 = await savedState(host) as unknown as { tokens: unknown[]; assets: unknown[] }
-  await box(host, [940, vh - 30], [290, 70])
+  await box(host, [940, vh - 100], [290, 70])
   const hn = await count(host)
   check('caixa do mestre pega tokens e objetos', hn > s0.tokens.length - 2 && hn > 6, `${hn} selecionados (${s0.tokens.length} tokens, ${s0.assets.length} objetos)`)
   await host.screenshot({ path: path.join(OUT, 'caixa_mestre.png') })
@@ -430,26 +455,26 @@ test('ferramentas agrupadas na barra (B-65)', async ({ browser }) => {
     await page.mouse.move(a.x + 30, a.y + a.height / 2, { steps: 25 })
     check(`${who}: na diagonal não abre o grupo do lápis`, await item('area').count() === 1 && await item('erase').count() === 0)
     await page.screenshot({ path: path.join(OUT, `grupo_regua_${who}.png`) })
-    // reto pra baixo continua trocando de grupo
+    // reto pro lado continua trocando de grupo
     await main('ruler').hover(); await main('erase').hover()
-    check(`${who}: descer reto abre o grupo do lápis`, await until(async () => await item('draw').count() === 1 && await item('area').count() === 0))
-    await page.mouse.move(700, 700)
+    check(`${who}: ir reto pro lado abre o grupo do lápis`, await until(async () => await item('draw').count() === 1 && await item('area').count() === 0))
+    await page.mouse.move(700, 200)
     check(`${who}: tirar o mouse fecha sem trocar a ferramenta`, await shut() && (await active()) === 'erase')
 
     await page.keyboard.press('a')
     check(`${who}: atalho A troca o botão da Régua pra Área`, await until(async () => (await active()) === 'area') && await main('erase').count() === 1)
     await main('erase').click()
     check(`${who}: clicar no botão ativa a última usada`, await until(async () => (await active()) === 'erase'))
-    await page.mouse.move(700, 700)
+    await page.mouse.move(700, 200)
     await shut()
 
     // só com o teclado
     await main('erase').focus()
-    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowUp')
     check(`${who}: seta abre e foca a primeira opção`, await until(async () => page.evaluate(() => document.activeElement?.matches('.tool-item[data-tool="draw"]') ?? false)))
     await page.keyboard.press('Escape')
     check(`${who}: Esc fecha e volta pro botão, sem trocar`, await shut() && (await active()) === 'erase' && await page.evaluate(() => !!document.activeElement?.matches('.tool-btn')))
-    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowUp')
     await until(async () => await item('draw').count() === 1)
     await page.keyboard.press('Enter')
     check(`${who}: Enter escolhe`, await until(async () => (await active()) === 'draw') && await shut())

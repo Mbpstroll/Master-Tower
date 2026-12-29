@@ -1,4 +1,4 @@
-// Desfazer e refazer o cenário (B-69), embaixo da barra. Só o mestre. Regras em table/undo.ts.
+// Desfazer e refazer o cenário (B-69), no fim da barra. Só o mestre. Regras em table/undo.ts.
 import { memo } from 'react'
 
 interface Props { canUndo: boolean; canRedo: boolean; onUndo: (dir: 'undo' | 'redo') => void }

@@ -15,6 +15,7 @@ import { useDrawTools } from '../../features/draw/useDrawTools'
 import { useDice3d } from '../../features/dice/useDice3d'
 import Dice3d from '../../features/dice/Dice3d'
 import ToolDock from '../../features/tools/ToolDock'
+import SelectionBar from '../../features/tools/SelectionBar'
 import { useDoors } from '../../features/build/useDoors'
 import { useWallView } from '../../features/build/useWallView'
 import { useStable } from '../../ui/useStable'
@@ -212,6 +213,14 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
     for (const it of selected) dispatch({ type: 'remove', kind: it.type, id: it.id })
     setPicked([])
   }, [selected, isHost, dispatch])
+  // faixa dos selecionados: começa o combate com eles ou soma quem ainda não está nele
+  const combat = state?.combat
+  const toCombat = selectedTokens.filter(id => !combat?.list.some(e => e.id === id))
+  const combatSel = () => {
+    if (!combat) dispatch({ type: 'combat', c: { op: 'start', ids: selectedTokens } })
+    else for (const id of toCombat) dispatch({ type: 'combat', c: { op: 'add', id } })
+    clearSel()
+  }
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -367,8 +376,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         mana={mana} extraBars={t => (t.kind === 'player' ? tokenBars(state.sheets?.[t.id] ?? blankSheet) : [])} />
 
       <header className={`top ${pop ? 'popped' : ''}`}>
-        <TopBar code={code} copyText={copyText} onCopy={copyLink} selCount={selected.length}
-          pickedArea={selecting ? draw.picked : null} onRemoveArea={draw.removeArea} />
+        <TopBar code={code} copyText={copyText} onCopy={copyLink} />
         <BoardTabs boards={boards.tabs} current={boards.current} isHost={isHost} pop={pop} onPop={togglePop} onClose={closePop} onPick={boards.pick}
           onAdd={boards.add} onRename={boards.rename} onOpen={boards.open} onRemove={boards.remove}
           busy={!!busy} onExport={boardFile.exportBoard} onImport={boardFile.importBoard} />
@@ -379,7 +387,11 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
 
       <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
 
-      {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo} />}
+      {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo}>
+        <SelectionBar count={selected.length} tokens={state.tokens.filter(t => selectedTokens.includes(t.id))} area={selecting ? draw.picked : null} isHost={isHost}
+          combat={!combat && selectedTokens.length ? 'Começar combate' : combat && toCombat.length ? 'Somar ao combate' : ''} onCombat={combatSel}
+          onRemove={removeSel} onClear={clearSel} onRemoveArea={draw.removeArea} onClearArea={() => draw.setPickedArea(null)} />
+      </ToolDock>}
 
       <Notice connected={session.connected} gaveUp={session.gaveUp} direct={session.direct} isHost={isHost} hostHere={hostHere}
         busy={busy} mapFile={state.map.kind === 'placeholder' ? null : state.map.src.id} tip={tip} saveErr={session.saveErr}

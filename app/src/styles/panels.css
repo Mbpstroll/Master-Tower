@@ -1,6 +1,4 @@
-/* Etiquetas, painéis, botões, inspetor, dica e avisos */
-.pill { font-size: 13px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); padding: 3px 10px; border-radius: 99px; }
-
+/* Painéis, botões, inspetor, dica e avisos */
 .panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); max-height: calc(100% - var(--top) - 60px); overflow-y: auto; }
 .left { top: var(--top); left: 16px; width: 248px; }
 .right { top: var(--top); right: 16px; width: 272px; }
@@ -67,12 +65,11 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .spin { flex: none; width: 18px; height: 18px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes notice-in { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-/* desvia do que divide o alto da tela com ela: faixa do combate, opções da ferramenta (até 144px) e painel do token */
+/* desvia do que divide o alto da tela com ela: faixa do combate e painel do token */
 @media (min-width: 761px) { .turn-banner ~ .notices { top: 106px; } }
-.app:has(.tool-opts) .notices { top: 154px; }
 @media (min-width: 1300px) { .chat-open:has(> .panel.right) .notices { left: 334px; right: 616px; } }
-/* com a ficha aberta vai pro pé, pra não cobrir as abas dela */
-.app:has(> .sheet) .notices { top: auto; bottom: 14px; }
+/* com a ficha aberta vai pro pé (em cima da barra de ferramentas), pra não cobrir as abas dela */
+.app:has(> .sheet) .notices { top: auto; bottom: 86px; }
 .panel { z-index: 2; }
 .ver { color: var(--dim); font-size: 11px; margin-left: 4px; font-variant-numeric: tabular-nums; }
 
@@ -92,42 +89,13 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .new-token .nt-actions { display: flex; gap: 8px; margin-top: 16px; }
 .new-token .nt-actions .btn { flex: 1; min-height: 42px; }
 
-/* barra de ferramentas (B-24, B-25): coluna ao lado do painel da esquerda */
-.tool-col { position: absolute; top: var(--top); left: 276px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
-/* visualização das paredes: quadro próprio embaixo da barra; no celular é um botão do painel Visão */
-.wall-view { display: grid; place-items: center; height: 52px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; padding: 0; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
-.wall-view:hover { border-color: var(--btn-edge); }
-.wall-view:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.wall-view:not([data-view="up"]) { color: var(--gold); }
-.wall-view.btn { display: flex; justify-content: center; gap: 8px; height: auto; margin-top: 6px; box-shadow: none; }
-.toolbar { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
-.tool-btn { position: relative; width: 40px; height: 40px; display: grid; place-items: center; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; padding: 0; transition: background .15s, color .15s; }
-.tool-btn:hover { color: var(--ink); background: var(--hover); }
-.tool-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.tool-btn.on { color: var(--on-accent); background: var(--accent); }
-.tool-btn kbd { position: absolute; right: 3px; bottom: 1px; font: 600 9px/1 'Alegreya Sans', sans-serif; color: var(--dim); opacity: .8; }
-.tool-btn.on kbd { color: inherit; }
 /* Mover: cursor de mão aberta na mesa, fechada enquanto arrasta */
-.tool-group { position: relative; }
-.tool-group > .tool-btn::after { content: ''; position: absolute; top: 4px; right: 4px; border: 3px solid transparent; border-top-color: currentColor; border-right-color: currentColor; opacity: .7; }
-/* as opções abrem em coluna, ao lado do botão. O padding tapa o vão, e o triângulo (invisível) segura o menu quando o
-   mouse vai na diagonal pras opções de baixo, senão ele passaria pelo botão vizinho e abriria o outro grupo */
-.tool-menu { position: absolute; z-index: 1; top: -6px; left: 100%; padding-left: 10px; }
-.tool-menu::before { content: ''; position: absolute; top: 46px; bottom: 0; left: -20px; width: 30px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
-.tool-menu > div { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
-.tool-item { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font: inherit; font-size: 14px; white-space: nowrap; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
-.tool-item:hover { color: var(--ink); background: var(--hover); }
-.tool-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.tool-item.on { color: var(--on-accent); background: var(--accent); }
-.tool-item kbd { margin-left: auto; padding-left: 8px; font: 600 11px/1 'Alegreya Sans', sans-serif; opacity: .8; }
 .app.tool-move canvas { cursor: grab; }
 .app.tool-move canvas:active { cursor: grabbing; }
-@media (max-width: 760px) { .toolbar { display: none; } }
 
 /* caixa de seleção (Selecionar, botão esquerdo no vazio) */
 .stage { position: absolute; inset: 0; }
 .marquee { position: absolute; z-index: 1; pointer-events: none; border: 1px solid var(--gold); background: rgba(191, 192, 209, 0.14); border-radius: 2px; }
-.pill.sel-count { color: var(--gold); border-color: var(--btn-edge); }
 
 /* régua (B-26): etiqueta com a distância, na ponta da régua */
 .ruler-label {
@@ -140,36 +108,8 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .app.tool-ruler .stage, .app.tool-ping .stage { cursor: crosshair; }
 .look-here { margin-top: 6px; }
 
-/* opções da ferramenta ativa (B-28, B-29), ao lado da barra */
-.tool-opts { position: absolute; top: var(--top); left: 334px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
-.tool-opts .opt { min-height: 32px; padding: 0 12px; font: inherit; font-size: 13px; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
-.tool-opts .opt.sm { padding: 0 8px; }
-.tool-opts .opt:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
-.tool-opts .opt.on { color: var(--on-accent); background: var(--accent); }
-.tool-opts .opt:disabled { opacity: 0.45; cursor: default; }
-.tool-opts .opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.cone-angle { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--line); color: var(--dim); font-size: 13px; }
-.cone-angle input { width: 56px; min-height: 32px; padding: 0 6px; font: inherit; font-size: 14px; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 6px; text-align: right; }
-/* Construir (B-35): cor, altura e limpar */
-.build-opts { flex-direction: column; align-items: flex-start; max-width: calc(100vw - 350px); }
-.app.chat-open .build-opts { max-width: max(260px, calc(100vw - 662px)); } /* não entra embaixo do chat */
-.opt-group { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--line); color: var(--dim); font-size: 13px; }
-.build-opts .sw { width: 24px; height: 24px; }
-.wall-color { width: 28px; height: 28px; padding: 0; background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .unlock-door { padding: 0 14px; white-space: nowrap; color: var(--gold); background: var(--panel); border-color: var(--btn-edge); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
-/* em cima o que construir, embaixo a customização */
-.opt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.opt-row > .opt-group:first-child { margin-left: 0; padding-left: 0; border-left: 0; }
-.wall-height input { width: 96px; accent-color: var(--gold); }
-.wall-height b { min-width: 44px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .app.tool-build .stage, .app.tool-fog .stage { cursor: crosshair; }
-/* Névoa (B-30): liga e desliga */
-.tool-opts .fog-switch { display: inline-flex; align-items: center; gap: 8px; }
-.fog-switch .knob { width: 28px; height: 16px; border-radius: 8px; background: var(--btn-edge); position: relative; }
-.fog-switch .knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
-.fog-switch.on .knob::after { transform: translateX(12px); }
-/* área selecionada: etiqueta no topo com Remover */
-.area-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; border-width: 1px; border-style: solid; }
 .area-label { transform: none; }
 .app.tool-draw .stage, .app.tool-area .stage { cursor: crosshair; }
 .app.tool-erase .stage { cursor: cell; }
@@ -182,6 +122,3 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .left-tab { position: absolute; top: var(--top); left: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; font: 700 15px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
 .left-tab:hover { border-color: var(--btn-edge); }
 .left-tab .chev { font-size: 18px; color: var(--gold); }
-/* recolhido: a barra e as opções descem pra baixo da aba, encostadas na esquerda */
-.app.left-closed .tool-col { top: calc(var(--top) + 52px); left: 16px; }
-.app.left-closed .tool-opts { top: calc(var(--top) + 52px); left: 74px; }

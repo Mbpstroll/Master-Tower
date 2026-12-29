@@ -92,7 +92,7 @@ test('desfazer: mestre com teclado e botões, jogador vendo (B-69)', async ({ br
   await undo.click()
   check('o botão desfaz', await both(4))
   await player.keyboard.press('Control+z')
-  await host.locator('.panel.left input[type=text], .panel.left input:not([type])').first().click()
+  await host.locator('.msg-input').click()
   await host.keyboard.press('Control+z')
   await host.waitForTimeout(800) // fixa de propósito: prova que NADA mudou
   check('jogador não desfaz, e dentro de um campo de texto o Ctrl+Z é do texto', (await walls(host)) === '4' && (await walls(player)) === '4')
