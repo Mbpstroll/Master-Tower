@@ -325,7 +325,7 @@ test('gavetas da barra de cima, e as folhas do celular', async ({ browser }) => 
 
   // celular (B-32): a barra tem mesa, música e opções, e as janelas sobem de baixo
   await player.setViewportSize({ width: 390, height: 780 })
-  check('barra do celular: nome da mesa, música e opções', (await textOf(player.locator('.board-name'))) === 'Mesa 1' && (await player.locator('.sound-open').isVisible()) && (await rail(player)) === 'Opções' && (await player.locator('.people-open, .code-pill').count()) === 0)
+  check('barra do celular: nome da mesa, música e opções', await until(async () => (await textOf(player.locator('.board-name'))) === 'Mesa 1' && (await player.locator('.sound-open').isVisible()) && (await rail(player)) === 'Opções' && (await player.locator('.people-open, .code-pill').count()) === 0))
   const sheet = player.locator('.drawer')
   await drawer(player, 'opcoes')
   const sb = (await sheet.boundingBox())!
