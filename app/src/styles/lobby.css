@@ -1,19 +1,62 @@
 /* ---- entrada e multiplayer ---- */
 .center { position: fixed; inset: 0; display: grid; place-items: center; }
 .muted { color: var(--dim); margin: 6px 0 0; }
-.lobby { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: var(--bg); }
-.card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
-.card h1 { font-size: 44px; }
-.card section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
-.card .row { margin-top: 10px; }
+.lobby { position: fixed; inset: 0; overflow: hidden; background: var(--bg); }
+/* a cena aparece no que sobra à direita do painel */
+.lobby::before { content: ''; position: absolute; inset: 0 -300px 0 300px; background: url(./textures/entrada.jpg) center / cover; }
+.entry { position: relative; width: min(560px, 100%); height: 100%; padding: 48px 64px 28px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; font-size: 17px; line-height: 1.3; background: var(--panel); box-shadow: 14px 0 44px rgba(8, 8, 16, 0.7); }
+.entry > * { flex: none; }
+.entry h1 { font-size: 60px; line-height: 1; letter-spacing: 0.04em; }
+.entry p { margin: 0; color: #c6c7d6; }
+.entry header p { margin-top: 12px; font-size: 18px; }
+.entry form, .entry section { display: grid; gap: 10px; }
+.entry .field { gap: 6px; margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+.entry .field input { width: 100%; height: 54px; padding: 0 20px; font-size: 18px; font-weight: 400; border: 0; border-radius: 27px; }
+.entry .field input.code { font-size: 23px; letter-spacing: 0.1em; }
+.entry input::placeholder { color: inherit; opacity: 0.8; text-transform: none; }
+.entry .btn { height: 56px; margin: 0; padding: 0 30px; font-size: 18px; font-weight: 700; border-radius: 28px; }
+.entry .btn:disabled { color: var(--dim); background: var(--block); opacity: 1; }
+.entry .warn { margin: 0; padding: 12px 16px; font-size: 17px; font-weight: 500; color: #1e202c; background: var(--light); border: 0; border-radius: 14px; }
+.entry :is(input, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.code-row { display: flex; gap: 10px; }
+.code-row input { flex: 1; }
+.roles { padding: 4px; border-radius: 26px; }
+.roles .opt { flex: 1; height: 44px; font-size: 18px; border-radius: 22px; }
+.system-pick { display: grid; gap: 8px; }
+.system-opt { padding: 10px 18px; display: grid; font: inherit; line-height: 21px; text-align: left; color: #c6c7d6; background: var(--block); border: 0; border-radius: 16px; cursor: pointer; }
+.system-opt b { font-size: 19px; color: var(--ink); }
+.system-opt span { font-size: 16px; }
+.system-opt:hover:not(.on) { background: var(--btn-hover); }
+.system-opt.on, .system-opt.on b { color: var(--on-accent); }
+.system-opt.on { background: var(--accent); }
+.entry .resume { padding-top: 18px; border-top: 1px solid var(--line); }
+.conn { margin-top: auto; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; color: #c6c7d6; }
+.conn button { height: 44px; padding: 0 4px; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; background: none; border: 0; cursor: pointer; }
+.opening { margin-top: 60px; display: grid; gap: 14px; justify-items: start; }
+.opening strong { font: 700 34px/36px 'Cormorant Garamond', Georgia, serif; }
+.opening-bar { width: 100%; height: 8px; border-radius: 4px; background: var(--trough); overflow: hidden; }
+.opening-bar i { display: block; width: 46%; height: 100%; border-radius: 4px; background: var(--accent); animation: opening 1.4s ease-in-out infinite alternate; }
+.opening .btn { height: 48px; padding: 0 26px; }
+@keyframes opening { to { transform: translateX(118%); } }
+@media (prefers-reduced-motion: reduce) { .opening-bar i { animation: none; } }
+/* tela baixa (notebook): tudo do mestre cabe sem rolar */
+@media (max-height: 860px) {
+  .entry { padding-block: 22px 8px; gap: 10px; }
+  .entry h1 { font-size: 46px; }
+  .entry header p { margin-top: 6px; }
+  .entry .field input, .entry .btn { height: 45px; }
+  .entry section, .entry form { gap: 8px; }
+  .system-opt { padding-block: 5px; }
+  .entry .resume { padding-top: 12px; }
+}
+@media (max-width: 760px) { .entry { padding-inline: 24px; } .entry h1 { font-size: 44px; } }
+
 .field { display: grid; gap: 6px; margin-top: 20px; color: var(--dim); font-size: 14px; }
 .field input, input.code { font: 500 16px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-height: 44px; }
 input.code { flex: 1; letter-spacing: 0.18em; font-weight: 700; text-transform: lowercase; }
-.card .btn { min-height: 44px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .warn { color: #ffc9c2; background: rgba(208, 71, 63, 0.14); border: 1px solid rgba(208, 71, 63, 0.4); border-radius: 9px; padding: 8px 12px; margin: 14px 0 0; font-size: 14px; }
 .warn.sm { font-size: 13px; margin-top: 10px; }
-.card .note { margin-top: 18px; }
 .btn.ghost { background: transparent; margin: 18px 0 0; color: var(--dim); }
 
 .mini { font: 500 12px 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--btn); border: 0; border-radius: 99px; padding: 2px 9px; cursor: pointer; }
@@ -21,8 +64,3 @@ input.code { flex: 1; letter-spacing: 0.18em; font-weight: 700; text-transform: 
 
 h2 .count { font: 500 13px 'Alegreya Sans', sans-serif; color: var(--dim); margin-left: 6px; }
 .stat-num input:disabled { opacity: 0.6; }
-
-/* escolha da conexão (só fora do Claude): duas opções lado a lado, empilhadas no celular */
-.conn-pick { margin-top: 4px; }
-.conn-pick .conn-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-@media (max-width: 480px) { .conn-pick .conn-list { grid-template-columns: minmax(0, 1fr); } }

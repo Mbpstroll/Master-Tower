@@ -158,6 +158,22 @@ export interface Pair {
   errors: string[]
 }
 
+// tela de entrada: mestre cria, mestre retoma (com code, troca o código que já vem) e escolha da conexão direta
+export async function createTable(page: Page, nick = 'Mestre', system?: string) {
+  await page.fill('.field input', nick)
+  await page.click('[data-role=mestre]')
+  if (system) await page.locator('.system-opt', { hasText: system }).click()
+  await page.click('text=Criar mesa nova')
+}
+export async function resumeTable(page: Page, code?: string) {
+  await page.click('[data-role=mestre]')
+  if (code) await page.fill('.resume input', code)
+  await page.click("button:has-text('Retomar')")
+}
+export async function goDirect(page: Page) {
+  if ((await page.locator('.conn b').innerText()) !== 'direta pela internet') await page.locator('.conn button').click()
+}
+
 // Mestre cria a mesa numa aba (no sistema escolhido), jogador entra com o código em outra
 // dice3d: dados 3D (B-17) ligados. Desligados por padrão: as rolagens aparecem no chat na hora
 // e os cenários antigos não esperam animação. O cenário dos dados 3D liga.
@@ -178,9 +194,7 @@ export async function openPair(browser: Browser, { slowDb = false, system = 'Tow
   if (bigSheet) await host.evaluate(() => { for (const k of ['mesa-sheet-rect', 'mesa-sheet-rect-dnd', 'mesa-sheet-rect-tower']) localStorage.setItem(k, JSON.stringify({ x: 150, y: 40, w: 980, h: 720 })) })
   if (!dice3d) await host.evaluate(() => localStorage.setItem('mesa-dice3d', '0'))
   if (slowDb) await host.evaluate(() => localStorage.setItem('mesa-test-nosnap', '1'))
-  await host.fill('.field input', 'Mestre')
-  await host.locator('.system-opt', { hasText: system }).click()
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre', system)
   await host.waitForSelector('.code-pill b')
   const code = await host.locator('.code-pill b').innerText()
   // a mesa nova já está salva (o jogador lê dali ao entrar)

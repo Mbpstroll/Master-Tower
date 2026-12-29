@@ -59,7 +59,7 @@ const errCode = (e: unknown): string | undefined =>
   e && typeof e === 'object' && 'code' in e && typeof e.code === 'string' ? e.code : undefined
 const errMessage = (e: unknown): string | undefined => (e instanceof Error ? e.message : undefined)
 
-export type Phase = 'lobby' | 'joining' | 'table' | 'full'
+export type Phase = 'lobby' | 'joining' | 'table'
 
 export function useSession(baseRt: Runtime) {
   const [phase, setPhase] = useState<Phase>('lobby')
@@ -85,6 +85,7 @@ export function useSession(baseRt: Runtime) {
   const codeRef = useRef('')
   const directRef = useRef(false)
   const cleanup = useRef<(() => void)[]>([])
+  const attempt = useRef(0) // muda a cada entrada e saída: a entrada cancelada no "Voltar" percebe e desiste
   const saver = useRef<{ busy: boolean; dirty: boolean; timer: ReturnType<typeof setTimeout> | null }>({ busy: false, dirty: false, timer: null })
   const caster = useRef<{ timer: ReturnType<typeof setTimeout> | null; last: number }>({ timer: null, last: 0 })
   // desfazer do cenário (B-69), só no mestre: a ref vale na hora, o estado é pros botões
@@ -186,6 +187,7 @@ export function useSession(baseRt: Runtime) {
   }, [scheduleSave, scheduleCast, store, keepSteps])
 
   const leave = useCallback(async () => {
+    attempt.current++
     cleanup.current.forEach(f => { try { f() } catch { /* ok */ } })
     cleanup.current = []
     if (saver.current.timer) { clearTimeout(saver.current.timer); await flush() }
@@ -197,8 +199,9 @@ export function useSession(baseRt: Runtime) {
 
   // ---- entrar como mestre: carrega a mesa salva (ou cria), escuta pedidos dos jogadores ----
   // system: sistema escolhido na tela de entrada (só vale pra mesa nova; mesa retomada mantém o dela)
-  const startHost = useCallback(async (room: Room, doc: DocRef<SessionState>, system?: SystemId) => {
+  const startHost = useCallback(async (room: Room, doc: DocRef<SessionState>, system: SystemId | undefined, gone: () => boolean) => {
     const snap = await doc.get()
+    if (gone()) return
     const loaded = snap.exists ? snap.data() : undefined
     const s: SessionState = loaded && loaded.v === STATE_VERSION ? normalizeSession(JSON.parse(JSON.stringify(loaded))) : defaultSession(system)
     s.rev = s.rev || 0
@@ -325,31 +328,34 @@ export function useSession(baseRt: Runtime) {
       const data = raw === undefined ? null : parseSession(raw)
       if (data) apply(data)
       else if (raw !== undefined) return // existe, mas veio mal formado: espera a próxima
-      else { gotFirst = true; clearTimeout(timer); setError('Ainda não existe mesa com esse código. Confira com o mestre.') }
+      else if (!gotFirst && !snap.metadata.fromCache) leave().then(() => setError('Ainda não existe mesa com esse código. Confira com o mestre.'))
     }, () => setError('Perdi a conexão com a mesa. Recarregue a página.')))
     // limite de pessoas: quem chegou por último sai
     const t2 = setTimeout(() => {
       const list = [...room.peers()].sort((a, b) => (a.presence?.joinedAt || 0) - (b.presence?.joinedAt || 0))
       const idx = list.findIndex(p => p.isMe && p.sameTab)
-      if (idx >= MAX_PEOPLE) leave().then(() => setPhase('full'))
+      if (idx >= MAX_PEOPLE) leave().then(() => setError(`A mesa já está com ${MAX_PEOPLE} pessoas.`))
     }, 2500)
     cleanup.current.push(() => clearTimeout(t2))
   }, [leave, fromHost, store])
 
   // direct: conexão direta (WebRTC) em vez do transporte padrão (página do Claude ou abas)
   const start = useCallback(async (asRole: Role, theCode: string, nick: string, system?: SystemId, useDirect = false) => {
-    setPhase('joining'); setError(null); keepSteps({})
+    const mine = ++attempt.current, gone = () => mine !== attempt.current
+    setPhase('joining'); setError(null); setCode(theCode); keepSteps({})
     try {
       const rt = useDirect ? webrtcRuntime(asRole) : baseRt
       setRt(rt); setDirect(useDirect); setFileSource(rt.files?.get ?? null)
       netStats().getFile = rt.files && (id => rt.files!.get(id, () => {}).then(b => b.size)) // teste: pedir um arquivo qualquer
       if (!rt.room || !rt.db) throw new Error('Esta visualização não tem acesso à sala em tempo real. Abra a página logado no Claude.')
       const room = await rt.room.join('mesa-' + theCode)
+      if (gone()) { await room.leave(); return }
       roomRef.current = room
       // teste: manda qualquer mensagem pela sala (simula alguém mandando o que não devia, ex: 'look' de jogador)
       netStats().emit = (topic, data) => { room.emit(topic, data).catch(() => {}) }
       nickRef.current = (nick || 'Sem nome').slice(0, 30)
       await room.presence({ nick: nickRef.current, role: asRole, joinedAt: Date.now(), color: personColor(nickRef.current) })
+      if (gone()) return
       // a lista de pessoas muda a cada movimento de mouse dos outros: a tela recebe no máximo uma por quadro
       let peersT: ReturnType<typeof setTimeout> | null = null
       cleanup.current.push(room.onPeers(() => { peersT ??= setTimeout(() => { peersT = null; setPeers(room.peers()) }, FRAME_MS) }))
@@ -358,17 +364,19 @@ export function useSession(baseRt: Runtime) {
       if (room.onGaveUp) cleanup.current.push(room.onGaveUp(g => setGaveUp(g)))
       const doc = rt.db.doc<SessionState>('mesas/' + theCode)
       docRef.current = doc
-      if (asRole === 'mestre') await startHost(room, doc, system)
+      if (asRole === 'mestre') await startHost(room, doc, system, gone)
       else startPlayer(room, doc)
+      if (gone()) return
       roleRef.current = asRole
       codeRef.current = theCode; directRef.current = useDirect
-      setRole(asRole); setCode(theCode); setPhase('table')
+      setRole(asRole); setPhase('table')
     } catch (e) {
+      if (gone()) return
       roomRef.current?.leave().catch(() => {})
       roomRef.current = null
       const message = errMessage(e)
       setError(message && !errCode(e) ? message : 'Não consegui entrar na mesa. Tente de novo em alguns segundos.')
-      setPhase('lobby')
+      setCode(null); setPhase('lobby')
     }
   }, [baseRt, startHost, startPlayer, keepSteps])
 
@@ -506,6 +514,7 @@ export function useSession(baseRt: Runtime) {
   return {
     rt, phase, error, role, code, state, peers: shownPeers, connected, saveErr, rev, direct, gaveUp,
     dropSaveErr: useCallback(() => setSaveErr(null), []), // fechou o aviso; se falhar de novo, ele volta
+    dropError: useCallback(() => setError(null), []), // mexeu no código ou no papel: o aviso da entrada some
     reconnect: () => roomRef.current?.reconnect?.(),
     isHost: role === 'mestre',
     start, leave, dispatch, setDrag,

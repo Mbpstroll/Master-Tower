@@ -10,7 +10,7 @@ import { defaultState, normalizeState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { raiseWalls } from '../src/table/walls'
 import type { Action, Floor, TableState, Wall } from '../src/table/types'
-import { check, dragToken, openPair, OUT, projector, results, savedState, steady, synced, tagPos, textOf, until, camera, drawer } from './helpers'
+import { check, dragToken, openPair, OUT, projector, results, savedState, steady, synced, tagPos, textOf, until, camera, drawer, resumeTable } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -222,7 +222,7 @@ test('chão: mesa cheia continua leve (B-54)', async ({ browser }) => {
     const s = { ...defaultState(), walls: [W('x', -5, 11, 3)], floors, rev: 5000 + floors.length }
     await host.evaluate(([k, v]) => localStorage.setItem(k, v), ['mesa-db:mesas/' + code, JSON.stringify(s)])
     await host.reload()
-    await host.click('text=Retomar mesa')
+    await resumeTable(host)
     await host.waitForSelector('.tag')
     await until(async () => (await cells(host)) === floorCells(floors))
     await host.waitForTimeout(800) // fixa de propósito: a cena desenha com tudo carregado
@@ -245,7 +245,7 @@ test('chão: parede que sobe nos blocos (mesa do Miguel)', async ({ browser }) =
   const s = { ...defaultState(), walls: [W('x', -6, -2, 9)], openings: [door], floors: CLIMB, rev: 5000 }
   await host.evaluate(([k, v]) => localStorage.setItem(k, v), ['mesa-db:mesas/' + code, JSON.stringify(s)])
   await host.reload()
-  await host.click('text=Retomar mesa')
+  await resumeTable(host)
   await host.waitForSelector('.tag')
   await until(async () => (await cells(host)) === floorCells(CLIMB))
   await host.mouse.move(660, 400)

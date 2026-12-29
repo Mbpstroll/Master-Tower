@@ -10,7 +10,7 @@ import { addWalls, dragToSpan, eraseWalls, lowersNear, MAX_WALL_CELLS, roomSides
 import { cantPlace, fitOpenings, MAX_OPENINGS, METAL_COLOR, moveOpening, openingAt, PLAIN, putOpening as put, setDoor, spotFor, WOOD_COLOR } from '../src/table/openings'
 import { toRuns } from '../src/scene/wallPieces'
 import type { Action, DoorLook, Opening, TableState, Wall, WallEdge } from '../src/table/types'
-import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until, camera, leaveTable } from './helpers'
+import { check, openPair, OUT, projector, results, savedState, tagPos, textOf, until, camera, leaveTable, resumeTable } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
@@ -473,9 +473,9 @@ test('paredes: peso da mesa cheia (B-35)', async ({ browser }) => {
   // a mesa vazia, com uma parede só pra ligar a medição
   const load = async (list: Wall[], openings: Opening[] = []) => {
     await leaveTable(host)
-    await host.waitForSelector('text=Retomar mesa')
+    await host.waitForSelector('.resume')
     await host.evaluate(([c, l, o]) => { const k = 'mesa-db:mesas/' + c, s = JSON.parse(localStorage.getItem(k)!); s.boards[0].walls = l; s.boards[0].openings = o; s.rev++; localStorage.setItem(k, JSON.stringify(s)) }, [code, list, openings] as const)
-    await host.locator('button', { hasText: 'Retomar mesa' }).click()
+    await resumeTable(host)
     await host.waitForSelector('.tag')
     await until(async () => (await stats(host)).runs === list.length && (await cells(player)) === wallCells(list))
     await host.waitForTimeout(1500) // fixa de propósito: a cena assenta antes de medir

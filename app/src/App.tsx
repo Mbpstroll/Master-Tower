@@ -24,6 +24,7 @@ function Main({ rt }: { rt: Runtime }) {
   }, [rt])
   useEffect(() => { if (nick) store.set('mesa-nick', nick) }, [nick])
 
-  if (session.phase === 'table') return <Table rt={session.rt} session={session} />
+  // a mesa só abre com o estado na mão: até lá a entrada mostra "Abrindo a mesa"
+  if (session.phase === 'table' && session.state) return <Table rt={session.rt} session={session} />
   return <Lobby rt={rt} session={session} canHost={canHost} nick={nick} setNick={setNick} />
 }

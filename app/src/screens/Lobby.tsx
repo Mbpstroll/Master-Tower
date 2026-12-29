@@ -1,14 +1,16 @@
-// Tela de entrada: nome, entrar como jogador (código) ou, pra quem pode, criar/retomar mesa como mestre
+// Tela de entrada (B-07): jogador entra com nome e código; mestre (quem pode) cria ou retoma a mesa.
+// Fica na tela até a mesa chegar: enquanto isso mostra "Abrindo a mesa"
 import { useState } from 'react'
 import { MAX_PEOPLE } from '../table/state'
 import { newCode } from '../net/runtime'
-import { store } from '../ui/storage'
+import { store, tabRole } from '../ui/storage'
 import { DEFAULT_SYSTEM, SYSTEMS, isSystemId, type SystemId } from '../system'
 import type { Runtime } from '../net/types'
 import type { Session } from '../net/useSession'
 import type { Role } from '../table/types'
 
 const cleanCode = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6)
+const ROLES: [Role, string][] = [['jogador', 'Sou jogador'], ['mestre', 'Sou o mestre']]
 
 interface Props {
   rt: Runtime
@@ -22,6 +24,9 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
   const hashCode = /^#[a-z0-9]{6}$/.test(location.hash) ? location.hash.slice(1) : ''
   const [joinCode, setJoinCode] = useState(hashCode)
   const [hostCode, setHostCode] = useState(() => store.get('mesa-last-host') || '')
+  // link da mesa abre como jogador; sem link, quem já foi mestre neste navegador começa como mestre
+  const [role, setRole] = useState<Role>(() => tabRole.get() ?? (hostCode && !hashCode ? 'mestre' : 'jogador'))
+  const master = canHost && role === 'mestre'
   // sistema da mesa nova (lembra o último escolhido)
   const [system, setSystem] = useState<SystemId>(() => { const v = store.get('mesa-last-system'); return isSystemId(v) ? v : DEFAULT_SYSTEM })
   // fora do Claude dá pra escolher a conexão: direta pela internet (WebRTC) ou só entre abas.
@@ -31,71 +36,74 @@ export default function Lobby({ rt, session, canHost, nick, setNick }: Props) {
     const v = store.get('mesa-direct')
     return v ? v === '1' : !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
   })
-  const pickDirect = (v: boolean) => { setDirect(v); store.set('mesa-direct', v ? '1' : '0') }
-  const busy = session.phase === 'joining'
-  const go = (role: Role, code: string, sys?: SystemId) => {
-    if (role === 'mestre') store.set('mesa-last-host', code)
+  const swapDirect = () => { setDirect(!direct); store.set('mesa-direct', direct ? '0' : '1') }
+  const named = !!nick.trim()
+  const go = (as: Role, code: string, sys?: SystemId) => {
+    tabRole.set(as)
+    if (as === 'mestre') { store.set('mesa-last-host', code); setHostCode(code) }
     if (sys) store.set('mesa-last-system', sys)
-    session.start(role, code, nick.trim(), sys, canDirect && direct)
+    session.start(as, code, nick.trim(), sys, canDirect && direct)
   }
+  const codeInput = { type: 'text', className: 'code', autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, placeholder: 'Ex.: 2ss5x3' }
   return (
     <div className="lobby">
-      <div className="card">
-        <h1>Mesa de RPG</h1>
-        <p className="muted">Mesa virtual em 3D pra sessões de até {MAX_PEOPLE} pessoas. O mestre abre a mesa e passa o código pros jogadores.</p>
-
-        <label className="field">Seu nome na mesa
-          <input value={nick} onChange={e => setNick(e.target.value.slice(0, 30))} placeholder="Como os outros vão te ver" />
-        </label>
-
-        {canDirect && (
-          <div className="conn-pick">
-            <p className="lobby-label">Conexão</p>
-            <div className="system-pick conn-list" role="radiogroup" aria-label="Conexão">
-              <button role="radio" aria-checked={direct} className={`conn-opt ${direct ? 'on' : ''}`} onClick={() => pickDirect(true)}>
-                <b>Direta pela internet</b><span>Mestre e jogadores em computadores diferentes (teste)</span>
-              </button>
-              <button role="radio" aria-checked={!direct} className={`conn-opt ${!direct ? 'on' : ''}`} onClick={() => pickDirect(false)}>
-                <b>Só entre abas</b><span>Tudo neste navegador, pra testar sozinho</span>
-              </button>
-            </div>
+      <main className="entry">
+        <header>
+          <h1>Mesa de RPG</h1>
+          <p>Uma mesa em 3D pra até {MAX_PEOPLE} pessoas.</p>
+        </header>
+        {session.phase !== 'lobby' ? (
+          <div className="opening">
+            <strong role="status">Abrindo a mesa {session.code}</strong>
+            <span className="opening-bar"><i /></span>
+            {session.error ? <p role="alert" className="warn">{session.error}</p> : <p>{master ? 'Preparando a mesa.' : 'Buscando a mesa com o mestre.'}</p>}
+            <button className="btn" onClick={session.leave}>Voltar</button>
           </div>
-        )}
-
-        {session.phase === 'full' && <p className="warn">A mesa já está com {MAX_PEOPLE} pessoas.</p>}
-        {session.error && <p className="warn">{session.error}</p>}
-
-        <section>
-          <h2>Entrar como jogador</h2>
-          <form className="row" onSubmit={e => { e.preventDefault(); if (joinCode.length === 6) go('jogador', joinCode) }}>
-            <input className="code" value={joinCode} onChange={e => setJoinCode(cleanCode(e.target.value))} placeholder="código" aria-label="Código da mesa" autoFocus={!!hashCode} />
-            <button className="btn primary" disabled={busy || joinCode.length !== 6}>Entrar</button>
-          </form>
-        </section>
-
-        {canHost && (
-          <section>
-            <h2>Sou o mestre</h2>
-            <p className="lobby-label">Sistema da mesa nova</p>
-            <div className="system-pick" role="radiogroup" aria-label="Sistema da mesa">
-              {SYSTEMS.map(sys => (
-                <button key={sys.id} role="radio" aria-checked={system === sys.id} className={`system-opt ${system === sys.id ? 'on' : ''}`} onClick={() => setSystem(sys.id)}>
-                  <b>{sys.name}</b><span>{sys.blurb}</span>
-                </button>
-              ))}
+        ) : <>
+          {canHost && (
+            <div className="seg roles" role="group" aria-label="Como você vai entrar">
+              {ROLES.map(([id, name]) => <button key={id} className={`opt ${role === id ? 'on' : ''}`} aria-pressed={role === id} data-role={id} onClick={() => { setRole(id); session.dropError() }}>{name}</button>)}
             </div>
-            <button className="btn primary wide" disabled={busy} onClick={() => go('mestre', newCode(), system)}>Criar mesa nova</button>
-            <form className="row" onSubmit={e => { e.preventDefault(); if (hostCode.length === 6) go('mestre', hostCode) }}>
-              <input className="code" value={hostCode} onChange={e => setHostCode(cleanCode(e.target.value))} placeholder="código" aria-label="Código da mesa pra retomar" />
-              <button className="btn" disabled={busy || hostCode.length !== 6}>Retomar mesa</button>
+          )}
+          {/* form: Enter no nome entra na mesa, só pro jogador */}
+          <label className="field">Seu nome
+            <input form="join" value={nick} onChange={e => setNick(e.target.value.slice(0, 30))} placeholder="Como os outros vão te ver" autoComplete="nickname" autoFocus={!nick} />
+          </label>
+          {session.error && <p role="alert" className="warn">{session.error}</p>}
+          {!master ? (
+            <form id="join" onSubmit={e => { e.preventDefault(); if (named && joinCode.length === 6) go('jogador', joinCode) }}>
+              <label className="field">Código da mesa
+                <span className="code-row">
+                  <input {...codeInput} value={joinCode} onChange={e => { setJoinCode(cleanCode(e.target.value)); session.dropError() }} aria-label="Código da mesa" />
+                  <button className="btn primary" disabled={!named || joinCode.length !== 6}>Entrar</button>
+                </span>
+              </label>
+              <p>Peça o código pro mestre. Pelo link da mesa, ele já vem preenchido.</p>
             </form>
-          </section>
-        )}
-
-        {busy && <p className="muted">Entrando…</p>}
-        {canDirect && !direct && <p className="note">Só entre abas: a sincronização funciona só entre abas deste navegador.</p>}
-        {canDirect && direct && <p className="note">Conexão direta: o mestre precisa manter esta página aberta. Imagens e mapas enviados por arquivo ainda aparecem só pra quem enviou.</p>}
-      </div>
+          ) : <>
+            <section>
+              <strong>Sistema da mesa nova</strong>
+              <div className="system-pick" role="radiogroup" aria-label="Sistema da mesa">
+                {SYSTEMS.map(sys => (
+                  <button key={sys.id} role="radio" aria-checked={system === sys.id} className={`system-opt ${system === sys.id ? 'on' : ''}`} onClick={() => setSystem(sys.id)}>
+                    <b>{sys.name}</b><span>{sys.blurb}</span>
+                  </button>
+                ))}
+              </div>
+              <button className="btn primary" disabled={!named} onClick={() => go('mestre', newCode(), system)}>{named ? 'Criar mesa nova' : 'Escreva seu nome pra criar'}</button>
+            </section>
+            <form className="resume" onSubmit={e => { e.preventDefault(); if (named && hostCode.length === 6) go('mestre', hostCode) }}>
+              <label className="field">Retomar uma mesa
+                <span className="code-row">
+                  <input {...codeInput} value={hostCode} onChange={e => { setHostCode(cleanCode(e.target.value)); session.dropError() }} aria-label="Código da mesa pra retomar" />
+                  <button className="btn primary" disabled={!named || hostCode.length !== 6}>Retomar</button>
+                </span>
+              </label>
+            </form>
+          </>}
+          {canDirect && <div className="conn"><span>Conexão: <b>{direct ? 'direta pela internet' : 'só entre abas'}</b></span><button onClick={swapDirect}>Trocar</button></div>}
+        </>}
+      </main>
     </div>
   )
 }

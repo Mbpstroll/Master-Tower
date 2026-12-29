@@ -7,7 +7,7 @@ import type { SystemDef, SystemId } from './types'
 export type { SystemDef, SystemId } from './types'
 
 // ordem em que aparecem na tela de entrada
-export const SYSTEMS: readonly SystemDef[] = [dnd5e, coc7, tower]
+export const SYSTEMS: readonly SystemDef[] = [tower, dnd5e, coc7]
 export const DEFAULT_SYSTEM: SystemId = 'free'
 
 export const isSystemId = (v: unknown): v is SystemId => SYSTEMS.some(s => s.id === v)

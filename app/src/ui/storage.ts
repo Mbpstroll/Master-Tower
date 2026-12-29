@@ -1,3 +1,5 @@
+import type { Role } from '../table/types'
+
 // Preferências deste navegador. Pode não existir: nunca guardar nada importante aqui.
 // Todas as chaves ficam nesta lista. Não trocar os nomes: é o que já está salvo no navegador de cada um.
 export const PREFS = [
@@ -11,6 +13,13 @@ export const PREFS = [
   'mesa-library', // biblioteca do mestre (B-62/B-33): personagens e inimigos salvos, em JSON (library/store.ts)
 ] as const
 export type PrefKey = (typeof PREFS)[number]
+
+// Papel com que esta aba entrou por último: recarregar ou sair volta pra mesma tela de entrada.
+// É por aba, porque mestre e jogador podem estar no mesmo navegador (o link da mesa abre como jogador)
+export const tabRole = {
+  get: (): Role | null => { try { const r = sessionStorage.getItem('mesa-role'); return r === 'mestre' || r === 'jogador' ? r : null } catch { return null } },
+  set: (r: Role): void => { try { sessionStorage.setItem('mesa-role', r) } catch { /* sem storage */ } },
+}
 
 export const store = {
   get: (k: PrefKey): string | null => { try { return localStorage.getItem(k) } catch { return null } },

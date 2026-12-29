@@ -359,15 +359,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
   const insSheet = token?.kind === 'player' ? state?.sheets?.[token.id] ?? blankSheet : null
   const insBars = useMemo(() => (insSheet ? tokenBars(insSheet) : NO_BARS), [insSheet])
 
-  if (!state) {
-    return (
-      <div className="lobby"><div className="card">
-        <h1>Mesa {code}</h1>
-        <p className="muted">{session.error || 'Carregando a mesa…'}</p>
-        <button className="btn" onClick={session.leave}>Voltar</button>
-      </div></div>
-    )
-  }
+  if (!state) return null // o App só abre a mesa com ela carregada
 
   // o que mora nas gavetas (no celular, no painel)
   const mapPanel = isHost && <MapPanel key={state.map.kind} map={state.map} fog={fog.on} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />

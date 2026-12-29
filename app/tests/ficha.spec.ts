@@ -1,7 +1,7 @@
 // Testes da ficha (B-02, entrega a): regras puras da ficha e a ficha em mestre + jogador.
 import { test } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, openSheet, OUT, readResult, results, rollDice, samePoint, savedSheet, savedState, savedTokens, steady, synced, tagPos, textOf, typeInto, until, dragToken, leaveTable } from './helpers'
+import { check, openPair, openSheet, OUT, readResult, results, rollDice, samePoint, savedSheet, savedState, savedTokens, steady, synced, tagPos, textOf, typeInto, until, dragToken, leaveTable, resumeTable } from './helpers'
 import { applyAction } from '../src/table/actions'
 import { defaultState } from '../src/table/state'
 import { cleanAction } from '../src/table/validate'
@@ -422,7 +422,7 @@ test('ficha flutuante (B-59): mesa continua funcionando com ela aberta', async (
   await host.click('[aria-label="Fechar ficha"]')
   check('× fecha', (await sheet.count()) === 0)
   await host.reload()
-  await host.click('text=Retomar mesa')
+  await resumeTable(host)
   await host.waitForSelector('.tag', { timeout: 20000 })
   await steady(host, 'Kira')
   await openSheet(host, 'Kira')

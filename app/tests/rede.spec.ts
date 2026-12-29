@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, rollDice, samePoint, savedTokens, steady, tagPos, until, textOf, projector, addBoard, boardMenu, openSound, toggleBoard, camera, lookHere, leaveTable, addToken, sendMap, drawer } from './helpers'
+import { check, dragToken, FIXTURES, hpText, openPair, openToken, openSheet, OUT, readResult, results, rollDice, samePoint, savedTokens, steady, tagPos, until, textOf, projector, addBoard, boardMenu, openSound, toggleBoard, camera, lookHere, leaveTable, addToken, sendMap, drawer, createTable, resumeTable, goDirect } from './helpers'
 import { defaultState } from '../src/table/state'
 import { parseState } from '../src/table/validate'
 import { applyAction } from '../src/table/actions'
@@ -61,7 +61,7 @@ async function openDirect(browser: Browser, hash = '', { musicFake, skew = 0 }: 
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(URL_DIRECT + hash)
-  await page.locator('.conn-opt', { hasText: 'Direta' }).click()
+  await goDirect(page)
   return { ctx, page, errors }
 }
 
@@ -73,8 +73,7 @@ async function joinAs(page: Page, nick: string) {
 test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   const H = await openDirect(browser)
   const host = H.page
-  await host.fill('.field input', 'Mestre')
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   check('mestre abre a mesa na conexão direta', code.length === 6)
@@ -151,8 +150,7 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
   // mestre abrindo a mesma mesa em outro lugar: aviso em vez de dois mestres (B-11 no modo direto)
   const H2 = await openDirect(browser)
   await H2.page.fill('.field input', 'Mestre 2')
-  await H2.page.locator('input.code').nth(1).fill(code)
-  await H2.page.click('text=Retomar mesa')
+  await resumeTable(H2.page, code)
   await H2.page.waitForSelector('.lobby .warn', { timeout: 15000 })
   check('mestre repetido recebe aviso', (await H2.page.locator('.lobby .warn').innerText()).includes('já está aberta'))
 
@@ -193,14 +191,11 @@ test('conexão direta (WebRTC) entre mestre e jogador', async ({ browser }) => {
 
 test('tela de entrada fora do Claude: escolha da conexão', async ({ page }) => {
   await page.goto('./')
-  await page.waitForSelector('.lobby .card h1')
-  check('duas opções de conexão', (await page.locator('.conn-opt').count()) === 2)
-  check('no próprio computador começa em "Só entre abas"', (await page.locator('.conn-opt.on').innerText()).startsWith('Só entre abas'))
-  check('os 3 sistemas continuam lá', (await page.locator('.system-opt').count()) === 3)
-  await page.locator('.conn-opt', { hasText: 'Direta' }).click()
+  const conn = page.locator('.conn b')
+  check('no próprio computador começa em "só entre abas"', (await conn.innerText()) === 'só entre abas')
+  await page.click('.conn button')
   await page.reload()
-  await page.waitForSelector('.lobby .card h1')
-  check('escolha lembrada depois de recarregar', (await page.locator('.conn-opt.on').innerText()).startsWith('Direta'))
+  check('"Trocar" fica lembrado depois de recarregar', (await conn.innerText()) === 'direta pela internet')
   await page.screenshot({ path: path.join(OUT, 'entrada_conexao.png'), fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   const w = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -272,8 +267,7 @@ test('só a mudança vai pela rede (B-44)', async ({ browser }) => {
 test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', async ({ browser }) => {
   const H = await openDirect(browser)
   const host = H.page
-  await host.fill('.field input', 'Mestre')
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   const A = await openDirect(browser, '#' + code), B = await openDirect(browser, '#' + code)
@@ -357,8 +351,7 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
 test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ browser }) => {
   const H = await openDirect(browser)
   const host = H.page
-  await host.fill('.field input', 'Mestre')
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   const P = await openDirect(browser, '#' + code)
@@ -374,7 +367,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   check('jogador percebe que o mestre saiu', await until(async () => (await lost.count()) === 1))
   check('e avisa que está tentando voltar', (await textOf(lost)).includes('Tentando voltar'), await textOf(lost))
   check('"Retomar mesa" já vem com o código', (await host.locator('input[aria-label="Código da mesa pra retomar"]').inputValue()) === code)
-  await host.click('text=Retomar mesa')
+  await resumeTable(host)
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   check('jogador reconecta sozinho, sem recarregar', await until(async () => (await lost.count()) === 0, 15000))
   check('os dois se veem na lista de novo', await until(async () => (await people(host)) === 2 && (await people(player)) === 2, 20_000),
@@ -396,7 +389,7 @@ test('jogador volta sozinho quando o mestre sai e retoma a mesa', async ({ brows
   check('depois do limite, desiste e mostra "Reconectar"', await until(async () => (await btn.count()) === 1, 40_000))
   check('e para de dizer que está tentando', !(await textOf(lost)).includes('Tentando'), await textOf(lost))
   await player.screenshot({ path: path.join(OUT, 'reconectar.png') })
-  await host.click('text=Retomar mesa')
+  await resumeTable(host)
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   await host.waitForTimeout(1500) // fixa de propósito: prova que o jogador NÃO volta sem clicar
   check('sem clicar, continua desconectado', (await btn.count()) === 1)
@@ -414,8 +407,7 @@ test('música na conexão direta (B-04)', async ({ browser }) => {
   // dois "computadores", o do jogador com o relógio 2 min atrasado
   const H = await openDirect(browser, '', { musicFake: { dur: 60 } })
   const host = H.page
-  await host.fill('.field input', 'Mestre')
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   const P = await openDirect(browser, '#' + code, { musicFake: { dur: 60 }, skew: -120_000 })
@@ -452,8 +444,7 @@ test('música na conexão direta (B-04)', async ({ browser }) => {
 test('combate na conexão direta (B-16)', async ({ browser }) => {
   const H = await openDirect(browser)
   const host = H.page
-  await host.fill('.field input', 'Mestre')
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   const P = await openDirect(browser, '#' + code)
@@ -483,8 +474,7 @@ test('combate na conexão direta (B-16)', async ({ browser }) => {
 test('várias mesas na conexão direta (B-36)', async ({ browser }) => {
   const H = await openDirect(browser)
   const host = H.page
-  await host.fill('.field input', 'Mestre')
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   const P = await openDirect(browser, '#' + code)
@@ -537,7 +527,7 @@ test('névoa na conexão direta: nada coberto sai do computador do mestre (B-30)
   const sent = () => host.evaluate(() => (globalThis as unknown as { __sent: string[] }).__sent.splice(0))
   type Net = { __mesaNet: { state?: TableState; syncs: number; dropNextAct: boolean } }
   const state = (p: Page) => p.evaluate(() => (globalThis as unknown as Net).__mesaNet.state)
-  await host.fill('.field input', 'Mestre'); await host.click('text=Criar mesa nova'); await host.waitForSelector('.code-pill b', { timeout: 15000 })
+  await createTable(host, 'Mestre'); await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   const at = await projector(host)
   // névoa ligada antes de alguém entrar: o primeiro pacote já tem que ir filtrado
@@ -671,12 +661,11 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   const seen = (p: Page) => p.evaluate(() => (globalThis as unknown as { __prog: string[] }).__prog)
 
   const H = await openDirect(browser), host = H.page
-  await host.fill('.field input', 'Mestre')
-  await host.click('text=Criar mesa nova')
+  await createTable(host, 'Mestre')
   await host.waitForSelector('.code-pill b', { timeout: 15000 })
   const code = await host.locator('.code-pill b').innerText()
   const A = await openDirect(browser, '#' + code), ana = A.page
-  await spy(A.ctx); await ana.reload(); await ana.locator('.conn-opt', { hasText: 'Direta' }).click()
+  await spy(A.ctx); await ana.reload(); await goDirect(ana)
   await joinAs(ana, 'Ana')
   await ana.waitForSelector('.tag', { timeout: 20000 })
 
@@ -699,7 +688,7 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await ana.screenshot({ path: path.join(OUT, 'direta_mapa_jogador.png') })
 
   // jogador recarrega: usa a cópia dele, sem baixar de novo
-  await ana.reload(); await ana.locator('.conn-opt', { hasText: 'Direta' }).click()
+  await ana.reload(); await goDirect(ana)
   await joinAs(ana, 'Ana')
   await ana.waitForSelector('.board-tab', { timeout: 20000 })
   await ana.locator('.board-tab[role=tab]').nth(1).click()
@@ -722,9 +711,9 @@ test('arquivos do mestre e do jogador na conexão direta (B-47)', async ({ brows
   await bia.screenshot({ path: path.join(OUT, 'direta_retrato.png') })
 
   // mestre recarrega e retoma: a imagem continua lá, e quem nunca baixou ainda consegue
-  await host.reload(); await host.locator('.conn-opt', { hasText: 'Direta' }).click()
+  await host.reload(); await goDirect(host)
   await host.fill('.field input', 'Mestre')
-  await host.click("button:has-text('Retomar')")
+  await resumeTable(host)
   await host.waitForSelector('.board-tab', { timeout: 20000 })
   await host.locator('.board-tab[role=tab]').nth(1).click()
   check('mestre recarrega e a imagem continua', await until(async () => (await pink(host)) > 0.05, 20_000))
@@ -749,9 +738,7 @@ test('exportar e importar mesa em outro computador (B-37)', async ({ browser }) 
   // tamanho do arquivo como a mesa consegue ler (0 = não tem)
   const size = (p: Page, id: string) => p.evaluate(id => (globalThis as unknown as { __mesaNet: { getFile: (id: string) => Promise<number> } }).__mesaNet.getFile(id).catch(() => 0), id)
   const create = async (p: Page, system: string) => {
-    await p.fill('.field input', 'Mestre')
-    await p.locator('.system-opt', { hasText: system }).click()
-    await p.click('text=Criar mesa nova')
+    await createTable(p, 'Mestre', system)
     await p.waitForSelector('.board-tab', { timeout: 15000 })
   }
   const importIn = async (p: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) => { await p.locator('.board-add').click(); await p.locator('input[accept=".mesa"]').setInputFiles(file) }

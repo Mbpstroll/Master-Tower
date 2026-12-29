@@ -7,26 +7,71 @@ import path from 'node:path'
 import { PENDING_MS, settle } from '../src/screens/table/useLivePositions'
 import { placeCard } from '../src/ui/placeCard'
 import { noticeFor } from '../src/ui/notice'
-import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, openToken, until, addToken, openNewToken, drawer, sendMap } from './helpers'
+import { check, dragOnto, dragToken, FIXTURES, openPair, OUT, results, samePoint, savedState, savedTokens, steady, synced, tagPos, tagText, hpText, openToken, until, addToken, openNewToken, drawer, sendMap, resumeTable, createTable, textOf } from './helpers'
 
 test.afterAll(() => {
   const failed = results.filter(r => !r.ok).length
   console.log(`\n${results.length - failed}/${results.length} verificações passaram`)
 })
 
-test('tela de entrada', async ({ page }) => {
+test('tela de entrada: jogador, mestre, avisos e Voltar (B-07)', async ({ browser }) => {
+  const ctx = await browser.newContext(), page = await ctx.newPage()
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto('./')
-  await page.waitForSelector('.lobby .card h1')
-  const card = await page.locator('.lobby .card').boundingBox()
-  const h1 = await page.locator('.lobby .card h1').boundingBox()
-  const intro = await page.locator('.lobby .card > p.muted').first().boundingBox()
-  check('caixa de entrada com a largura dela (até 420px)', !!card && card.width <= 421, `${Math.round(card?.width ?? 0)}px`)
-  check('mestre escolhe entre 3 sistemas (Tower Uno marcado no começo)', (await page.locator('.system-opt').count()) === 3 && (await page.locator('.system-opt.on').innerText()).startsWith('Tower Uno'))
-  check('título em cima do texto (uma coluna só)', !!h1 && !!intro && intro.y >= h1.y + h1.height - 1 && Math.abs(intro.x - h1.x) < 2)
+  const name = page.locator('.field input').first(), code = page.getByLabel('Código da mesa', { exact: true }), warn = page.locator('.lobby .warn')
+  const enter = page.getByRole('button', { name: 'Entrar', exact: true })
+  check('primeira vez: começa em "Sou jogador"', (await page.locator('.roles .on').innerText()) === 'Sou jogador' && (await page.locator('.system-opt').count()) === 0)
+  await code.fill('ABC-12')
+  check('o código fica só com letras e números', (await code.inputValue()) === 'abc12')
+  await code.fill('zzzzzz')
+  check('sem nome não entra', await enter.isDisabled())
+  await name.fill('Ana')
   await page.screenshot({ path: path.join(OUT, 'entrada.png') })
+  await name.press('Enter')
+  check('Enter no nome entra, e código errado avisa na entrada', await until(async () => (await textOf(warn)).includes('Ainda não existe mesa')), await textOf(warn))
+  await code.fill('torta')
+  check('mexer no código tira o aviso', (await warn.count()) === 0)
+
+  // mesa que não chega: a entrada espera, avisa a demora e o Voltar cancela
+  await page.evaluate(() => localStorage.setItem('mesa-db:mesas/torta1', '{"v":"estragada"}'))
+  await code.fill('torta1'); await enter.click()
+  const opening = page.locator('.opening')
+  check('mostra "Abrindo a mesa" com o código', await until(async () => (await textOf(opening.locator('strong'))) === 'Abrindo a mesa torta1'))
+  await opening.locator('button').click()
+  check('Voltar cancela e guarda o que foi digitado', await until(async () => (await opening.count()) === 0) && (await code.inputValue()) === 'torta1' && (await name.inputValue()) === 'Ana')
+  await enter.click()
+  check('depois de 10 s avisa a demora, sem parar de esperar', await until(async () => (await textOf(opening.locator('.warn'))).includes('demorando'), 15_000))
+  await opening.locator('button').click()
+
+  // mestre
+  await page.locator('[data-role=mestre]').click()
+  check('mestre escolhe entre 3 sistemas, Tower Uno marcado', (await page.locator('.system-opt').count()) === 3 && (await page.locator('.system-opt.on').innerText()).startsWith('Tower Uno') && (await warn.count()) === 0)
+  await name.fill('')
+  check('sem nome não cria', await page.getByRole('button', { name: 'Escreva seu nome pra criar' }).isDisabled())
+  await page.setViewportSize({ width: 1280, height: 720 })
+  check('na tela de notebook cabe tudo, sem rolar', await page.locator('.entry').evaluate(el => el.scrollHeight <= el.clientHeight))
+  await createTable(page, 'Mestre')
+  const made = await page.locator('.code-pill b').innerText()
+  await until(() => page.evaluate(c => localStorage.getItem('mesa-db:mesas/' + c) !== null, made)) // o jogador lê dali
+
+  // mesa cheia: 9 pessoas de mentira, mais o mestre
+  await page.evaluate(c => {
+    const bc = new BroadcastChannel('mesa-rpg-local')
+    setInterval(() => { for (let i = 1; i < 10; i++) bc.postMessage({ room: 'mesa-' + c, from: 'falso' + i, t: 'pr', p: { nick: 'P' + i, role: 'jogador', joinedAt: i } }) }, 200)
+  }, made)
+  const late = await ctx.newPage()
+  late.on('pageerror', e => errors.push(e.message))
+  await late.goto('./#' + made)
+  check('o link abre como jogador, com o código, mesmo onde já teve mestre', (await late.locator('.roles .on').innerText()) === 'Sou jogador' && (await late.getByLabel('Código da mesa', { exact: true }).inputValue()) === made)
+  await late.fill('.field input', 'Atrasado')
+  await late.getByRole('button', { name: 'Entrar', exact: true }).click()
+  check('mesa cheia: volta pra entrada com o aviso', await until(async () => (await textOf(late.locator('.lobby .warn'))) === 'A mesa já está com 10 pessoas.', 15_000), await textOf(late.locator('.lobby .warn')))
+
+  await page.reload()
+  check('recarregar como mestre volta em "Sou o mestre", com o código pronto', (await page.locator('.roles .on').innerText()) === 'Sou o mestre' && (await page.getByLabel('Código da mesa pra retomar').inputValue()) === made)
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
+  await ctx.close()
 })
 
 test('mesa básica (mestre + jogador)', async ({ browser }) => {
@@ -64,8 +109,7 @@ test('mesa básica (mestre + jogador)', async ({ browser }) => {
   await player.screenshot({ path: path.join(OUT, 'basico_jogador.png') })
 
   await host.reload()
-  await host.locator('input.code').nth(1).fill(code)
-  await host.click('text=Retomar mesa')
+  await resumeTable(host, code)
   await host.waitForSelector('.tag')
   check('mestre retoma a mesa salva', await until(async () => (await host.locator('.tag').count()) === 7 && (await hpText(host, 'Kira')) === '20/26'))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
