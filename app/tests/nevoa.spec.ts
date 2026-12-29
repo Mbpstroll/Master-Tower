@@ -173,7 +173,7 @@ test('névoa: ligar, revelar e cobrir entre mestre e jogador (B-30)', async ({ b
   // ---- combate: a vez do inimigo coberto ----
   await host.locator('.combat-start').click()
   await host.locator('.init-row[data-id="t6"] .iname').click()
-  check('vez de inimigo coberto: jogador vê "Vez do mestre", sem nome', await until(async () => (await textOf(player.locator('.turn-banner .who'))) === 'Vez do mestre') && (await player.locator('.init-row').count()) === 4, await textOf(player.locator('.turn-banner .who')))
+  check('vez de inimigo coberto: jogador vê "Vez do mestre", sem nome', await until(async () => (await textOf(player.locator('.turns-gm'))) === 'Vez do mestre') && (await player.locator('.queue li').count()) === 4, await textOf(player.locator('.turn-status')))
   await host.locator('.init-row[data-id="t6"] .init-roll').click()
   check('iniciativa dele vai pro chat sem o nome', await until(async () => (await player.locator('.panel.chat li.entry').count()) === 1) && !/goblin/i.test(await player.locator('.panel.chat').innerText()), await player.locator('.panel.chat li.entry').innerText())
   await host.locator('.combat-end').click()

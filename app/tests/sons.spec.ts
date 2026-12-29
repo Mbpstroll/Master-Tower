@@ -123,6 +123,8 @@ test('sons: mestre e jogador', async ({ browser }) => {
   await host.locator('.combat-start').click()
   check('combate começa: os dois ouvem', await heard(host, 'combat.start') && await heard(player, 'combat.start'))
 
+  await host.locator('.combat .x').click() // a lista cobre o Thalos, que vai ser arrastado
+
   // volume por grupo: Mesa no zero, só neste navegador
   await openSound(host)
   await host.locator('.sfx-row[data-group="table"] input').fill('0')

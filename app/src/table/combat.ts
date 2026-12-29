@@ -35,6 +35,14 @@ export function sheetFor(s: TableState, tokenId: string): Sheet | null {
   return s.sheets?.[tokenId] ?? newSheet(getSystem(s.system))
 }
 
+// de quem é a vez, por extenso. Inimigo coberto pela névoa chega no jogador sem dizer qual é
+export function turnText(s: TableState): string {
+  const c = s.combat
+  if (!c?.turn) return 'Combate: rolem a iniciativa'
+  const t = s.tokens.find(it => it.id === c.turn)
+  return t ? `Vez de ${t.name}` : 'Vez do mestre'
+}
+
 // ---- lista ----
 const clampInit = (n: number) => Math.round(Math.max(-MAX_INIT, Math.min(MAX_INIT, n)))
 

@@ -50,6 +50,10 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .sw { aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
 .sw.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg) inset; }
 
+/* rosto de personagem (ui/Face): inimigo é hexágono */
+.face { flex: none; width: 28px; height: 28px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; font: 700 18px 'Cormorant Garamond', Georgia, serif; text-transform: uppercase; color: var(--on-accent); }
+.hex.hex { border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%); }
+
 /* faixa única de avisos (ui/Notice): embaixo da barra de cima, um por vez. Só os botões dela pegam o clique */
 .notices { position: absolute; z-index: 6; top: 66px; left: 16px; right: 16px; display: flex; justify-content: center; align-items: flex-start; pointer-events: none; }
 .notice { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; max-width: 440px; min-height: 48px; padding: 4px 6px 4px 20px; border-radius: 24px; border: 1px solid rgba(191, 192, 209, 0.35); box-shadow: 0 12px 30px rgba(8, 8, 16, 0.65); background: var(--light); color: #1e202c; font-weight: 700; line-height: 20px; }
@@ -65,8 +69,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
 .spin { flex: none; width: 18px; height: 18px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes notice-in { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-/* desvia do que divide o alto da tela com ela: faixa do combate e painel do token */
-@media (min-width: 761px) { .turn-banner ~ .notices { top: 106px; } }
+/* desvia do painel do token */
 @media (min-width: 1300px) { .chat-open:has(> .panel.right) .notices { left: 334px; right: 616px; } }
 /* com a ficha aberta vai pro pé (em cima da barra de ferramentas), pra não cobrir as abas dela */
 .app:has(> .sheet) .notices { top: auto; bottom: 86px; }

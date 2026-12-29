@@ -284,7 +284,7 @@ test('dados no chat', async ({ browser }) => {
     const next = () => new Promise(r => setTimeout(r)) // dá tempo do React aplicar o clique anterior
     const btn = (text: string) => [...el.querySelectorAll('button')].find(b => b.textContent === text)!
     for (let i = 0; i < 150; i++) {
-      btn('Rolar').click(); await next()
+      btn('Rolar').click(); await next(); await next() // com uma folga só, o React desiste (50 atualizações coladas)
     }
   })
   await host.waitForFunction(() => document.querySelectorAll('.panel.chat li.entry').length >= 150, undefined, { timeout: 30_000 }).catch(() => {})

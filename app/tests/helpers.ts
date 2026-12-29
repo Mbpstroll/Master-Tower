@@ -187,6 +187,11 @@ export async function readResult(page: Page, nth = -1): Promise<RollRead> {
   }
 }
 
+// a lista do combate abre no lugar da fila de turnos (computador)
+export async function openTurns(page: Page) {
+  if (await page.locator('.turns-open').count()) await page.locator('.turns-open').click()
+}
+
 // abre a janela dos dados e escolhe; rollDice também rola. Depois de rolar ela fecha e volta pro começo (B-58)
 export async function pickDice(chat: Locator, ...sides: number[]) {
   if ((await chat.locator('.dice-open').getAttribute('aria-expanded')) === 'false') await chat.locator('.dice-open').click()

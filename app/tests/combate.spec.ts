@@ -2,7 +2,7 @@
 // Modo local: mestre e jogador em abas do mesmo navegador.
 import { test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { check, openPair, OUT, readResult, results, savedState, textOf, until } from './helpers'
+import { check, openPair, openTurns, OUT, readResult, results, savedState, textOf, until } from './helpers'
 import { defaultState } from '../src/table/state'
 import { applyAction } from '../src/table/actions'
 import { canDo } from '../src/table/permissions'
@@ -83,10 +83,10 @@ test('combate: regras (sem navegador)', () => {
   check('Call of Cthulhu: pela DES, sem rolar', order(coc) === 't2,t1' && coc.combat?.list[0].init === 70 && coc.combat.list[1].init === 50 && coc.log.length === 0, JSON.stringify(coc.combat))
 })
 
-const panel = (p: Page) => p.locator('.panel.left .combat')
+const panel = (p: Page) => p.locator('.combat')
 const row = (p: Page, name: string) => panel(p).locator('.init-row', { has: p.locator('.iname', { hasText: new RegExp(`^${name}$`) }) })
 const listNames = (p: Page) => panel(p).locator('.init-row .iname').allInnerTexts()
-const banner = (p: Page) => p.locator('.turn-banner')
+const banner = (p: Page) => p.locator('.turn-status, .turn-banner') // no computador, o texto do leitor de tela
 
 test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   const { ctx, host, player, errors } = await openPair(browser)
@@ -96,6 +96,7 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   await host.locator('.combat-start').click()
   await until(async () => (await banner(player).count()) === 1)
   check('faixa no topo nas duas telas: rolem a iniciativa', /rolem a iniciativa/i.test(await banner(player).innerText()) && /Rodada 1/.test(await banner(host).innerText()))
+  check('a lista abre sozinha pra rolar a iniciativa, no lugar da fila', (await panel(host).count()) === 1 && (await panel(player).count()) === 1 && (await player.locator('.queue').count()) === 0)
   check('todos os tokens entram', (await listNames(player)).length === 6, (await listNames(player)).join(','))
   check('jogador não tem "Rolar" em inimigo', (await row(player, 'Goblin').locator('.init-roll').count()) === 0 && (await row(player, 'Aria').locator('.init-roll').count()) === 1)
   check('jogador não tem botões do mestre', (await panel(player).locator('.combat-end, .combat-prev, .init-remove, input.init-val').count()) === 0)
@@ -126,7 +127,10 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   check('faixa: vez do Chefe Goblin, rodada 1', /Vez de Chefe Goblin/.test(await banner(player).innerText()) && /Rodada 1/.test(await banner(player).innerText()))
   const tid = await host.evaluate(() => document.querySelector('.stage')?.getAttribute('data-turn'))
   check('token da vez marcado na mesa', tid === 't6' && (await player.locator('.stage').getAttribute('data-turn')) === 't6')
-  check('na vez de inimigo o jogador não tem "Terminar turno"', (await player.locator('.turn-end, .combat .combat-next').count()) === 0)
+  check('na vez de inimigo o jogador não tem "Terminar turno"', (await player.locator('.combat-next').count()) === 0)
+  check('pro jogador a lista fecha e fica a fila, com o da vez em destaque', (await panel(player).count()) === 0 && (await textOf(player.locator('.queue .now .turn-name'))) === 'Chefe Goblin' && (await player.locator('.queue li').count()) === 6)
+  check('clicar no retrato seleciona o token, sem passar a vez', await (async () => { await player.locator('.queue li[data-id="t1"] button').click(); return await until(async () => (await player.locator('.tag.sel', { hasText: 'Aria' }).count()) === 1) && /Chefe Goblin/.test(await banner(host).innerText()) })())
+  await player.locator('.panel.right [aria-label="Fechar"]').click()
   await player.screenshot({ path: path.join(OUT, 'combate_vez_inimigo_jogador.png') })
 
   // pedido forjado do jogador na vez de inimigo: ignorado
@@ -136,12 +140,14 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
   await player.waitForTimeout(800) // fixa de propósito: prova que a vez NÃO mudou
   check('jogador não passa a vez de inimigo nem encerra (pedido forjado ignorado)', /Chefe Goblin/.test(await banner(host).innerText()))
 
-  // mestre passa: vez do Thalos (jogador) → jogador termina o turno pela faixa
-  await banner(host).locator('.turn-end').click()
+  // mestre passa pela fila: vez do Thalos (jogador) → jogador termina o turno pela fila
+  await host.locator('.combat .x').click()
+  await host.locator('.turns-pass .combat-next').click()
   await until(async () => /Vez de Thalos/.test(await banner(player).innerText()))
-  check('na vez de token de jogador, o jogador vê "Terminar turno"', (await banner(player).locator('.turn-end').innerText()) === 'Terminar turno')
+  check('na vez de token de jogador, o jogador vê "Terminar turno"', (await player.locator('.turns-pass .combat-next').innerText()) === 'Terminar turno')
   await player.screenshot({ path: path.join(OUT, 'combate_vez_jogador.png') })
-  await banner(player).locator('.turn-end').click()
+  await player.locator('.turns-pass .combat-next').click()
+  await openTurns(host); await openTurns(player)
   const third = (await listNames(host))[2]
   check('jogador passa a vez', await until(async () => (await banner(host).innerText()).includes(`Vez de ${third}`)), await banner(host).innerText())
 
@@ -160,7 +166,7 @@ test('combate: mestre e jogador (B-16)', async ({ browser }) => {
 
   // encerrar
   await host.locator('.combat-end').click()
-  check('encerrar tira a faixa e a lista das duas telas', await until(async () => (await banner(player).count()) === 0 && (await panel(player).count()) === 0 && (await banner(host).count()) === 0))
+  check('encerrar tira a fila e a lista das duas telas', await until(async () => (await banner(player).count()) === 0 && (await panel(player).count()) === 0 && (await banner(host).count()) === 0))
   check('sem erros de JavaScript', !errors.length, errors.join('; '))
   await ctx.close()
 })
@@ -189,21 +195,22 @@ test('combate: entrar no meio do combate (B-16)', async ({ browser }) => {
     await until(async () => (await panel(host).locator('.init-row').count()) === c0 - 1)
   }
   await host.locator('.combat-next').click()
-  await until(async () => /Vez de/.test(await textOf(banner(player).locator('.who'))))
-  const turn0 = await textOf(banner(player).locator('.who'))
+  await until(async () => /Vez de/.test(await textOf(banner(player))))
+  await openTurns(player)
+  const turn0 = await textOf(banner(player))
 
   await player.evaluate(() => (globalThis as unknown as Net).__mesaNet.emit('turn', { c: { op: 'add', id: 't6' } }))
   await host.waitForTimeout(800) // fixa de propósito: prova que o inimigo NÃO entrou
   check('pedido forjado do jogador pra pôr inimigo é ignorado', !(await listNames(host)).includes('Chefe Goblin'))
 
-  // mestre: lista "+ Adicionar ao combate" com jogadores e inimigos de fora
+  // mestre: lista "Adicionar ao combate" com jogadores e inimigos de fora
   await host.locator('.combat-add-open').click()
   const hostOpts = await host.locator('.combat-add-list button').allInnerTexts()
   check('mestre vê todos os tokens de fora na lista', hostOpts.length === 4 && hostOpts.some(t => /Chefe Goblin/.test(t)), hostOpts.join(','))
   await host.locator('.combat-add-list button', { hasText: 'Chefe Goblin' }).click()
   check('mestre põe inimigo no combate em andamento', await until(async () => (await listNames(player)).includes('Chefe Goblin')))
   check('entra no fim da lista, sem valor', (await listNames(player)).at(-1) === 'Chefe Goblin')
-  check('a vez não muda', (await textOf(banner(player).locator('.who'))) === turn0)
+  check('a vez não muda', (await textOf(banner(player))) === turn0)
 
   // jogador: só tokens de jogador (invocação)
   await player.locator('.combat-add-open').click()

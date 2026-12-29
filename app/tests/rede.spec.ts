@@ -325,11 +325,11 @@ test('régua, ping e câmera do mestre na conexão direta (B-26, B-27, B-31)', a
 
   // paredes (B-35): o mestre constrói e apaga, os dois jogadores recebem
   await host.keyboard.press('w')
-  await host.mouse.move(cx - 200, cy + 240); await host.mouse.down(); await host.mouse.move(cx + 100, cy + 240, { steps: 6 }); await host.mouse.up()
+  await host.mouse.move(cx - 200, cy + 130); await host.mouse.down(); await host.mouse.move(cx + 100, cy + 130, { steps: 6 }); await host.mouse.up()
   const wn = await until(async () => (await n(host, 'data-walls')) > 0) ? await n(host, 'data-walls') : -1
   check('direta: parede chega em todos', await until(async () => (await n(A.page, 'data-walls')) === wn && (await n(B.page, 'data-walls')) === wn), `${wn} quadrados`)
   await host.locator('[data-mode="door"]').click(); await host.locator('.build-opts .lock').click()
-  await host.mouse.click(cx - 50, cy + 225)
+  await host.mouse.click(cx - 50, cy + 115)
   check('direta: porta chega em todos', await until(async () => (await n(A.page, 'data-openings')) === 1 && (await n(B.page, 'data-openings')) === 1))
   // tentar abrir a trancada (B-55): um jogador tenta, o mestre e o outro jogador veem tremer
   const shakes = (p: typeof host) => p.evaluate(() => (globalThis as unknown as { __mesaWalls: { shakes: number } }).__mesaWalls.shakes)
@@ -464,7 +464,7 @@ test('combate na conexão direta (B-16)', async ({ browser }) => {
   const player = P.page
   await joinAs(player, 'Ana')
   await player.waitForSelector('.tag', { timeout: 20000 })
-  const banner = (p: Page) => p.locator('.turn-banner')
+  const banner = (p: Page) => p.locator('.turn-status')
   const row = (p: Page, name: string) => p.locator('.combat .init-row', { has: p.locator('.iname', { hasText: new RegExp(`^${name}$`) }) })
 
   await host.locator('.combat-start').click()
@@ -474,9 +474,9 @@ test('combate na conexão direta (B-16)', async ({ browser }) => {
   const kira = Number(await row(host, 'Kira').locator('.init-val').inputValue())
   check('direta: mesmo valor nas duas telas', await until(async () => (await textOf(row(player, 'Kira').locator('.init-val'))) === String(kira)), `${kira}`)
   await row(host, 'Kira').locator('.iname').click() // mestre passa a vez direto pra Kira
-  check('direta: vez da Kira no jogador', await until(async () => (await textOf(banner(player).locator('.who'))) === 'Vez de Kira'))
-  await banner(player).locator('.turn-end').click()
-  check('direta: jogador termina o turno e o mestre vê a vez mudar', await until(async () => !(await textOf(banner(host).locator('.who'))).includes('Kira')), await textOf(banner(host)))
+  check('direta: vez da Kira no jogador', await until(async () => (await textOf(banner(player))) === 'Vez de Kira. Rodada 1'))
+  await player.locator('.turns-pass .combat-next').click()
+  check('direta: jogador termina o turno e o mestre vê a vez mudar', await until(async () => !(await textOf(banner(host))).includes('Kira')), await textOf(banner(host)))
   await host.locator('.combat-end').click()
   check('direta: encerrar chega no jogador', await until(async () => (await banner(player).count()) === 0))
   const errors = [...H.errors, ...P.errors]

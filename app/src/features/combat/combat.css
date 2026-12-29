@@ -1,24 +1,67 @@
-/* Combate (B-16): seção do painel da esquerda e faixa de quem é a vez */
-.combat .init-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.combat .init-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; border: 1px solid transparent; }
-.combat .init-row.now { border-color: rgba(120, 220, 255, 0.7); background: rgba(120, 220, 255, 0.1); }
-.combat .init-row.dragging { opacity: 0.45; }
-.combat .init-row.enemy .iname { color: #ffb3a8; }
-.combat .grip { color: var(--dim); cursor: grab; font-size: 11px; letter-spacing: -2px; }
-.combat .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.combat .iname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-.combat .linkish { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.combat .linkish:hover { text-decoration: underline; }
-.combat .init-val { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
-.combat input.init-val { padding: 2px 4px; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 6px; }
-.combat .combat-actions { margin-bottom: 6px; }
-.turn-banner { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px;
-  font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid rgba(120, 220, 255, 0.7); border-radius: 99px; padding: 5px 14px; white-space: nowrap; }
+/* Combate (B-16, visual da B-07). section.combat, porque a página de combate da ficha é um div com a mesma classe. A lista completa (.combat) é a mesma flutuando no computador e no painel do celular */
+section.combat { display: flex; flex-direction: column; gap: 8px; }
+section.combat button { cursor: pointer; }
+.combat-head { display: flex; align-items: center; gap: 4px; }
+.combat-head h2 { flex: 1; margin: 0; }
+.combat-tip { margin: 0; padding: 0 6px 4px; color: #c6c7d6; }
+.init-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.init-row { flex: none; height: 46px; padding: 0 4px 0 8px; border-radius: 12px; display: flex; align-items: center; gap: 6px; background: var(--block); }
+.init-row:has(.grip) { padding-left: 2px; }
+.init-row.now { --ink: #1e202c; --focus: #1e202c; color: var(--ink); background: var(--light); }
+.init-row.dragging { opacity: 0.45; }
+.init-row .face { width: 34px; height: 34px; font-size: 20px; }
+.init-row button { flex: none; height: 40px; padding: 0; font: inherit; font-weight: 700; color: var(--ink); background: none; border: 0; }
+.init-row button:focus-visible, .queue button:focus-visible, .turns-open:focus-visible, .turns .combat-prev:focus-visible, .combat-add-open:focus-visible, .combat-add-list button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.grip { flex: none; width: 20px; height: 40px; display: grid; place-items: center; cursor: grab; }
+.init-row .iname { flex: 1; min-width: 0; text-align: left; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.init-val { flex: none; width: 34px; text-align: center; font-weight: 700; }
+input.init-val { width: 44px; height: 34px; padding: 0; font: inherit; font-weight: 700; color: #dcdbe6; background: var(--well); border: 0; border-radius: 9px; appearance: textfield; }
+input.init-val::-webkit-inner-spin-button { appearance: none; }
+.init-row .init-roll { width: 40px; border-radius: 20px; display: grid; place-items: center; font-size: 14px; }
+.init-row .init-roll:hover { background: rgba(130, 131, 150, 0.3); }
+.init-row .init-roll.todo { color: var(--on-accent); background: var(--accent); }
+.init-row .init-remove { width: 34px; font-size: 20px; line-height: 1; }
+.combat-add-open { min-height: 40px; font: inherit; font-weight: 700; color: var(--ink); background: none; border: 1px dashed #7d7e92; border-radius: 20px; }
+.combat-add-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.combat-add-list button { height: 40px; padding: 0 16px; font: inherit; font-weight: 700; color: var(--ink); background: var(--block); border: 0; border-radius: 20px; }
+.combat-add-list button:hover, .combat-add-open:hover { background: var(--btn-hover); }
+.combat-actions { display: flex; gap: 6px; padding-top: 4px; }
+.combat-actions .btn { flex: 1; min-height: 44px; margin: 0; border-radius: 22px; font-weight: 700; }
+.combat-actions .combat-next { flex: 1.4; }
+
+/* computador: colado no painel da esquerda. Os cliques nos vãos passam pra mesa */
+.turns { position: absolute; z-index: 3; top: var(--top); left: 276px; max-height: calc(100% - var(--top) - 92px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+.app.left-closed .turns { top: calc(var(--top) + 52px); left: 16px; max-height: calc(100% - var(--top) - 144px); }
+.turns > *, .queue button { pointer-events: auto; }
+.turns button { cursor: pointer; }
+.turns .btn:disabled, .turns .combat-prev:disabled { opacity: 0.45; cursor: default; }
+.turn-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* só pro leitor de tela */
+.combat.float { width: 340px; min-height: 0; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 14px 34px rgba(8, 8, 16, 0.6); }
+.combat.float > * { flex: none; }
+.combat.float .combat-head { padding-left: 6px; }
+.combat.float h2 { font: 700 25px/28px 'Cormorant Garamond', Georgia, serif; color: var(--ink); }
+.combat.float .x { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--ink); }
+.combat.float .init-list { flex: 0 1 auto; min-height: 50px; overflow-y: auto; }
+.turns-open { flex: none; height: 40px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 7px; font: inherit; color: var(--ink); background: var(--panel); border: 0; border-radius: 20px; box-shadow: 0 8px 20px rgba(10, 10, 18, 0.5); }
+.turns-open b { font: 700 22px 'Cormorant Garamond', Georgia, serif; }
+.turns-gm, .turn-name { height: 36px; padding: 0 16px 0 18px; font-weight: 700; line-height: 36px; white-space: nowrap; color: #1e202c; background: var(--light); border-radius: 18px; }
+.turns > .queue { min-height: 0; width: 210px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden auto; scrollbar-width: thin; pointer-events: none; }
+.queue li { flex: none; display: flex; }
+.queue button { max-width: 100%; display: flex; align-items: center; padding: 0; font: inherit; color: var(--ink); background: none; border: 0; border-radius: 33px; }
+.queue .ring { flex: none; padding: 5px; border-radius: 50%; }
+.queue .face { width: 40px; height: 40px; border: 0; font-size: 24px; }
+.queue .now .face { width: 56px; height: 56px; }
+.queue .turn-name { position: relative; z-index: -1; margin-left: -8px; border-radius: 0 18px 18px 0; overflow: hidden; text-overflow: ellipsis; }
+.turn-init { margin: 26px 0 0 -10px; min-width: 24px; height: 22px; padding: 0 5px; border-radius: 11px; font-size: 14px; font-weight: 700; line-height: 22px; text-align: center; background: var(--panel); }
+.turns-pass { display: flex; gap: 6px; margin-top: 4px; }
+.turns .btn { min-height: 44px; padding: 0 20px; border-radius: 22px; font-size: 15px; font-weight: 700; }
+.turns .combat-actions .btn { padding: 0 8px; }
+.turns > .btn, .turns-pass > * { box-shadow: 0 8px 20px rgba(10, 10, 18, 0.5); }
+.turns-pass .combat-prev { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; color: var(--ink); background: var(--panel); border: 0; border-radius: 22px; }
+
+/* celular: faixa de quem é a vez */
+.turn-banner { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px;
+  font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid rgba(120, 220, 255, 0.7); border-radius: 99px; padding: 5px 14px; white-space: nowrap; }
 .turn-banner.enemy { border-color: rgba(255, 120, 100, 0.75); }
 .turn-banner .round { color: var(--dim); font-size: 13px; }
-@media (max-width: 760px) { .turn-banner { top: 50px; font-size: 14px; } }
-.combat .combat-add-list { list-style: none; margin: 4px 0 8px; padding: 4px 6px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; display: flex; flex-direction: column; gap: 2px; }
-.combat .combat-add-list .linkish { display: flex; align-items: center; gap: 6px; padding: 3px 0; width: 100%; }
-.combat .combat-add-list .enemy { color: #ffb3a8; }
-.combat .combat-add-open { margin-bottom: 6px; }
 .nt-combat { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 14px; }

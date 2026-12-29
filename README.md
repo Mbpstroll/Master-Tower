@@ -66,7 +66,8 @@ app/
       music/             música (B-04): useMusic (player) e useMusicControls (botões e topo), MusicPanel, onde a faixa deveria estar (sync.ts), players do YouTube e
                          de arquivo (youtube.ts, file.ts) com a mesma forma (device.ts), o que a tela sabe da música
                          (view.ts) e o player falso dos testes (fake.ts)
-      combat/            turnos e iniciativa (B-16): CombatPanel e TurnBanner
+      combat/            turnos e iniciativa (B-16): TurnQueue (computador: fila em pé na esquerda, abre a lista no lugar dela), CombatPanel (a
+                         lista completa; no celular é uma seção do painel) e TurnBanner (faixa do celular)
       sfx/               efeitos sonoros (B-61): catalog.ts (o ÚNICO lugar que liga evento a arquivo, volume e grupo),
                          player.ts (Web Audio, volume por grupo em 'mesa-sfx-vol'), fromChange.ts (sons que a mesa pede
                          ao mudar, puro), useSfx (liga isso e o clique dos botões) e SfxPanel (seção "Efeitos").

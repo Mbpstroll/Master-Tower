@@ -2,6 +2,7 @@
 // Aberto mostra tudo; reduzido (computador) vira uma linha por entrada; no celular, reduzido vira um botão com as não lidas.
 import { memo, useEffect, useRef, useState } from 'react'
 import Entry from './Entry'
+import D20 from '../../ui/D20'
 import DiceComposer from './DiceComposer'
 import MessageComposer from './MessageComposer'
 import { rid } from '../../net/ids'
@@ -94,7 +95,7 @@ function ChatPanel({ log = NONE, rolling, dispatch, hostHere, open, setOpen, nar
         <DiceComposer open={fan} onRoll={(dice, bonus) => { onRoll(dice, bonus); if (hostHere) setFan(false) }} hostHere={hostHere} />
         <MessageComposer onSay={onSay} onRoll={onRoll} status={status}>
           <button ref={diceBtn} className={`dice-open ${fan ? 'on' : ''}`} aria-expanded={fan} aria-label="Dados" title="Dados" onClick={() => setFan(!fan)}>
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true"><path d="M12 1.5l9.2 5.3v10.4L12 22.5l-9.2-5.3V6.8zM12 1.5L7 8.5h10zM7 8.5l5 8.5 5-8.5M2.8 6.8L7 8.5l-4.2 8.7L12 17l9.2.2L17 8.5l4.2-1.7M12 17v5.5" /></svg>
+            <D20 size={26} />
           </button>
         </MessageComposer>
       </div>

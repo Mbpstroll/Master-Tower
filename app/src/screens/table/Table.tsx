@@ -34,7 +34,9 @@ import type { Say, Tip } from '../../ui/notice'
 import { uploadAudio, uploadGlb, uploadItemImage, uploadMapImage, uploadPortrait } from '../../assets/claudeSource'
 import { useMusic, useMusicControls } from '../../features/music/useMusic'
 import MusicPanel from '../../features/music/MusicPanel'
-import CombatPanel, { TurnBanner } from '../../features/combat/CombatPanel'
+import CombatPanel from '../../features/combat/CombatPanel'
+import TurnBanner from '../../features/combat/TurnBanner'
+import TurnQueue from '../../features/combat/TurnQueue'
 import { useLivePositions } from './useLivePositions'
 import TokenLabels from '../../ui/TokenLabels'
 import PeopleList from '../../ui/PeopleList'
@@ -94,6 +96,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
       return cur.some(c => selKey(c) === selKey(s)) ? cur.filter(c => selKey(c) !== selKey(s)) : [...cur, s]
     })
   }, [])
+  const pickToken = useCallback((id: string) => pick({ type: 'token', id }, false), [pick])
   const [tip, setTip] = useState<Tip | null>(null)
   const tipT = useRef<ReturnType<typeof setTimeout>>(undefined)
   const say = useCallback<Say>((text, info = false) => { setTip({ text, info }); clearTimeout(tipT.current); tipT.current = setTimeout(() => setTip(null), 4500) }, [])
@@ -385,7 +388,9 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         {!narrow && <PeopleBar open={pop === 'gente'} onPop={togglePop} copyText={copyText} onCopy={copyLink} {...people} />}
       </header>
 
-      <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
+      {narrow
+        ? <TurnBanner state={state} isHost={isHost} dispatch={dispatch} />
+        : <TurnQueue state={state} isHost={isHost} many={selected.length > 1} dispatch={dispatch} onPick={pickToken} />}
 
       {!narrow && <ToolDock {...{ tool, setTool, isHost, wallView, setWallView, draw, build, fog: fogTool }} strokeCount={state.strokes.length} canUndo={session.canUndo} canRedo={session.canRedo} onUndo={undo}>
         <SelectionBar count={selected.length} tokens={state.tokens.filter(t => selectedTokens.includes(t.id))} area={selecting ? draw.picked : null} isHost={isHost}
@@ -407,7 +412,7 @@ export default function Table({ rt, session }: { rt: Runtime; session: Session }
         {narrow && <PeopleList {...people} />}
         {isHost && <MapPanel map={state.map} busy={busy} dispatch={dispatch} onGlb={onMapGlb} onImage={onMapImage} />}
         {narrow && <MusicPanel music={music} view={mv} isHost={isHost} busy={busy} onFile={onMusicFile} {...musicCtl.handlers} />}
-        <CombatPanel state={state} isHost={isHost} selectedTokens={selectedTokens} dispatch={dispatch} />
+        {narrow && <CombatPanel state={state} isHost={isHost} dispatch={dispatch} />}
         <ViewPanel {...{ cam, showGrid, setShowGrid, snap, setSnap, wallButton }} dice3d={dice.on} setDice3d={dice.setOn} onLookHere={isHost ? lookHere : undefined} />
         {narrow && <SfxPanel />}
         {isHost && <AddPanel busy={busy} onAddToken={openNewToken} onAddProp={onAddProp} onGlb={onAssetGlb} />}

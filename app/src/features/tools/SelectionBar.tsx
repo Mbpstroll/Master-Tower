@@ -27,7 +27,7 @@ export default function SelectionBar({ count, tokens, area, isHost, combat, onCo
       {count > 1 && (
         <section className="sel-bar sel-many" aria-label="Vários selecionados">
           <b className="sel-count">{count} selecionados</b>
-          {tokens.length > 0 && <span className="sel-faces">{tokens.slice(0, MAX_FACES).map(t => <Face key={t.id} img={t.img} color={t.color} />)}</span>}
+          {tokens.length > 0 && <span className="sel-faces">{tokens.slice(0, MAX_FACES).map(t => <Face key={t.id} img={t.img} color={t.color} name={t.name} enemy={t.kind === 'enemy'} />)}</span>}
           {isHost && combat && <button className="btn primary sel-combat" onClick={onCombat}>{combat}</button>}
           {isHost && <button className="btn sel-remove" onClick={onRemove}>Remover</button>}
           <Clear onClick={onClear} />
